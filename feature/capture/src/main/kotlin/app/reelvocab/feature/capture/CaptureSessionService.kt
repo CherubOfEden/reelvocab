@@ -250,9 +250,9 @@ class CaptureSessionService : Service() {
                 setStroke((1.5f * density).roundToInt().coerceAtLeast(1), ReelDarkColors.accent.toArgb())
             }
             elevation = 10f * density
-            alpha = if (ghosting) CapturePreferences.ghostOpacity(this) else 1.0f
             contentDescription = getString(R.string.capture_pill_description)
         }
+        pillFrame.alpha = if (ghosting) CapturePreferences.ghostOpacity(this) else 1.0f
         val iconSize = (PILL_ICON_DP * density).roundToInt()
         pillFrame.addView(
             ImageView(this).apply {

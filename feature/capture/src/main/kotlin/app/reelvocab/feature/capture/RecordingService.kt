@@ -498,8 +498,8 @@ class RecordingService : Service() {
             Intent(this, RecordingService::class.java).setAction(ACTION_RESUME),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val paused = segmentedEngine?.isPaused() == true
-        val elapsed = segmentedEngine?.elapsedMs() ?: 0L
+        val paused = recordingEngine?.isPaused() == true
+        val elapsed = recordingEngine?.elapsedMs() ?: 0L
         val active = recordingActive && countdown == null
         val text = when {
             countdown != null -> getString(R.string.recording_notification_starting, countdown)
