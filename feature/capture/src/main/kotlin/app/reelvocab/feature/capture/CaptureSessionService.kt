@@ -99,6 +99,8 @@ class CaptureSessionService : Service() {
     @Volatile private var isRecordingModeCrop = false
 
     private val handler = Handler(Looper.getMainLooper())
+    private var pauseBarHandler: Handler? = null
+    private var pauseBarDurationRunnable: Runnable? = null
     private val consentTimeout = Runnable {
         wordConsentInFlight = false
     }
@@ -405,6 +407,7 @@ class CaptureSessionService : Service() {
 
     private fun showPauseBar() {
         removePauseBar()
+        removePauseBarHandler()
         val pillView = pill ?: return
         val pillParams = pillView.layoutParams as WindowManager.LayoutParams
         val density = resources.displayMetrics.density
@@ -413,14 +416,38 @@ class CaptureSessionService : Service() {
             orientation = LinearLayout.HORIZONTAL
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 12f * density
                 setColor(ReelDarkColors.base.toArgb())
                 setStroke((1f * density).roundToInt().coerceAtLeast(1), ReelDarkColors.accent.toArgb())
             }
-            setPadding((8 * density).toInt(), (4 * density).toInt(), (8 * density).toInt(), (4 * density).toInt())
+            setPadding((12 * density).toInt(), (6 * density).toInt(), (12 * density).toInt(), (6 * density).toInt())
             elevation = 12f * density
             gravity = Gravity.CENTER_VERTICAL
         }
+
+        // Duration display
+        val startedAt = RecordingService.getRecordingStartedAt(this)
+        val durationText = TextView(this).apply {
+            setTextColor(ReelDarkColors.textPrimary.toArgb())
+            textSize = 14f
+            text = formatDuration(System.currentTimeMillis() - startedAt)
+            setPadding(0, 0, (8 * density).toInt(), 0)
+        }
+        bar.addView(durationText)
+        
+        // Start duration updates
+        val durationHandler = Handler(Looper.getMainLooper())
+        val durationRunnable = object : Runnable {
+            override fun run() {
+                val currentStartedAt = RecordingService.getRecordingStartedAt(this@showPauseBar)
+                durationText.text = formatDuration(System.currentTimeMillis() - currentStartedAt)
+                durationHandler.postDelayed(this, 1000L)
+            }
+        }
+        durationHandler.post(durationRunnable)
+        
+        // Store handler for cleanup
+        pauseBarHandler = durationHandler
+        pauseBarDurationRunnable = durationRunnable
 
         fun button(iconRes: Int, text: String, action: () -> Unit) {
             val btn = LinearLayout(this).apply {
@@ -500,6 +527,26 @@ class CaptureSessionService : Service() {
         val bar = pauseBar ?: return
         pauseBar = null
         runCatching { windowManager.removeViewImmediate(bar) }
+        removePauseBarHandler()
+    }
+
+    private fun startPauseBarDurationUpdates(durationText: TextView) {
+        val startMs = RecordingService.getRecordingStartedAt(this)
+        pauseBarHandler = Handler(Looper.getMainLooper())
+        pauseBarDurationRunnable = object : Runnable {
+            override fun run() {
+                val elapsedMs = System.currentTimeMillis() - startMs
+                durationText.text = formatDuration(elapsedMs)
+                pauseBarHandler?.postDelayed(this, 1000L)
+            }
+        }
+        pauseBarHandler?.post(pauseBarDurationRunnable!!)
+    }
+
+    private fun removePauseBarHandler() {
+        pauseBarHandler?.removeCallbacksAndMessages(null)
+        pauseBarHandler = null
+        pauseBarDurationRunnable = null
     }
 
     private fun startWordCapture() {
@@ -952,6 +999,18 @@ class CaptureSessionService : Service() {
         setRunning(false)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
+    }
+
+    private fun formatDuration(elapsedMs: Long): String {
+        val totalSeconds = (elapsedMs / 1000L).coerceAtLeast(0L)
+        val hours = totalSeconds / 3600
+        val minutes = (totalSeconds % 3600) / 60
+        val seconds = totalSeconds % 60
+        return if (hours > 0) {
+            String.format("%d:%02d:%02d", hours, minutes, seconds)
+        } else {
+            String.format("%d:%02d", minutes, seconds)
+        }
     }
 
     companion object {

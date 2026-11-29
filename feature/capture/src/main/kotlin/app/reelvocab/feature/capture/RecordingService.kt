@@ -83,6 +83,7 @@ class RecordingService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        activeInstance = this
         createChannel()
     }
 
@@ -128,6 +129,7 @@ class RecordingService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        if (activeInstance === this) activeInstance = null
         cancelCountdown()
         val engine = recordingEngine
         recordingEngine = null
@@ -241,6 +243,7 @@ class RecordingService : Service() {
         recordingFile = file
         recordingProjection = projection
         recordingStartedAtEpochMs = startedAt
+        recordedStartedAtMs = startedAt
         recordingTitle = getString(
             if (kind == RecordingKind.Video) {
                 R.string.recording_title_video
@@ -342,6 +345,7 @@ class RecordingService : Service() {
     private fun startEngine(engine: MediaRecordingEngine) {
         if (stoppingRecording) return
         recordingStartedAtEpochMs = System.currentTimeMillis()
+        recordedStartedAtMs = recordingStartedAtEpochMs
         try {
             engine.start()
         } catch (error: Throwable) {
@@ -393,17 +397,11 @@ class RecordingService : Service() {
         recordingProjection = null
         recordingKind = null
         transcriber = null
-        recordingActive = false
 
         scope.launch {
-            val valid = if (recordingActive) {
-                runCatching { engine.stop() }.getOrDefault(false)
-            } else {
-                runCatching { engine.stop() }
-                false
-            }
+            val stopped = runCatching { engine.stop() }.getOrDefault(false)
             runCatching { projection?.stop() }
-            if (valid && file != null && file.length() > 0L && kind != null) {
+            if (stopped && file != null && file.length() > 0L && kind != null) {
                 runCatching {
                     vault.add(
                         VaultItem(
@@ -426,6 +424,7 @@ class RecordingService : Service() {
                 runCatching { file?.delete() }
             }
             withContext(Dispatchers.Main) {
+                recordingActive = false
                 stoppingRecording = false
                 finishService()
             }
@@ -612,12 +611,15 @@ class RecordingService : Service() {
         recordingProjection = null
         recordingKind = null
         recordingStartedAtEpochMs = 0L
+        recordedStartedAtMs = 0L
         recordingTitle = ""
         recordingActive = false
         stoppingRecording = false
     }
 
-        companion object {
+    private var recordedStartedAtMs = 0L
+
+    companion object {
         private const val CHANNEL_ID = "recording_session"
         private const val NOTIFICATION_ID = 4203
         private const val ACTION_START_RECORDING = "app.reelvocab.recording.START"
@@ -635,6 +637,15 @@ class RecordingService : Service() {
         private const val REQUEST_OPEN = 5
         private const val COUNTDOWN_SECONDS = 5
         private const val COUNTDOWN_INTERVAL_MS = 1_000L
+
+        private var startedAtMs = 0L
+
+        fun getRecordingStartedAt(context: Context): Long {
+            val instance = activeInstance
+            return instance?.recordedStartedAtMs ?: 0L
+        }
+
+        @Volatile private var activeInstance: RecordingService? = null
 
         fun start(
             context: Context,
