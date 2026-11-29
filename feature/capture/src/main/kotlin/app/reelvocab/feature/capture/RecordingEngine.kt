@@ -180,14 +180,12 @@ class MediaRecordingEngine(
         val metrics = context.resources.displayMetrics
         sourceWidth = metrics.widthPixels
         sourceHeight = metrics.heightPixels
+        // Store crop rect for post-processing (ADDITIONAL RULE A & B)
         cropPixels = pixelCrop(crop, sourceWidth, sourceHeight, alignEven = true)
-        val width = cropPixels?.width
-            ?: ((metrics.widthPixels / 16) * 16).coerceAtLeast(16)
-        val height = cropPixels?.height
-            ?: ((metrics.heightPixels / 16) * 16).coerceAtLeast(16)
-        outputWidth = width
-        outputHeight = height
-        val format = MediaFormat.createVideoFormat(VIDEO_MIME, width, height).apply {
+        // Always record at full screen resolution (ADDITIONAL RULE B.1)
+        outputWidth = sourceWidth
+        outputHeight = sourceHeight
+        val format = MediaFormat.createVideoFormat(VIDEO_MIME, outputWidth, outputHeight).apply {
             setInteger(
                 MediaFormat.KEY_COLOR_FORMAT,
                 MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface,
@@ -210,56 +208,18 @@ class MediaRecordingEngine(
         val surface = videoSurface ?: throw IOException("Video surface unavailable")
         val mediaProjection = projection ?: throw IOException("Screen permission missing")
         val metrics = context.resources.displayMetrics
-        val pixels = cropPixels
-        if (pixels == null) {
-            displaySurface = surface
-            virtualDisplay = mediaProjection.createVirtualDisplay(
-                "reelvocab-recording",
-                outputWidth,
-                outputHeight,
-                metrics.densityDpi,
-                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-                surface,
-                null,
-                null,
-            )
-        } else {
-            val renderer = VideoCropRenderer(
-                sourceWidth = sourceWidth,
-                sourceHeight = sourceHeight,
-                outputWidth = outputWidth,
-                outputHeight = outputHeight,
-                crop = pixels.normalized(sourceWidth, sourceHeight),
-                encoderSurface = surface,
-            )
-            videoCropRenderer = renderer
-            renderer.start(
-                onReady = { cropSurface ->
-                    if (stopping) {
-                        runCatching { cropSurface.release() }
-                    } else {
-                        runCatching {
-                            displaySurface = cropSurface
-                            virtualDisplay = mediaProjection.createVirtualDisplay(
-                                "reelvocab-recording",
-                                sourceWidth,
-                                sourceHeight,
-                                metrics.densityDpi,
-                                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-                                cropSurface,
-                                null,
-                                null,
-                            )
-                        }.onFailure { error ->
-                            if (!stopping) listener.onError(error)
-                        }
-                    }
-                },
-                onError = { error ->
-                    if (!stopping) listener.onError(error)
-                },
-            )
-        }
+        displaySurface = surface
+        // Always create VirtualDisplay at full screen (ADDITIONAL RULE A & B.1)
+        virtualDisplay = mediaProjection.createVirtualDisplay(
+            "reelvocab-recording",
+            metrics.widthPixels,
+            metrics.heightPixels,
+            metrics.densityDpi,
+            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+            surface,
+            null,
+            null,
+        )
         videoThread = Thread({ drainVideo(codec) }, "rv-video-encoder").apply { start() }
     }
 

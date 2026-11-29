@@ -342,10 +342,12 @@ class RecordingService : Service() {
         countdownEngine = null
     }
 
+    private var accumulatedMs = 0L
+    private var segmentStartRealtime = 0L
+
     private fun startEngine(engine: MediaRecordingEngine) {
         if (stoppingRecording) return
-        recordingStartedAtEpochMs = System.currentTimeMillis()
-        recordedStartedAtMs = recordingStartedAtEpochMs
+        segmentStartRealtime = android.os.SystemClock.elapsedRealtime()
         try {
             engine.start()
         } catch (error: Throwable) {
@@ -364,6 +366,8 @@ class RecordingService : Service() {
 
     private fun pauseRecording() {
         if (!recordingActive || recordingPaused) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        accumulatedMs += (now - segmentStartRealtime)
         recordingEngine?.pause()
         recordingPaused = true
         updateRecordingNotification()
@@ -371,6 +375,7 @@ class RecordingService : Service() {
 
     private fun resumeRecording() {
         if (!recordingActive || !recordingPaused) return
+        segmentStartRealtime = android.os.SystemClock.elapsedRealtime()
         recordingEngine?.resume()
         recordingPaused = false
         updateRecordingNotification()
@@ -497,8 +502,8 @@ class RecordingService : Service() {
             Intent(this, RecordingService::class.java).setAction(ACTION_RESUME),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val paused = recordingEngine?.isPaused() == true
-        val elapsed = recordingEngine?.elapsedMs() ?: 0L
+        val paused = recordingPaused
+        val elapsed = accumulatedMs + (if (recordingPaused) 0 else android.os.SystemClock.elapsedRealtime() - segmentStartRealtime)
         val active = recordingActive && countdown == null
         val text = when {
             countdown != null -> getString(R.string.recording_notification_starting, countdown)
@@ -538,7 +543,7 @@ class RecordingService : Service() {
             builder
                 .setShowWhen(true)
                 .setUsesChronometer(!paused)
-                .setWhen(System.currentTimeMillis() - elapsed)
+                .setWhen(android.os.SystemClock.elapsedRealtime() - elapsed)
         }
         if (countdown == null && recordingActive) {
             if (paused) {
