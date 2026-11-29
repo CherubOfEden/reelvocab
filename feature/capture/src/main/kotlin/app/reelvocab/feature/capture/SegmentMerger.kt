@@ -1,5 +1,6 @@
 package app.reelvocab.feature.capture
 
+import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
@@ -92,7 +93,12 @@ object SegmentMerger {
                         
                         bufferInfo.presentationTimeUs = globalOffsetUs + sampleTime
                         bufferInfo.offset = 0
-                        bufferInfo.flags = extractor.sampleFlags
+                        // Convert MediaExtractor flags to MediaCodec BufferInfo flags
+                        bufferInfo.flags = if ((extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC) != 0) {
+                            MediaCodec.BUFFER_FLAG_KEY_FRAME
+                        } else {
+                            0
+                        }
                         
                         muxer.writeSampleData(videoTrackDest, buffer, bufferInfo)
                         lastSegmentPtsUs = maxOf(lastSegmentPtsUs, sampleTime)
@@ -113,7 +119,8 @@ object SegmentMerger {
                         
                         bufferInfo.presentationTimeUs = globalOffsetUs + sampleTime
                         bufferInfo.offset = 0
-                        bufferInfo.flags = extractor.sampleFlags
+                        // Audio flags - pass 0 as MediaExtractor flags are not compatible
+                        bufferInfo.flags = 0
                         
                         muxer.writeSampleData(audioTrackDest, buffer, bufferInfo)
                         extractor.advance()
