@@ -349,10 +349,12 @@ class RecordingService : Service() {
 
     private var accumulatedMs = 0L
     private var segmentStartRealtime = 0L
+    private var isRecordingRunning = false
 
     private fun startEngine(engine: MediaRecordingEngine) {
         if (stoppingRecording) return
         segmentStartRealtime = android.os.SystemClock.elapsedRealtime()
+        isRecordingRunning = true
         try {
             engine.start()
         } catch (error: Throwable) {
@@ -360,6 +362,10 @@ class RecordingService : Service() {
             runCatching { recordingProjection?.stop() }
             runCatching { recordingFile?.delete() }
             clearRecordingState()
+            Log.e("RecordingService", "Failed to start recording", error)
+            if (BuildConfig.DEBUG) {
+                handler.post { Toast.makeText(this, "Start fail: ${error.message}", Toast.LENGTH_LONG).show() }
+            }
             showToast(R.string.recording_start_failed)
             finishService()
             return
@@ -373,6 +379,7 @@ class RecordingService : Service() {
         if (!recordingActive || recordingPaused) return
         val now = android.os.SystemClock.elapsedRealtime()
         accumulatedMs += (now - segmentStartRealtime)
+        isRecordingRunning = false
         recordingEngine?.pause()
         recordingPaused = true
         updateRecordingNotification()
@@ -381,9 +388,15 @@ class RecordingService : Service() {
     private fun resumeRecording() {
         if (!recordingActive || !recordingPaused) return
         segmentStartRealtime = android.os.SystemClock.elapsedRealtime()
+        isRecordingRunning = true
         recordingEngine?.resume()
         recordingPaused = false
         updateRecordingNotification()
+    }
+
+    // Get elapsed time for timer display (used by notification and pause bar)
+    private fun getElapsedMs(): Long {
+        return accumulatedMs + if (isRecordingRunning) (android.os.SystemClock.elapsedRealtime() - segmentStartRealtime) else 0L
     }
 
     private fun stopRecording() {
@@ -508,7 +521,7 @@ class RecordingService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val paused = recordingPaused
-        val elapsed = accumulatedMs + (if (recordingPaused) 0 else android.os.SystemClock.elapsedRealtime() - segmentStartRealtime)
+        val elapsed = getElapsedMs()
         val active = recordingActive && countdown == null
         val text = when {
             countdown != null -> getString(R.string.recording_notification_starting, countdown)
