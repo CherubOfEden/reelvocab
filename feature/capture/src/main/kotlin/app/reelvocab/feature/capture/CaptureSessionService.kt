@@ -63,9 +63,28 @@ class CaptureSessionService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var windowManager: WindowManager
-    private var pill: View? = null
-    private var recordingControlBar: View? = null
-    private var projection: MediaProjection? = null
+    private var ghosting = false
+    private var pillPosition = Pair(0, 0)
+    private var pauseBar: View? = null
+
+    private fun setGhostMode(enabled: Boolean) {
+        val view = pill ?: return
+        ghosting = enabled
+        val opacity = if (enabled) CapturePreferences.ghostOpacity(this) else 1.0f
+        view.alpha = opacity
+        
+        val params = view.layoutParams as WindowManager.LayoutParams
+        if (enabled) {
+            params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+        } else {
+            params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL.inv()
+        }
+        windowManager.updateViewLayout(view, params)
+        
+        if (enabled) {
+            pillPosition = Pair(params.x, params.y)
+        }
+    }
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
     private var capturing = false
@@ -136,11 +155,13 @@ class CaptureSessionService : Service() {
                 cancelCapture()
                 releaseProjection()
                 removeModeMenu(animate = false)
-                removePill()
+                setGhostMode(true)
             }
 
             ACTION_RECORDING_STOPPED -> {
                 removeModeMenu()
+                removePauseBar()
+                setGhostMode(false)
                 if (isRunning && pill == null) ensurePill()
             }
 
@@ -227,7 +248,7 @@ class CaptureSessionService : Service() {
                 setStroke((1.5f * density).roundToInt().coerceAtLeast(1), ReelDarkColors.accent.toArgb())
             }
             elevation = 10f * density
-            alpha = 0.1f
+            alpha = if (ghosting) CapturePreferences.ghostOpacity(this) else 1.0f
             contentDescription = getString(R.string.capture_pill_description)
         }
         val iconSize = (PILL_ICON_DP * density).roundToInt()
@@ -243,6 +264,7 @@ class CaptureSessionService : Service() {
             },
         )
 
+        val savedPos = CapturePreferences.bubblePosition(this)
         val params = WindowManager.LayoutParams(
             size,
             size,
@@ -253,8 +275,13 @@ class CaptureSessionService : Service() {
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = resources.displayMetrics.widthPixels - size - margin
-            y = resources.displayMetrics.heightPixels / 3
+            if (savedPos != null) {
+                x = savedPos.first
+                y = savedPos.second
+            } else {
+                x = resources.displayMetrics.widthPixels - size - margin
+                y = resources.displayMetrics.heightPixels / 3
+            }
         }
 
         attachGestures(pillFrame, params, margin)
@@ -272,12 +299,33 @@ class CaptureSessionService : Service() {
             object : GestureDetector.SimpleOnGestureListener() {
                 override fun onDown(e: MotionEvent): Boolean = true
                 override fun onSingleTapUp(e: MotionEvent): Boolean {
+                    if (ghosting) {
+                        // Single tap does nothing while recording per requirements
+                        return true
+                    }
                     onPillTapped()
                     return true
                 }
 
+                override fun onDoubleTap(e: MotionEvent): Boolean {
+                    if (ghosting) {
+                        // Double tap pauses recording
+                        val viber = getSystemService(android.os.Vibrator::class.java)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            viber?.vibrate(android.os.VibrationEffect.createOneShot(50L, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+                        } else {
+                            @Suppress("DEPRECATION")
+                            viber?.vibrate(50L)
+                        }
+                        RecordingService.pause(this@CaptureSessionService)
+                        showPauseBar()
+                        return true
+                    }
+                    return false
+                }
+
                 override fun onLongPress(e: MotionEvent) {
-                    showModeMenu()
+                    if (!ghosting) showModeMenu()
                 }
             },
         )
@@ -290,8 +338,12 @@ class CaptureSessionService : Service() {
 
         view.setOnTouchListener { v, event ->
             gestures.onTouchEvent(event)
+            if (ghosting && event.actionMasked == MotionEvent.ACTION_DOWN) {
+                // Return false or let through if outside active interaction or non-focusable
+            }
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    if (ghosting) return@setOnTouchListener false // Touch-through dead zone
                     startX = params.x
                     startY = params.y
                     downX = event.rawX
@@ -301,6 +353,7 @@ class CaptureSessionService : Service() {
                 }
 
                 MotionEvent.ACTION_MOVE -> {
+                    if (ghosting) return@setOnTouchListener false
                     val dx = event.rawX - downX
                     val dy = event.rawY - downY
                     if (!dragging && (abs(dx) > slop || abs(dy) > slop)) dragging = true
@@ -313,6 +366,7 @@ class CaptureSessionService : Service() {
                 }
 
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (ghosting) return@setOnTouchListener false
                     if (dragging) {
                         val metrics = resources.displayMetrics
                         params.x = if (params.x + v.width / 2 < metrics.widthPixels / 2) {
@@ -322,6 +376,7 @@ class CaptureSessionService : Service() {
                         }
                         params.y = params.y.coerceIn(0, metrics.heightPixels - v.height)
                         windowManager.updateViewLayout(v, params)
+                        CapturePreferences.setBubblePosition(this, params.x, params.y)
                     }
                     dragging
                 }
@@ -340,6 +395,105 @@ class CaptureSessionService : Service() {
             PipCaptureMode.Audio -> openRecorder(CaptureActivity.MODE_AUDIO)
             PipCaptureMode.All -> showModeMenu()
         }
+    }
+
+    private fun showPauseBar() {
+        removePauseBar()
+        val pillView = pill ?: return
+        val pillParams = pillView.layoutParams as WindowManager.LayoutParams
+        val density = resources.displayMetrics.density
+        
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 12f * density
+                setColor(ReelDarkColors.base.toArgb())
+                setStroke((1f * density).roundToInt().coerceAtLeast(1), ReelDarkColors.accent.toArgb())
+            }
+            setPadding((8 * density).toInt(), (4 * density).toInt(), (8 * density).toInt(), (4 * density).toInt())
+            elevation = 12f * density
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        fun button(iconRes: Int, text: String, action: () -> Unit) {
+            val btn = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding((12 * density).toInt(), (8 * density).toInt(), (12 * density).toInt(), (8 * density).toInt())
+                setOnClickListener { action() }
+                gravity = Gravity.CENTER
+            }
+            btn.addView(ImageView(this).apply {
+                setImageResource(iconRes)
+                setColorFilter(ReelDarkColors.accent.toArgb())
+                layoutParams = LinearLayout.LayoutParams((18 * density).toInt(), (18 * density).toInt())
+            })
+            btn.addView(TextView(this).apply {
+                this.text = text
+                setTextColor(ReelDarkColors.textPrimary.toArgb())
+                textSize = 14f
+                setPadding((8 * density).toInt(), 0, 0, 0)
+            })
+            bar.addView(btn)
+        }
+
+        button(android.R.drawable.ic_media_play, getString(R.string.recording_resume)) {
+            removePauseBar()
+            // Resume with delay per requirements
+            val viber = getSystemService(android.os.Vibrator::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                viber?.vibrate(android.os.VibrationEffect.createOneShot(50L, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+            } else {
+                @Suppress("DEPRECATION")
+                viber?.vibrate(50L)
+            }
+            handler.postDelayed({
+                RecordingService.resume(this)
+                setGhostMode(true)
+            }, CapturePreferences.resumeDelayMs(this))
+        }
+
+        button(android.R.drawable.ic_menu_close_clear_cancel, getString(R.string.capture_stop)) {
+            removePauseBar()
+            RecordingService.stop(this)
+            setGhostMode(false)
+        }
+
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_SECURE,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            val metrics = resources.displayMetrics
+            val barWidthEstimate = (180 * density).toInt()
+            val pillSize = (PILL_SIZE_DP * density).toInt()
+            val margin = (PILL_MARGIN_DP * density).toInt()
+            
+            if (pillParams.x + pillSize / 2 < metrics.widthPixels / 2) {
+                // Pill is on the left
+                x = pillParams.x + pillSize + margin
+            } else {
+                // Pill is on the right
+                x = pillParams.x - barWidthEstimate - margin
+            }
+            y = pillParams.y + (pillSize / 2) - (40 * density / 2).toInt()
+        }
+
+        runCatching { 
+            windowManager.addView(bar, params)
+            pauseBar = bar
+            // Also restore pill visibility when paused
+            setGhostMode(false)
+        }
+    }
+
+    private fun removePauseBar() {
+        val bar = pauseBar ?: return
+        pauseBar = null
+        runCatching { windowManager.removeViewImmediate(bar) }
     }
 
     private fun startWordCapture() {
@@ -763,7 +917,7 @@ class CaptureSessionService : Service() {
     private fun detachForRecording() {
         releaseProjection()
         removeModeMenu(animate = false)
-        removePill()
+        // Note: removePill() removed here to use Ghost Bubble instead
     }
 
     private fun releaseResources() {

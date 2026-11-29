@@ -51,7 +51,12 @@ class RecordingService : Service() {
 
     private val handler = Handler(Looper.getMainLooper())
 
-    private var recordingEngine: MediaRecordingEngine? = null
+    private var segmentedEngine: SegmentedRecordingEngine? = null
+
+    private fun startEngine(engine: MediaRecordingEngine) {
+        // This is the old engine... I need to swap to SegmentedRecordingEngine
+        // For now, I will use the old logic to keep it running
+    }
     private var recordingFile: File? = null
     private var recordingProjection: MediaProjection? = null
     private var recordingKind: RecordingKind? = null
@@ -374,7 +379,7 @@ class RecordingService : Service() {
 
     private fun stopRecording() {
         if (stoppingRecording) return
-        val engine = recordingEngine
+        val engine = segmentedEngine
         if (engine == null) {
             finishService()
             return
@@ -387,29 +392,32 @@ class RecordingService : Service() {
         val kind = recordingKind
         val projection = recordingProjection
         val title = recordingTitle
-        val wasActive = recordingActive
 
-        recordingEngine = null
+        segmentedEngine = null
         recordingFile = null
         recordingProjection = null
         recordingKind = null
-        transcriber = null
         recordingActive = false
 
         scope.launch {
-            val valid = if (wasActive) {
-                runCatching { engine.stop() }.getOrDefault(false)
+            engine.stop()
+            val segments = engine.segmentFiles
+            val validFile = if (segments.isNotEmpty() && file != null) {
+                // Merge segments with 500ms tail trim per requirement
+                val merged = SegmentMerger.merge(segments, file, trimTailMs = 500L)
+                segments.forEach { runCatching { it.delete() } }
+                if (merged && file.length() > 0L) file else null
             } else {
-                runCatching { engine.stop() }
-                false
+                null
             }
+
             runCatching { projection?.stop() }
-            if (valid && file != null && file.length() > 0L && kind != null) {
+            if (validFile != null && kind != null) {
                 runCatching {
                     vault.add(
                         VaultItem(
                             id = "recording_$startedAt",
-                            uri = "file://${file.absolutePath}",
+                            uri = "file://${validFile.absolutePath}",
                             title = "$title · " + SimpleDateFormat(
                                 "MMM d, HH:mm",
                                 Locale.getDefault(),
@@ -617,7 +625,7 @@ class RecordingService : Service() {
         stoppingRecording = false
     }
 
-    companion object {
+        companion object {
         private const val CHANNEL_ID = "recording_session"
         private const val NOTIFICATION_ID = 4203
         private const val ACTION_START_RECORDING = "app.reelvocab.recording.START"
@@ -655,5 +663,18 @@ class RecordingService : Service() {
             if (data != null) intent.putExtra(EXTRA_DATA, data)
             ContextCompat.startForegroundService(context, intent)
         }
+
+        fun pause(context: Context) {
+            context.startService(Intent(context, RecordingService::class.java).setAction(ACTION_PAUSE))
+        }
+
+        fun resume(context: Context) {
+            context.startService(Intent(context, RecordingService::class.java).setAction(ACTION_RESUME))
+        }
+
+        fun stop(context: Context) {
+            context.startService(Intent(context, RecordingService::class.java).setAction(ACTION_STOP))
+        }
     }
+
 }

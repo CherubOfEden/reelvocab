@@ -39,6 +39,10 @@ object CapturePreferences {
     private const val KEY_WORD_MODE = "word_mode"
     private const val KEY_AUDIO_SOURCE = "audio_source"
     private const val KEY_CROP_OVERLAY = "crop_overlay"
+    private const val KEY_GHOST_OPACITY = "ghost_opacity"
+    private const val KEY_RESUME_DELAY = "resume_delay"
+    private const val KEY_BUBBLE_X = "bubble_x"
+    private const val KEY_BUBBLE_Y = "bubble_y"
 
     fun pipMode(context: Context): PipCaptureMode =
         PipCaptureMode.fromStorage(
@@ -87,6 +91,50 @@ object CapturePreferences {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_CROP_OVERLAY, enabled)
+            .apply()
+    }
+
+    fun ghostOpacity(context: Context): Float =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getFloat(KEY_GHOST_OPACITY, 0.1f)
+
+    fun setGhostOpacity(context: Context, opacity: Float) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putFloat(KEY_GHOST_OPACITY, opacity.coerceIn(0.03f, 0.4f))
+            .apply()
+    }
+
+    fun resumeDelayMs(context: Context): Long =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getLong(KEY_RESUME_DELAY, 300L)
+
+    fun setResumeDelayMs(context: Context, delayMs: Long) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putLong(KEY_RESUME_DELAY, delayMs.coerceIn(200L, 3000L))
+            .apply()
+    }
+
+    fun bubblePosition(context: Context): Pair<Int, Int>? {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!prefs.contains(KEY_BUBBLE_X) || !prefs.contains(KEY_BUBBLE_Y)) return null
+        return prefs.getInt(KEY_BUBBLE_X, 0) to prefs.getInt(KEY_BUBBLE_Y, 0)
+    }
+
+    fun setBubblePosition(context: Context, x: Int, y: Int) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(KEY_BUBBLE_X, x)
+            .putInt(KEY_BUBBLE_Y, y)
+            .apply()
+    }
+
+    fun resetBubblePosition(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .remove(KEY_BUBBLE_X)
+            .remove(KEY_BUBBLE_Y)
             .apply()
     }
 }
