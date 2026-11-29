@@ -218,7 +218,7 @@ class RecordingService : Service() {
             projection?.registerCallback(
                 object : MediaProjection.Callback() {
                     override fun onStop() {
-                        MediaProjectionTokenHolder.set(0, null)
+                        MediaProjectionTokenHolder.clear()
                         handler.post { stopRecording() }
                     }
                 },

@@ -79,6 +79,7 @@ internal fun dragCropFrame(
     minHeight: Float,
     edgeInset: Float = 0f,
 ): CropFrame {
+    // When edgeInset > 0, constrain crop handles to inset area; otherwise allow full-screen
     val inset = edgeInset.coerceIn(0f, 0.45f)
     val lower = inset
     val upper = 1f - inset

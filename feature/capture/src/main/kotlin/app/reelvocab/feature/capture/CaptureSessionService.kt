@@ -573,7 +573,7 @@ class CaptureSessionService : Service() {
         created.registerCallback(
             object : MediaProjection.Callback() {
                 override fun onStop() {
-                    MediaProjectionTokenHolder.set(0, null)
+                    MediaProjectionTokenHolder.clear()
                     releaseResources()
                 }
             },

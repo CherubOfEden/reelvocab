@@ -90,23 +90,23 @@ class CropInteractionTest {
     }
 
     @Test
-    fun `top drag moves only the top edge`() {
+    fun `top drag moves only the top edge to the screen edge`() {
         val moved = dragCropFrame(
             crop = CropFrame.Full,
             handle = CropHandle.Top,
             dragX = 0.5f,
-            dragY = 0.2f,
+            dragY = -0.2f, // Drag to 0
             minWidth = 0.1f,
             minHeight = 0.1f,
         )
         assertEquals(0f, moved.left, 0.0001f)
         assertEquals(1f, moved.right, 0.0001f)
         assertEquals(1f, moved.bottom, 0.0001f)
-        assertEquals(0.2f, moved.top, 0.0001f)
+        assertEquals(0f, moved.top, 0.0001f)
     }
 
     @Test
-    fun `bottom right drag moves outward and clamps to the frame`() {
+    fun `bottom right drag moves outward and clamps to the screen edge`() {
         val moved = dragCropFrame(
             crop = CropFrame(left = 0.2f, top = 0.2f, right = 0.8f, bottom = 0.8f),
             handle = CropHandle.BottomRight,
@@ -120,6 +120,7 @@ class CropInteractionTest {
         assertEquals(1f, moved.right, 0.0001f)
         assertEquals(1f, moved.bottom, 0.0001f)
     }
+
 
     @Test
     fun `minimum size prevents inverted rectangles`() {
