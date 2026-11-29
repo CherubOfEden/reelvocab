@@ -784,18 +784,20 @@ class CaptureSessionService : Service() {
             },
             handler,
         )
-        val metrics = resources.displayMetrics
+        val screenSize = realScreenSize(this)
         val reader = ImageReader.newInstance(
-            metrics.widthPixels,
-            metrics.heightPixels,
+            screenSize.width,
+            screenSize.height,
             PixelFormat.RGBA_8888,
             2,
         )
+        val width = (screenSize.width / 2) * 2
+        val height = (screenSize.height / 2) * 2
         virtualDisplay = created.createVirtualDisplay(
             "reelvocab-capture",
-            metrics.widthPixels,
-            metrics.heightPixels,
-            metrics.densityDpi,
+            width,
+            height,
+            resources.displayMetrics.densityDpi,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
             reader.surface,
             null,

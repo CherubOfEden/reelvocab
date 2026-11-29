@@ -25,6 +25,7 @@ import java.io.IOException
 import java.nio.ByteBuffer
 import java.util.ArrayDeque
 import kotlin.math.sqrt
+import android.util.Log
 
 enum class RecordingKind { Video, Audio }
 
@@ -177,12 +178,10 @@ class MediaRecordingEngine(
 
     @SuppressLint("MissingPermission")
     private fun prepareVideo() {
-        val metrics = context.resources.displayMetrics
-        sourceWidth = metrics.widthPixels
-        sourceHeight = metrics.heightPixels
-        // Store crop rect for post-processing (ADDITIONAL RULE A & B)
+        val screenSize = realScreenSize(context)
+        sourceWidth = screenSize.width
+        sourceHeight = screenSize.height
         cropPixels = pixelCrop(crop, sourceWidth, sourceHeight, alignEven = true)
-        // Always record at full screen resolution (ADDITIONAL RULE B.1)
         outputWidth = sourceWidth
         outputHeight = sourceHeight
         val format = MediaFormat.createVideoFormat(VIDEO_MIME, outputWidth, outputHeight).apply {
@@ -207,14 +206,18 @@ class MediaRecordingEngine(
         val codec = videoCodec ?: throw IOException("Video encoder unavailable")
         val surface = videoSurface ?: throw IOException("Video surface unavailable")
         val mediaProjection = projection ?: throw IOException("Screen permission missing")
-        val metrics = context.resources.displayMetrics
+        val screenSize = realScreenSize(context)
+        val width = screenSize.width
+        val height = screenSize.height
+        // Round down to even numbers for encoder
+        val evenWidth = (width / 2) * 2
+        val evenHeight = (height / 2) * 2
         displaySurface = surface
-        // Always create VirtualDisplay at full screen (ADDITIONAL RULE A & B.1)
         virtualDisplay = mediaProjection.createVirtualDisplay(
             "reelvocab-recording",
-            metrics.widthPixels,
-            metrics.heightPixels,
-            metrics.densityDpi,
+            evenWidth,
+            evenHeight,
+            context.resources.displayMetrics.densityDpi,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
             surface,
             null,

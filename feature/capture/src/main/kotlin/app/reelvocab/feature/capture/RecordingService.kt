@@ -16,6 +16,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.util.Log
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -202,6 +203,10 @@ class RecordingService : Service() {
         try {
             startRecordingForeground(kind, usesProjection, hasMicPermission)
         } catch (error: Throwable) {
+            Log.e("ReelVocabRecording", "Failed to start recording", error)
+            if (BuildConfig.DEBUG) {
+                handler.post { Toast.makeText(this, "Start fail: ${error.message}", Toast.LENGTH_LONG).show() }
+            }
             showToast(R.string.recording_start_failed)
             finishService()
             return

@@ -1,10 +1,27 @@
 package app.reelvocab.feature.capture
 
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Point
 import android.graphics.RectF
 import android.os.Build
+import android.util.Size
+import android.view.WindowManager
 import kotlin.math.roundToInt
+
+internal fun realScreenSize(ctx: Context): Size {
+    val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+    return if (Build.VERSION.SDK_INT >= 30) {
+        val b = wm.maximumWindowMetrics.bounds
+        Size(b.width(), b.height())
+    } else {
+        val p = Point()
+        @Suppress("DEPRECATION")
+        wm.defaultDisplay.getRealSize(p)
+        Size(p.x, p.y)
+    }
+}
 
 internal const val EXTRA_CROP = "crop_rect"
 
