@@ -231,7 +231,7 @@ class CaptureSessionService : Service() {
             contentDescription = getString(R.string.capture_pill_description)
         }
         val iconSize = (PILL_ICON_DP * density).roundToInt()
-        frame.addView(
+        pillFrame.addView(
             ImageView(this).apply {
                 setImageResource(R.drawable.ic_capture_scan)
                 setColorFilter(ReelDarkColors.accent.toArgb(), android.graphics.PorterDuff.Mode.SRC_IN)
@@ -257,8 +257,8 @@ class CaptureSessionService : Service() {
             y = resources.displayMetrics.heightPixels / 3
         }
 
-        attachGestures(frame, params, margin)
-        runCatching { windowManager.addView(frame, params) }.onSuccess { pill = frame }
+        attachGestures(pillFrame, params, margin)
+        runCatching { windowManager.addView(pillFrame, params) }.onSuccess { pill = pillFrame }
         return pill != null
     }
 
