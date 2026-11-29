@@ -1080,6 +1080,7 @@ private fun audioWaveform(seed: Int): FloatArray {
     }
 }
 
+@androidx.annotation.OptIn(UnstableApi::class)
 private fun setPauseAtEnd(player: Player, enabled: Boolean) {
     if (player is ExoPlayer) player.pauseAtEndOfMediaItems = enabled
 }
