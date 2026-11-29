@@ -63,6 +63,9 @@ class CaptureSessionService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var windowManager: WindowManager
+    private var pill: View? = null
+    private var projection: MediaProjection? = null
+    private var virtualDisplay: VirtualDisplay? = null
     private var ghosting = false
     private var pillPosition = Pair(0, 0)
     private var pauseBar: View? = null
