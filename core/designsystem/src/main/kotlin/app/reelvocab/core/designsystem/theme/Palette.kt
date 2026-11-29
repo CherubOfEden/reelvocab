@@ -34,6 +34,7 @@ internal object ReelArgb {
 
     const val DarkScrim: Long = 0x99000000
     const val LightScrim: Long = 0x99000000
+    const val CropScrim: Long = 0xE6000000
 }
 
 @Immutable
@@ -51,6 +52,7 @@ data class ReelColors(
     val rose: Color,
     val green: Color,
     val scrim: Color,
+    val cropScrim: Color,
     val onAccent: Color,
     val isDark: Boolean,
 ) {
@@ -76,6 +78,7 @@ val ReelDarkColors = ReelColors(
     rose = Color(ReelArgb.DarkRose),
     green = Color(ReelArgb.DarkGreen),
     scrim = Color(ReelArgb.DarkScrim),
+    cropScrim = Color(ReelArgb.CropScrim),
     onAccent = Color(ReelArgb.DarkOnAccent),
     isDark = true,
 )
@@ -94,6 +97,7 @@ val ReelLightColors = ReelColors(
     rose = Color(ReelArgb.LightRose),
     green = Color(ReelArgb.LightGreen),
     scrim = Color(ReelArgb.LightScrim),
+    cropScrim = Color(ReelArgb.CropScrim),
     onAccent = Color(ReelArgb.LightOnAccent),
     isDark = false,
 )

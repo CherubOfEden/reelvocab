@@ -33,12 +33,15 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
     private var pendingReview by mutableStateOf(false)
+    private var pendingSettings by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         pendingReview = intent?.getBooleanExtra(EXTRA_OPEN_REVIEW, false) == true
+        pendingSettings = intent?.getBooleanExtra(EXTRA_OPEN_SETTINGS, false) == true
         intent?.removeExtra(EXTRA_OPEN_REVIEW)
+        intent?.removeExtra(EXTRA_OPEN_SETTINGS)
         setContent {
             var themeMode by remember { mutableStateOf(AppearancePrefs.themeMode(this)) }
             val darkTheme = when (themeMode) {
@@ -84,6 +87,11 @@ class MainActivity : ComponentActivity() {
                                     pendingReview = false
                                     intent?.removeExtra(EXTRA_OPEN_REVIEW)
                                 },
+                                openSettingsRequest = pendingSettings,
+                                onSettingsRequestHandled = {
+                                    pendingSettings = false
+                                    intent?.removeExtra(EXTRA_OPEN_SETTINGS)
+                                },
                             )
                         }
                     }
@@ -99,9 +107,14 @@ class MainActivity : ComponentActivity() {
             pendingReview = true
             intent.removeExtra(EXTRA_OPEN_REVIEW)
         }
+        if (intent.getBooleanExtra(EXTRA_OPEN_SETTINGS, false)) {
+            pendingSettings = true
+            intent.removeExtra(EXTRA_OPEN_SETTINGS)
+        }
     }
 
     companion object {
         const val EXTRA_OPEN_REVIEW = "app.reelvocab.extra.OPEN_REVIEW"
+        const val EXTRA_OPEN_SETTINGS = "app.reelvocab.extra.OPEN_SETTINGS"
     }
 }

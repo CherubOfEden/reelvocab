@@ -15,10 +15,28 @@ enum class PipCaptureMode(val storage: String) {
     }
 }
 
+enum class WordCaptureMode(val storage: String) {
+    Ask("ask"),
+    SmartCopy("smart_copy"),
+    SmartOk("smart_ok"),
+    GuidedLines("guided_lines"),
+    QuickWords("quick_words"),
+    ;
+
+    val isSmart: Boolean
+        get() = this == SmartCopy || this == SmartOk
+
+    companion object {
+        fun fromStorage(value: String?): WordCaptureMode? =
+            entries.firstOrNull { it.storage == value }
+    }
+}
+
 object CapturePreferences {
 
     private const val PREFS = "capture_prefs"
     private const val KEY_PIP_MODE = "pip_mode"
+    private const val KEY_WORD_MODE = "word_mode"
     private const val KEY_AUDIO_SOURCE = "audio_source"
     private const val KEY_CROP_OVERLAY = "crop_overlay"
 
@@ -32,6 +50,19 @@ object CapturePreferences {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_PIP_MODE, mode.storage)
+            .apply()
+    }
+
+    fun wordCaptureMode(context: Context): WordCaptureMode =
+        WordCaptureMode.fromStorage(
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString(KEY_WORD_MODE, null),
+        ) ?: WordCaptureMode.Ask
+
+    fun setWordCaptureMode(context: Context, mode: WordCaptureMode) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_WORD_MODE, mode.storage)
             .apply()
     }
 
@@ -50,7 +81,7 @@ object CapturePreferences {
 
     fun showCropOverlay(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getBoolean(KEY_CROP_OVERLAY, false)
+            .getBoolean(KEY_CROP_OVERLAY, true)
 
     fun setShowCropOverlay(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

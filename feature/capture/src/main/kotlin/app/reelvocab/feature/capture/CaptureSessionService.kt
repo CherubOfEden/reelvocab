@@ -69,6 +69,10 @@ class CaptureSessionService : Service() {
     private var imageReader: ImageReader? = null
     private var capturing = false
     private var modeMenu: View? = null
+    private var captureGeneration = 0L
+    private var captureRetries = 0
+    private var wordConsentInFlight = false
+    private var pendingWordMode: WordCaptureMode? = null
 
     private val handler = Handler(Looper.getMainLooper())
 
@@ -109,10 +113,7 @@ class CaptureSessionService : Service() {
                 }
             }
 
-            ACTION_CAPTURE -> when {
-                projection == null -> launchConsent()
-                else -> captureFrame()
-            }
+            ACTION_CAPTURE -> startWordCapture()
 
             ACTION_CROP_STARTED -> {
                 pill?.visibility = View.GONE
@@ -122,6 +123,7 @@ class CaptureSessionService : Service() {
             ACTION_CROP_CANCELLED -> restoreOverlays()
 
             ACTION_RECORDING_STARTED -> {
+                cancelCapture()
                 releaseProjection()
                 removeModeMenu(animate = false)
                 removePill()
@@ -134,6 +136,8 @@ class CaptureSessionService : Service() {
 
             ACTION_RELEASE_CAPTURE -> releaseCaptureSession()
 
+            ACTION_WORD_CONSENT_FINISHED -> wordConsentInFlight = false
+
             ACTION_STOP -> stopEverything()
         }
         return START_NOT_STICKY
@@ -143,6 +147,7 @@ class CaptureSessionService : Service() {
 
     override fun onDestroy() {
         if (activeInstance === this) activeInstance = null
+        cancelCapture()
         releaseProjection()
         removePill()
         removeModeMenu(animate = false)
@@ -261,7 +266,7 @@ class CaptureSessionService : Service() {
                 }
 
                 override fun onLongPress(e: MotionEvent) {
-                    stopEverything()
+                    showModeMenu()
                 }
             },
         )
@@ -318,7 +323,7 @@ class CaptureSessionService : Service() {
     private fun onPillTapped() {
         removeModeMenu()
         when (CapturePreferences.pipMode(this)) {
-            PipCaptureMode.WordsOnly -> requestWordCapture()
+            PipCaptureMode.WordsOnly -> startWordCapture()
 
             PipCaptureMode.Video -> openRecorder(CaptureActivity.MODE_VIDEO)
             PipCaptureMode.Audio -> openRecorder(CaptureActivity.MODE_AUDIO)
@@ -326,7 +331,20 @@ class CaptureSessionService : Service() {
         }
     }
 
-    private fun requestWordCapture() {
+    private fun startWordCapture() {
+        val mode = CapturePreferences.wordCaptureMode(this)
+        if (mode == WordCaptureMode.Ask) {
+            showModeMenu()
+        } else {
+            requestWordCapture(mode)
+        }
+    }
+
+    private fun requestWordCapture(mode: WordCaptureMode? = null) {
+        removeModeMenu()
+        pendingWordMode = mode ?: CapturePreferences.wordCaptureMode(this)
+            .takeUnless { it == WordCaptureMode.Ask }
+            ?: WordCaptureMode.GuidedLines
         when {
             projection == null -> launchConsent()
             else -> captureFrame()
@@ -342,6 +360,14 @@ class CaptureSessionService : Service() {
                 launchSource = CaptureLaunchSource.Pip,
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
+    }
+
+    private fun openCaptureSettings() {
+        removeModeMenu()
+        packageManager.getLaunchIntentForPackage(packageName)
+            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            ?.putExtra("app.reelvocab.extra.OPEN_SETTINGS", true)
+            ?.let { intent -> runCatching { startActivity(intent) } }
     }
 
     private fun showModeMenu() {
@@ -385,11 +411,21 @@ class CaptureSessionService : Service() {
                 },
             )
         }
-        item(getString(R.string.capture_mode_words)) {
-            requestWordCapture()
+        item(getString(R.string.capture_mode_smart_copy)) {
+            requestWordCapture(WordCaptureMode.SmartCopy)
+        }
+        item(getString(R.string.capture_mode_smart_ok)) {
+            requestWordCapture(WordCaptureMode.SmartOk)
+        }
+        item(getString(R.string.capture_mode_guided_lines)) {
+            requestWordCapture(WordCaptureMode.GuidedLines)
+        }
+        item(getString(R.string.capture_mode_quick_words)) {
+            requestWordCapture(WordCaptureMode.QuickWords)
         }
         item(getString(R.string.capture_mode_video)) { openRecorder(CaptureActivity.MODE_VIDEO) }
         item(getString(R.string.capture_mode_audio)) { openRecorder(CaptureActivity.MODE_AUDIO) }
+        item(getString(R.string.capture_settings)) { openCaptureSettings() }
 
         val bounds = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             windowManager.currentWindowMetrics.bounds
@@ -483,14 +519,23 @@ class CaptureSessionService : Service() {
     }
 
     private fun launchConsent() {
-        startActivity(
-            CaptureActivity.consentIntent(this)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
+        if (wordConsentInFlight) return
+        wordConsentInFlight = true
+        runCatching {
+            startActivity(
+                CaptureActivity.consentIntent(this)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }.onFailure {
+            wordConsentInFlight = false
+        }
     }
 
     private fun startSession(resultCode: Int, data: Intent) {
         if (projection != null) return
+        wordConsentInFlight = false
+        captureGeneration += 1
+        captureRetries = 0
         startCaptureForeground()
         val manager = getSystemService(MediaProjectionManager::class.java)
         val created = runCatching { manager.getMediaProjection(resultCode, data) }.getOrNull()
@@ -534,17 +579,33 @@ class CaptureSessionService : Service() {
             launchConsent()
             return
         }
+        if (captureRetries > MAX_CAPTURE_RETRIES) {
+            captureRetries = 0
+            restoreOverlays()
+            return
+        }
         capturing = true
+        val generation = captureGeneration
         val hideOverlays = pill != null || modeMenu != null
         if (hideOverlays) {
             pill?.visibility = View.GONE
             modeMenu?.visibility = View.GONE
         }
         val wait = maxOf(if (hideOverlays) OVERLAY_HIDE_DELAY_MS else 0L, delayMs)
-        handler.postDelayed({ captureFrameNow(reader, crop) }, wait)
+        handler.postDelayed({
+            if (generation == captureGeneration) captureFrameNow(reader, crop, generation)
+        }, wait)
     }
 
-    private fun captureFrameNow(reader: ImageReader, crop: android.graphics.RectF?) {
+    private fun captureFrameNow(
+        reader: ImageReader,
+        crop: android.graphics.RectF?,
+        generation: Long,
+    ) {
+        if (generation != captureGeneration) {
+            capturing = false
+            return
+        }
         val postCrop = crop == null && CapturePreferences.showCropOverlay(this)
         var image: android.media.Image? = null
         try {
@@ -552,7 +613,7 @@ class CaptureSessionService : Service() {
             if (image == null) {
                 restoreOverlays()
                 capturing = false
-                handler.postDelayed({ captureFrame(crop) }, RETRY_DELAY_MS)
+                scheduleCaptureRetry(crop, generation)
                 return
             }
             val plane = image.planes[0]
@@ -600,7 +661,11 @@ class CaptureSessionService : Service() {
                 }
             }
 
-            val imageIntent = CaptureActivity.imageIntent(this, file.absolutePath)
+            captureRetries = 0
+            val mode = pendingWordMode
+                ?: CapturePreferences.wordCaptureMode(this).takeUnless { it == WordCaptureMode.Ask }
+                ?: WordCaptureMode.GuidedLines
+            val imageIntent = CaptureActivity.imageIntent(this, file.absolutePath, mode)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (postCrop) {
                 imageIntent.putExtra(CaptureActivity.EXTRA_CROP_AFTER_CAPTURE, true)
@@ -608,12 +673,30 @@ class CaptureSessionService : Service() {
             startActivity(imageIntent)
         } catch (error: Exception) {
             if (postCrop) restoreOverlays()
-            handler.postDelayed({ captureFrame(crop) }, RETRY_DELAY_MS)
+            scheduleCaptureRetry(crop, generation)
         } finally {
             image?.close()
             if (!postCrop) restoreOverlays()
             capturing = false
         }
+    }
+
+    private fun scheduleCaptureRetry(crop: android.graphics.RectF?, generation: Long) {
+        if (generation != captureGeneration) return
+        if (captureRetries >= MAX_CAPTURE_RETRIES) {
+            captureRetries = 0
+            return
+        }
+        captureRetries += 1
+        handler.postDelayed({
+            if (generation == captureGeneration) captureFrame(crop)
+        }, RETRY_DELAY_MS)
+    }
+
+    private fun cancelCapture() {
+        captureGeneration += 1
+        captureRetries = 0
+        capturing = false
     }
 
     private fun restoreOverlays() {
@@ -622,6 +705,7 @@ class CaptureSessionService : Service() {
     }
 
     private fun releaseCaptureSession() {
+        cancelCapture()
         releaseProjection()
         if (isRunning && pill != null) {
             startPillForeground()
@@ -631,6 +715,7 @@ class CaptureSessionService : Service() {
     }
 
     private fun releaseProjection() {
+        wordConsentInFlight = false
         val current = projection
         projection = null
         if (current != null) runCatching { current.stop() }
@@ -658,6 +743,7 @@ class CaptureSessionService : Service() {
     }
 
     private fun stopEverything() {
+        cancelCapture()
         releaseProjection()
         removePill()
         removeModeMenu(animate = false)
@@ -678,6 +764,7 @@ class CaptureSessionService : Service() {
         private const val ACTION_RECORDING_STARTED = "app.reelvocab.capture.RECORDING_STARTED"
         private const val ACTION_RECORDING_STOPPED = "app.reelvocab.capture.RECORDING_STOPPED"
         private const val ACTION_RELEASE_CAPTURE = "app.reelvocab.capture.RELEASE_CAPTURE"
+        private const val ACTION_WORD_CONSENT_FINISHED = "app.reelvocab.capture.WORD_CONSENT_FINISHED"
         private const val EXTRA_RESULT_CODE = "result_code"
         private const val EXTRA_DATA = "projection_data"
         private const val EXTRA_CAPTURE_NOW = "capture_now"
@@ -690,6 +777,7 @@ class CaptureSessionService : Service() {
         private const val CAPTURE_DELAY_MS = 350L
         private const val RETRY_DELAY_MS = 150L
         private const val OVERLAY_HIDE_DELAY_MS = 120L
+        private const val MAX_CAPTURE_RETRIES = 16
 
         private val _running = MutableStateFlow(false)
         val runningFlow: StateFlow<Boolean> = _running.asStateFlow()
@@ -750,6 +838,12 @@ class CaptureSessionService : Service() {
                 Intent(context, CaptureSessionService::class.java)
                     .setAction(ACTION_STOP),
             )
+        }
+
+        fun wordConsentFinished(context: Context) {
+            activeInstance?.handler?.post {
+                activeInstance?.wordConsentInFlight = false
+            }
         }
 
         fun releaseCapture(context: Context) {

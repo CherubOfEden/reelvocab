@@ -49,6 +49,14 @@ enum class PipMode(val labelRes: Int) {
     All(R.string.settings_pip_all),
 }
 
+enum class WordMode(val labelRes: Int) {
+    Ask(R.string.settings_word_mode_ask),
+    SmartCopy(R.string.settings_word_mode_smart_copy),
+    SmartOk(R.string.settings_word_mode_smart_ok),
+    GuidedLines(R.string.settings_word_mode_guided),
+    QuickWords(R.string.settings_word_mode_quick),
+}
+
 enum class ThemeMode(val labelRes: Int) {
     System(R.string.settings_theme_system),
     Dark(R.string.settings_theme_dark),
@@ -69,6 +77,8 @@ fun SettingsScreen(
     onEnableFloatingCapture: (() -> Unit)? = null,
     pipMode: PipMode = PipMode.WordsOnly,
     onPipModeChange: ((PipMode) -> Unit)? = null,
+    wordMode: WordMode = WordMode.Ask,
+    onWordModeChange: ((WordMode) -> Unit)? = null,
     cropOverlayEnabled: Boolean = true,
     onToggleCropOverlay: (() -> Unit)? = null,
     overlayAvailable: Boolean = true,
@@ -93,6 +103,7 @@ fun SettingsScreen(
     var showTimePicker by remember { mutableStateOf(false) }
     var showThemePicker by remember { mutableStateOf(false) }
     var showPipPicker by remember { mutableStateOf(false) }
+    var showWordPicker by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -199,6 +210,17 @@ fun SettingsScreen(
                 value = stringResource(pipMode.labelRes),
                 onClick = if (onPipModeChange != null) {
                     { showPipPicker = true }
+                } else {
+                    null
+                },
+            )
+        }
+        item {
+            SettingsRow(
+                label = stringResource(R.string.settings_word_mode_label),
+                value = stringResource(wordMode.labelRes),
+                onClick = if (onWordModeChange != null) {
+                    { showWordPicker = true }
                 } else {
                     null
                 },
@@ -357,6 +379,17 @@ fun SettingsScreen(
         )
     }
 
+    if (showWordPicker && onWordModeChange != null) {
+        WordModePickerDialog(
+            selected = wordMode,
+            onSelect = { mode ->
+                onWordModeChange(mode)
+                showWordPicker = false
+            },
+            onDismiss = { showWordPicker = false },
+        )
+    }
+
     if (showThemePicker && onThemeModeChange != null) {
         ThemePickerDialog(
             selected = themeMode,
@@ -396,6 +429,71 @@ private fun PipModePickerDialog(
                 )
                 Spacer(Modifier.height(ReelTheme.spacing.s))
                 PipMode.entries.forEach { mode ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelect(mode) }
+                            .padding(vertical = ReelTheme.spacing.s),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = mode == selected,
+                            onClick = null,
+                            colors = RadioButtonDefaults.colors(
+                                selectedColor = colors.accent,
+                                unselectedColor = colors.textTertiary,
+                            ),
+                        )
+                        Text(
+                            text = stringResource(mode.labelRes),
+                            style = ReelTheme.type.bodyL,
+                            color = colors.textPrimary,
+                            modifier = Modifier.padding(start = ReelTheme.spacing.s),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = stringResource(R.string.settings_close),
+                    style = ReelTheme.type.label,
+                    color = colors.textSecondary,
+                )
+            }
+        },
+    )
+}
+
+@Composable
+private fun WordModePickerDialog(
+    selected: WordMode,
+    onSelect: (WordMode) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = ReelTheme.colors
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.elevated,
+        titleContentColor = colors.textPrimary,
+        textContentColor = colors.textSecondary,
+        title = {
+            Text(
+                text = stringResource(R.string.settings_word_mode_title),
+                style = ReelTheme.type.titleM,
+            )
+        },
+        text = {
+            Column {
+                Text(
+                    text = stringResource(R.string.settings_word_mode_summary),
+                    style = ReelTheme.type.bodyM,
+                    color = colors.textSecondary,
+                )
+                Spacer(Modifier.height(ReelTheme.spacing.s))
+                WordMode.entries.forEach { mode ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

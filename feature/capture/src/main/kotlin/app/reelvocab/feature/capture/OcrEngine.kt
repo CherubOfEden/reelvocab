@@ -1,6 +1,7 @@
 package app.reelvocab.feature.capture
 
 import android.graphics.Bitmap
+import android.graphics.RectF
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -17,11 +18,14 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 data class CaptureWord(
     val text: String,
     val line: String,
+    val bounds: RectF? = null,
 )
 
 data class CaptureLine(
     val text: String,
     val words: List<CaptureWord>,
+    val bounds: RectF? = null,
+    val allWords: List<CaptureWord> = words,
 )
 
 data class OcrResult(
@@ -42,7 +46,7 @@ class MlKitOcrEngine @Inject constructor() : OcrEngine {
             val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
             recognizer.process(InputImage.fromBitmap(bitmap, 0))
                 .addOnSuccessListener { text ->
-                    continuation.resume(text.toResult())
+                    continuation.resume(text.toResult(bitmap.width, bitmap.height))
                 }
                 .addOnFailureListener { error ->
                     continuation.resumeWithException(error)
@@ -50,20 +54,50 @@ class MlKitOcrEngine @Inject constructor() : OcrEngine {
         }
 }
 
-private fun com.google.mlkit.vision.text.Text.toResult(): OcrResult {
+private fun com.google.mlkit.vision.text.Text.toResult(
+    bitmapWidth: Int,
+    bitmapHeight: Int,
+): OcrResult {
     val lines = textBlocks
         .flatMap { block -> block.lines }
         .mapNotNull { line ->
             val lineText = line.text.trim()
             if (lineText.isEmpty()) return@mapNotNull null
-            val words = line.elements
-                .map { element -> element.text.trim() }
-                .filter { word -> word.length >= 3 && word.any(Char::isLetter) }
-                .distinctBy { word -> word.lowercase() }
-                .map { word -> CaptureWord(text = word, line = lineText) }
-            if (words.isEmpty()) null else CaptureLine(text = lineText, words = words)
+            val lineBounds = line.boundingBox?.normalized(bitmapWidth, bitmapHeight)
+            val allWords = line.elements.mapNotNull { element ->
+                val word = element.text.trim()
+                if (word.isEmpty() || word.none(Char::isLetter)) {
+                    null
+                } else {
+                    CaptureWord(
+                        text = word,
+                        line = lineText,
+                        bounds = (element.boundingBox ?: line.boundingBox)
+                            ?.normalized(bitmapWidth, bitmapHeight),
+                    )
+                }
+            }
+            val words = allWords
+                .filter { word -> word.text.length >= 3 && word.text.any(Char::isLetter) }
+                .distinctBy { word -> word.text.lowercase() }
+            if (allWords.isEmpty()) null else CaptureLine(
+                text = lineText,
+                words = words,
+                bounds = lineBounds,
+                allWords = allWords,
+            )
         }
     return OcrResult(lines = lines)
+}
+
+private fun android.graphics.Rect.normalized(width: Int, height: Int): RectF? {
+    if (width <= 0 || height <= 0) return null
+    return RectF(
+        left.toFloat() / width,
+        top.toFloat() / height,
+        right.toFloat() / width,
+        bottom.toFloat() / height,
+    )
 }
 
 @Module

@@ -38,8 +38,16 @@
     <string name="capture_record_stop">Stop recording</string>
     <string name="capture_choose_mode">Capture</string>
     <string name="capture_mode_words">Words</string>
+    <string name="capture_mode_smart_copy">Smart Copy</string>
+    <string name="capture_mode_smart_ok">Smart OK</string>
+    <string name="capture_mode_guided_lines">Guided Lines</string>
+    <string name="capture_mode_quick_words">Quick Words</string>
     <string name="capture_mode_video">Video</string>
     <string name="capture_mode_audio">Audio</string>
+    <string name="capture_settings">⚙ Capture settings</string>
+    <string name="capture_smart_hint">Drag across words to select a phrase, then release.</string>
+    <string name="capture_smart_ok">OK</string>
+    <string name="capture_copy">Copy</string>
     <string name="capture_crop_hint">Drag the edges or corners to choose the capture area.</string>
     <string name="capture_crop_done">Done</string>
     <string name="capture_crop_cancel">Cancel</string>
@@ -58,6 +66,7 @@
     <string name="recording_screen_permission_required">Screen capture permission is required to start recording.</string>
     <string name="recording_video_without_audio">Microphone access was denied. Recording video without sound.</string>
     <string name="recording_start_failed">Recording could not start. Try again.</string>
+    <string name="recording_notification_required">Allow notifications so the recording controls stay visible.</string>
     <string name="recording_overlay_required">Recording started. Allow display over other apps to show the controls.</string>
     <string name="recording_channel_name">Recording</string>
     <string name="recording_channel_description">Keeps RV Video and RV Audio recording alive in the background.</string>

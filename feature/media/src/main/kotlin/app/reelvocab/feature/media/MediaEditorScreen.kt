@@ -522,7 +522,7 @@ private fun CropOverlay(
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     var frame = currentRect
-                    val corner = nearestCorner(
+                    val handle = nearestHandle(
                         frame,
                         down.position,
                         viewSize,
@@ -538,8 +538,8 @@ private fun CropOverlay(
                         if (!change.pressed) break
                         val delta = change.positionChange()
                         if (delta != Offset.Zero) {
-                            frame = frame.dragCorner(
-                                corner = corner,
+                            frame = frame.dragHandle(
+                                handle = handle,
                                 dx = delta.x / viewSize.width,
                                 dy = delta.y / viewSize.height,
                             )
@@ -554,7 +554,7 @@ private fun CropOverlay(
         val top = rect.top * size.height
         val right = rect.right * size.width
         val bottom = rect.bottom * size.height
-        val shade = Color.Black.copy(alpha = 0.55f)
+        val shade = colors.cropScrim
         drawRect(shade, topLeft = Offset.Zero, size = Size(size.width, top))
         drawRect(shade, topLeft = Offset(0f, bottom), size = Size(size.width, size.height - bottom))
         drawRect(shade, topLeft = Offset(0f, top), size = Size(left, bottom - top))
@@ -585,56 +585,94 @@ private fun CropOverlay(
                 strokeWidth = 1.dp.toPx(),
             )
         }
-        cropCorners(rect, size).forEach { point ->
+        cropHandleCenters(rect, size).forEach { (handle, point) ->
+            val radius = if (handle.isCorner) handleVisualRadius else handleVisualRadius * 0.72f
             drawCircle(
-                color = colors.accent,
-                radius = handleVisualRadius,
+                color = Color.Black.copy(alpha = 0.55f),
+                radius = radius + 1.5.dp.toPx(),
                 center = point,
             )
             drawCircle(
-                color = Color.Black.copy(alpha = 0.4f),
-                radius = handleVisualRadius,
+                color = colors.accent,
+                radius = radius,
                 center = point,
-                style = Stroke(width = 1.dp.toPx()),
             )
         }
     }
 }
 
-private enum class CropCorner {
+private enum class CropHandle {
+    Left,
+    Top,
+    Right,
+    Bottom,
     TopLeft,
     TopRight,
     BottomLeft,
     BottomRight,
+    ;
+
+    val isCorner: Boolean
+        get() = this == TopLeft || this == TopRight || this == BottomLeft || this == BottomRight
 }
 
-private fun cropCorners(rect: CropRect, size: Size): List<Offset> = listOf(
-    Offset(rect.left * size.width, rect.top * size.height),
-    Offset(rect.right * size.width, rect.top * size.height),
-    Offset(rect.left * size.width, rect.bottom * size.height),
-    Offset(rect.right * size.width, rect.bottom * size.height),
-)
+private fun cropHandleCenters(
+    rect: CropRect,
+    size: Size,
+): List<Pair<CropHandle, Offset>> {
+    val left = rect.left * size.width
+    val top = rect.top * size.height
+    val right = rect.right * size.width
+    val bottom = rect.bottom * size.height
+    val centerX = (left + right) / 2f
+    val centerY = (top + bottom) / 2f
+    return listOf(
+        CropHandle.TopLeft to Offset(left, top),
+        CropHandle.TopRight to Offset(right, top),
+        CropHandle.BottomLeft to Offset(left, bottom),
+        CropHandle.BottomRight to Offset(right, bottom),
+        CropHandle.Top to Offset(centerX, top),
+        CropHandle.Bottom to Offset(centerX, bottom),
+        CropHandle.Left to Offset(left, centerY),
+        CropHandle.Right to Offset(right, centerY),
+    )
+}
 
-private fun nearestCorner(
+private fun nearestHandle(
     rect: CropRect,
     offset: Offset,
     size: IntSize,
     threshold: Float,
-): CropCorner? {
-    val corners = listOf(
-        CropCorner.TopLeft to Offset(rect.left * size.width, rect.top * size.height),
-        CropCorner.TopRight to Offset(rect.right * size.width, rect.top * size.height),
-        CropCorner.BottomLeft to Offset(rect.left * size.width, rect.bottom * size.height),
-        CropCorner.BottomRight to Offset(rect.right * size.width, rect.bottom * size.height),
-    )
-    return corners
-        .minByOrNull { (_, point) -> (point - offset).getDistance() }
-        ?.takeIf { (_, point) -> (point - offset).getDistance() <= threshold }
-        ?.first
+): CropHandle? {
+    val left = rect.left * size.width
+    val top = rect.top * size.height
+    val right = rect.right * size.width
+    val bottom = rect.bottom * size.height
+    val cornerThreshold = threshold * 1.25f
+    val nearLeft = offset.x in (left - threshold)..(left + threshold)
+    val nearRight = offset.x in (right - threshold)..(right + threshold)
+    val nearTop = offset.y in (top - threshold)..(top + threshold)
+    val nearBottom = offset.y in (bottom - threshold)..(bottom + threshold)
+    val cornerLeft = offset.x in (left - cornerThreshold)..(left + cornerThreshold)
+    val cornerRight = offset.x in (right - cornerThreshold)..(right + cornerThreshold)
+    val cornerTop = offset.y in (top - cornerThreshold)..(top + cornerThreshold)
+    val cornerBottom = offset.y in (bottom - cornerThreshold)..(bottom + cornerThreshold)
+
+    return when {
+        cornerLeft && cornerTop -> CropHandle.TopLeft
+        cornerRight && cornerTop -> CropHandle.TopRight
+        cornerLeft && cornerBottom -> CropHandle.BottomLeft
+        cornerRight && cornerBottom -> CropHandle.BottomRight
+        nearTop && offset.x in left..right -> CropHandle.Top
+        nearBottom && offset.x in left..right -> CropHandle.Bottom
+        nearLeft && offset.y in top..bottom -> CropHandle.Left
+        nearRight && offset.y in top..bottom -> CropHandle.Right
+        else -> null
+    }
 }
 
-private fun CropRect.dragCorner(
-    corner: CropCorner,
+private fun CropRect.dragHandle(
+    handle: CropHandle,
     dx: Float,
     dy: Float,
 ): CropRect {
@@ -643,29 +681,57 @@ private fun CropRect.dragCorner(
     val safeTop = top.coerceIn(0f, 1f - minSize)
     val safeRight = right.coerceIn(safeLeft + minSize, 1f)
     val safeBottom = bottom.coerceIn(safeTop + minSize, 1f)
-    return when (corner) {
-        CropCorner.TopLeft -> CropRect(
+    return when (handle) {
+        CropHandle.Left -> CropRect(
+            left = (safeLeft + dx).coerceIn(0f, safeRight - minSize),
+            top = safeTop,
+            right = safeRight,
+            bottom = safeBottom,
+        )
+
+        CropHandle.Top -> CropRect(
+            left = safeLeft,
+            top = (safeTop + dy).coerceIn(0f, safeBottom - minSize),
+            right = safeRight,
+            bottom = safeBottom,
+        )
+
+        CropHandle.Right -> CropRect(
+            left = safeLeft,
+            top = safeTop,
+            right = (safeRight + dx).coerceIn(safeLeft + minSize, 1f),
+            bottom = safeBottom,
+        )
+
+        CropHandle.Bottom -> CropRect(
+            left = safeLeft,
+            top = safeTop,
+            right = safeRight,
+            bottom = (safeBottom + dy).coerceIn(safeTop + minSize, 1f),
+        )
+
+        CropHandle.TopLeft -> CropRect(
             left = (safeLeft + dx).coerceIn(0f, safeRight - minSize),
             top = (safeTop + dy).coerceIn(0f, safeBottom - minSize),
             right = safeRight,
             bottom = safeBottom,
         )
 
-        CropCorner.TopRight -> CropRect(
+        CropHandle.TopRight -> CropRect(
             left = safeLeft,
             top = (safeTop + dy).coerceIn(0f, safeBottom - minSize),
             right = (safeRight + dx).coerceIn(safeLeft + minSize, 1f),
             bottom = safeBottom,
         )
 
-        CropCorner.BottomLeft -> CropRect(
+        CropHandle.BottomLeft -> CropRect(
             left = (safeLeft + dx).coerceIn(0f, safeRight - minSize),
             top = safeTop,
             right = safeRight,
             bottom = (safeBottom + dy).coerceIn(safeTop + minSize, 1f),
         )
 
-        CropCorner.BottomRight -> CropRect(
+        CropHandle.BottomRight -> CropRect(
             left = safeLeft,
             top = safeTop,
             right = (safeRight + dx).coerceIn(safeLeft + minSize, 1f),

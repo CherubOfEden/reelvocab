@@ -24,6 +24,14 @@
     <string name="settings_pip_video">Record video</string>
     <string name="settings_pip_audio">Record audio</string>
     <string name="settings_pip_all">Show a menu (All)</string>
+    <string name="settings_word_mode_label">Default word capture</string>
+    <string name="settings_word_mode_title">Word capture mode</string>
+    <string name="settings_word_mode_summary">Choose the default when you tap the floating pill. Ask every time shows the mode menu after each tap.</string>
+    <string name="settings_word_mode_ask">Ask every time</string>
+    <string name="settings_word_mode_smart_copy">Smart Copy</string>
+    <string name="settings_word_mode_smart_ok">Smart OK</string>
+    <string name="settings_word_mode_guided">Guided Lines</string>
+    <string name="settings_word_mode_quick">Quick Words</string>
     <string name="settings_crop_overlay_label">Show crop overlay before capture</string>
     <string name="settings_crop_overlay_on">On</string>
     <string name="settings_crop_overlay_off">Off — capture the whole screen</string>

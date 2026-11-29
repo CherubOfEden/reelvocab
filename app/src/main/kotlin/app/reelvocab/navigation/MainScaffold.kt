@@ -72,6 +72,7 @@ import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.feature.capture.CapturePreferences
 import app.reelvocab.feature.capture.CaptureSessionService
 import app.reelvocab.feature.capture.PipCaptureMode
+import app.reelvocab.feature.capture.WordCaptureMode
 import app.reelvocab.feature.deck.DeckRoute
 import app.reelvocab.feature.deck.DeckScreen
 import app.reelvocab.feature.dictionary.DictionaryRoute
@@ -80,11 +81,13 @@ import app.reelvocab.feature.library.LibraryRoute
 import app.reelvocab.feature.library.LibraryScreen
 import app.reelvocab.feature.media.EditorRoute
 import app.reelvocab.feature.media.MediaEditorScreen
+import app.reelvocab.feature.media.MediaMiniPlayer
 import app.reelvocab.feature.media.MediaRoute
 import app.reelvocab.feature.media.MediaScreen
 import app.reelvocab.feature.media.PlayerRoute
 import app.reelvocab.feature.media.PlayerScreen
 import app.reelvocab.feature.media.PlayerTrack
+import app.reelvocab.feature.media.rememberPlaybackController
 import app.reelvocab.feature.notes.NotesRoute
 import app.reelvocab.feature.notes.NotesScreen
 import app.reelvocab.feature.settings.CloudSettingsUi
@@ -92,6 +95,7 @@ import app.reelvocab.feature.settings.PipMode
 import app.reelvocab.feature.settings.SettingsRoute
 import app.reelvocab.feature.settings.SettingsScreen
 import app.reelvocab.feature.settings.ThemeMode
+import app.reelvocab.feature.settings.WordMode
 import app.reelvocab.feature.today.ReviewRoute
 import app.reelvocab.feature.today.ReviewScreen
 import app.reelvocab.feature.today.TodayRoute
@@ -152,11 +156,14 @@ fun MainScaffold(
     onThemeModeChange: ((ThemeMode) -> Unit)? = null,
     openReviewRequest: Boolean = false,
     onReviewRequestHandled: () -> Unit = {},
+    openSettingsRequest: Boolean = false,
+    onSettingsRequestHandled: () -> Unit = {},
 ) {
     val navController = rememberNavController()
     val context = LocalContext.current
     var showAlarmPicker by remember { mutableStateOf(false) }
     var pipMode by remember { mutableStateOf(CapturePreferences.pipMode(context)) }
+    var wordMode by remember { mutableStateOf(CapturePreferences.wordCaptureMode(context)) }
     var cropOverlayEnabled by remember {
         mutableStateOf(CapturePreferences.showCropOverlay(context))
     }
@@ -174,6 +181,14 @@ fun MainScaffold(
             onReviewRequestHandled()
         }
     }
+    LaunchedEffect(openSettingsRequest) {
+        if (openSettingsRequest) {
+            navController.navigate(SettingsRoute) {
+                launchSingleTop = true
+            }
+            onSettingsRequestHandled()
+        }
+    }
     val selectedTab = ReelTab.entries.firstOrNull { tab ->
         tab.routeClass.qualifiedName?.let { name -> currentRoute?.contains(name) } == true
     } ?: ReelTab.Home
@@ -181,7 +196,9 @@ fun MainScaffold(
     val showBottomBar =
         currentRoute?.contains(PlayerRoute::class.qualifiedName ?: "") != true &&
             currentRoute?.contains(EditorRoute::class.qualifiedName ?: "") != true
+    val showMiniPlayer = currentRoute?.contains(PlayerRoute::class.qualifiedName ?: "") != true
     val pipActive by CaptureSessionService.runningFlow.collectAsStateWithLifecycle()
+    val playbackController = rememberPlaybackController()
     val motion = ReelTheme.motion
     val navEnter = if (motion.standardMs == 0) {
         EnterTransition.None
@@ -229,11 +246,19 @@ fun MainScaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = ReelTheme.colors.base,
         bottomBar = {
-            if (showBottomBar) {
-                ReelBottomBar(
-                    selectedTab = selectedTab,
-                    onSelect = { tab -> navController.navigateTab(tab, currentRoute) },
-                )
+            Column {
+                if (showMiniPlayer) {
+                    MediaMiniPlayer(
+                        controller = playbackController,
+                        onOpen = { route -> navController.navigate(route) },
+                    )
+                }
+                if (showBottomBar) {
+                    ReelBottomBar(
+                        selectedTab = selectedTab,
+                        onSelect = { tab -> navController.navigateTab(tab, currentRoute) },
+                    )
+                }
             }
         },
         floatingActionButton = {
@@ -410,6 +435,12 @@ fun MainScaffold(
                         val captureMode = mode.toCaptureMode()
                         CapturePreferences.setPipMode(context, captureMode)
                         pipMode = captureMode
+                    },
+                    wordMode = wordMode.toSettingsMode(),
+                    onWordModeChange = { mode ->
+                        val captureMode = mode.toCaptureMode()
+                        CapturePreferences.setWordCaptureMode(context, captureMode)
+                        wordMode = captureMode
                     },
                     cropOverlayEnabled = cropOverlayEnabled,
                     onToggleCropOverlay = {
@@ -690,4 +721,20 @@ private fun PipMode.toCaptureMode(): PipCaptureMode = when (this) {
     PipMode.Video -> PipCaptureMode.Video
     PipMode.Audio -> PipCaptureMode.Audio
     PipMode.All -> PipCaptureMode.All
+}
+
+private fun WordCaptureMode.toSettingsMode(): WordMode = when (this) {
+    WordCaptureMode.Ask -> WordMode.Ask
+    WordCaptureMode.SmartCopy -> WordMode.SmartCopy
+    WordCaptureMode.SmartOk -> WordMode.SmartOk
+    WordCaptureMode.GuidedLines -> WordMode.GuidedLines
+    WordCaptureMode.QuickWords -> WordMode.QuickWords
+}
+
+private fun WordMode.toCaptureMode(): WordCaptureMode = when (this) {
+    WordMode.Ask -> WordCaptureMode.Ask
+    WordMode.SmartCopy -> WordCaptureMode.SmartCopy
+    WordMode.SmartOk -> WordCaptureMode.SmartOk
+    WordMode.GuidedLines -> WordCaptureMode.GuidedLines
+    WordMode.QuickWords -> WordCaptureMode.QuickWords
 }

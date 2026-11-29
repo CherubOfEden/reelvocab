@@ -178,7 +178,7 @@ internal fun CropOverlay(
                 right = workLeft + frame.right * workWidth,
                 bottom = workTop + frame.bottom * workHeight,
             )
-            drawCropMask(rect)
+            drawCropMask(rect, colors.cropScrim)
             if (rect.width > 0f && rect.height > 0f) {
                 drawCropGrid(rect)
                 val stroke = 2.dp.toPx()
@@ -274,8 +274,7 @@ private fun fitImageRect(
     )
 }
 
-private fun DrawScope.drawCropMask(rect: Rect) {
-    val mask = Color.Black.copy(alpha = 0.55f)
+private fun DrawScope.drawCropMask(rect: Rect, mask: Color) {
     drawRect(mask, topLeft = Offset.Zero, size = Size(size.width, rect.top))
     drawRect(
         mask,

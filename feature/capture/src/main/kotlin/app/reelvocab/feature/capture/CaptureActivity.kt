@@ -52,6 +52,7 @@ class CaptureActivity : ComponentActivity() {
     private var cropCancelAction: (() -> Unit)? = null
     private var recordingLaunched = false
     private var awaitingExternalResult = false
+    private var awaitingWordConsent = false
     private var capturedBitmap by mutableStateOf<Bitmap?>(null)
     private var cropCapturedImage by mutableStateOf(false)
     private var imageCropHidesOverlays = false
@@ -63,6 +64,8 @@ class CaptureActivity : ComponentActivity() {
         val data = result.data
         val mode = recordingMode
         if (mode == null) {
+            awaitingWordConsent = false
+            CaptureSessionService.wordConsentFinished(this)
             if (result.resultCode == RESULT_OK && data != null) {
                 CaptureSessionService.startSession(
                     context = this,
@@ -99,6 +102,16 @@ class CaptureActivity : ComponentActivity() {
                 return@registerForActivityResult
             }
             Toast.makeText(this, R.string.recording_video_without_audio, Toast.LENGTH_LONG).show()
+        }
+        requestNotificationThenProjection()
+    }
+
+    private val notificationPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        awaitingExternalResult = false
+        if (!granted) {
+            Toast.makeText(this, R.string.recording_notification_required, Toast.LENGTH_LONG).show()
         }
         requestProjectionOrStart()
     }
@@ -146,6 +159,10 @@ class CaptureActivity : ComponentActivity() {
         }
         sourceDialog?.dismiss()
         sourceDialog = null
+        if (awaitingWordConsent) {
+            awaitingWordConsent = false
+            CaptureSessionService.wordConsentFinished(this)
+        }
         if (imageCropHidesOverlays) {
             imageCropHidesOverlays = false
             if (CaptureSessionService.isRunning) {
@@ -288,8 +305,23 @@ class CaptureActivity : ComponentActivity() {
             awaitingExternalResult = true
             audioPermission.launch(Manifest.permission.RECORD_AUDIO)
         } else {
-            requestProjectionOrStart()
+            requestNotificationThenProjection()
         }
+    }
+
+    private fun requestNotificationThenProjection() {
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            awaitingExternalResult = true
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+        requestProjectionOrStart()
     }
 
     private fun requestProjectionOrStart() {
@@ -304,6 +336,7 @@ class CaptureActivity : ComponentActivity() {
 
     private fun requestConsent() {
         val manager = getSystemService(MediaProjectionManager::class.java)
+        awaitingWordConsent = recordingMode == null
         awaitingExternalResult = true
         consentLauncher.launch(manager.createScreenCaptureIntent())
     }
@@ -359,6 +392,9 @@ class CaptureActivity : ComponentActivity() {
 
     private fun showCapture(imagePath: String) {
         imageCropHidesOverlays = intent.getBooleanExtra(EXTRA_CROP_AFTER_CAPTURE, false)
+        val captureMode = WordCaptureMode.fromStorage(
+            intent.getStringExtra(EXTRA_WORD_CAPTURE_MODE),
+        )?.takeUnless { it == WordCaptureMode.Ask } ?: WordCaptureMode.GuidedLines
         val bitmap = BitmapFactory.decodeFile(imagePath)
         File(imagePath).delete()
         if (bitmap == null) {
@@ -393,6 +429,7 @@ class CaptureActivity : ComponentActivity() {
                                 bitmap = image,
                                 sourceTitle = getString(R.string.capture_screen_source),
                                 timestampMs = 0L,
+                                captureMode = captureMode,
                                 onDismiss = {
                                     capturedBitmap = null
                                     image.recycle()
@@ -413,6 +450,7 @@ class CaptureActivity : ComponentActivity() {
 
     companion object {
         private const val EXTRA_IMAGE_PATH = "image_path"
+        private const val EXTRA_WORD_CAPTURE_MODE = "word_capture_mode"
         private const val EXTRA_RECORD_MODE = "record_mode"
         const val EXTRA_START_FROM_QUICK_SETTINGS = "start_from_quick_settings"
         const val EXTRA_START_FROM_PIP = "start_from_pip"
@@ -425,9 +463,14 @@ class CaptureActivity : ComponentActivity() {
         fun consentIntent(context: Context): Intent =
             Intent(context, CaptureActivity::class.java)
 
-        fun imageIntent(context: Context, imagePath: String): Intent =
-            Intent(context, CaptureActivity::class.java)
-                .putExtra(EXTRA_IMAGE_PATH, imagePath)
+        fun imageIntent(
+            context: Context,
+            imagePath: String,
+            captureMode: WordCaptureMode? = null,
+        ): Intent = Intent(context, CaptureActivity::class.java).apply {
+            putExtra(EXTRA_IMAGE_PATH, imagePath)
+            if (captureMode != null) putExtra(EXTRA_WORD_CAPTURE_MODE, captureMode.storage)
+        }
 
         fun recordIntent(
             context: Context,

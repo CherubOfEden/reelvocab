@@ -2,18 +2,23 @@ package app.reelvocab.feature.media
 
 import app.reelvocab.core.designsystem.icon.ReelIcons
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.AudioManager
 import android.media.MediaMetadataRetriever
+import android.os.Build
 import android.net.Uri
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -67,6 +72,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -122,13 +128,30 @@ fun PlayerScreen(
         route.index.coerceIn(0, tracks.lastIndex.coerceAtLeast(0))
     }
 
-    val player = remember(route.uri) {
-        if (playable) ExoPlayer.Builder(context).build() else null
+    val audioController = rememberPlaybackController(enabled = kind == PlayerKind.Audio)
+    val videoPlayer = remember(route.uri, kind) {
+        if (kind == PlayerKind.Video) ExoPlayer.Builder(context).build() else null
     }
-    DisposableEffect(player) {
-        player?.repeatMode = Player.REPEAT_MODE_OFF
-        player?.pauseAtEndOfMediaItems = true
-        onDispose { player?.release() }
+    val player: Player? = if (kind == PlayerKind.Audio) audioController else videoPlayer
+    DisposableEffect(videoPlayer) {
+        videoPlayer?.repeatMode = Player.REPEAT_MODE_OFF
+        videoPlayer?.pauseAtEndOfMediaItems = true
+        onDispose { videoPlayer?.release() }
+    }
+    val notificationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { }
+    LaunchedEffect(kind) {
+        if (
+            kind == PlayerKind.Audio &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
     val initialBrightness = remember(activity) {
         activity?.window?.attributes?.screenBrightness ?: -1f
@@ -158,8 +181,13 @@ fun PlayerScreen(
     }
     BackHandler(onBack = resetAndLeave)
 
-    LaunchedEffect(player, tracks, startIndex) {
+    LaunchedEffect(player, tracks, startIndex, kind) {
         val exo = player ?: return@LaunchedEffect
+        val expectedUri = tracks.getOrNull(startIndex)?.uri
+        val currentUri = exo.currentMediaItem?.localConfiguration?.uri?.toString()
+        if (kind == PlayerKind.Audio && exo.mediaItemCount > 0 && currentUri == expectedUri) {
+            return@LaunchedEffect
+        }
         exo.setMediaItems(
             tracks.map { MediaItem.Builder().setUri(it.uri).build() },
             startIndex,
@@ -892,7 +920,7 @@ private fun ControlButton(
 @Composable
 private fun PlayerMenu(
     expanded: Boolean,
-    player: ExoPlayer,
+    player: Player,
     orientation: Int,
     skipSeconds: Int,
     onDismiss: () -> Unit,
@@ -909,7 +937,7 @@ private fun PlayerMenu(
             selected = player.repeatMode == Player.REPEAT_MODE_OFF,
             onClick = {
                 player.repeatMode = Player.REPEAT_MODE_OFF
-                player.pauseAtEndOfMediaItems = true
+                setPauseAtEnd(player, true)
                 onDismiss()
             },
         )
@@ -918,7 +946,7 @@ private fun PlayerMenu(
             selected = player.repeatMode == Player.REPEAT_MODE_ONE,
             onClick = {
                 player.repeatMode = Player.REPEAT_MODE_ONE
-                player.pauseAtEndOfMediaItems = false
+                setPauseAtEnd(player, false)
                 onDismiss()
             },
         )
@@ -927,7 +955,7 @@ private fun PlayerMenu(
             selected = player.repeatMode == Player.REPEAT_MODE_ALL,
             onClick = {
                 player.repeatMode = Player.REPEAT_MODE_ALL
-                player.pauseAtEndOfMediaItems = false
+                setPauseAtEnd(player, false)
                 onDismiss()
             },
         )
@@ -1050,6 +1078,10 @@ private fun audioWaveform(seed: Int): FloatArray {
         val wave = abs(sin((index * 0.62f) + (seed % 19)))
         (0.16f + wave.toFloat() * 0.58f + noise * 0.26f).coerceIn(0.08f, 1f)
     }
+}
+
+private fun setPauseAtEnd(player: Player, enabled: Boolean) {
+    if (player is ExoPlayer) player.pauseAtEndOfMediaItems = enabled
 }
 
 private fun formatTimestamp(positionMs: Long): String {

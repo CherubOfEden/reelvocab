@@ -448,6 +448,8 @@ class RecordingService : Service() {
             NotificationManager.IMPORTANCE_LOW,
         )
         channel.description = getString(R.string.recording_channel_description)
+        channel.setShowBadge(false)
+        channel.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         manager.createNotificationChannel(channel)
     }
 
@@ -511,9 +513,22 @@ class RecordingService : Service() {
             )
             .setContentText(text)
             .setSmallIcon(R.drawable.ic_capture_pill)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
+        packageManager.getLaunchIntentForPackage(packageName)?.let { launchIntent ->
+            builder.setContentIntent(
+                PendingIntent.getActivity(
+                    this,
+                    REQUEST_OPEN,
+                    launchIntent,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ),
+            )
+        }
         if (active) {
             builder
                 .setShowWhen(true)
@@ -522,12 +537,24 @@ class RecordingService : Service() {
         }
         if (countdown == null && recordingActive) {
             if (paused) {
-                builder.addAction(0, getString(R.string.recording_resume), resumeIntent)
+                builder.addAction(
+                    android.R.drawable.ic_media_play,
+                    getString(R.string.recording_resume),
+                    resumeIntent,
+                )
             } else {
-                builder.addAction(0, getString(R.string.recording_pause), pauseIntent)
+                builder.addAction(
+                    android.R.drawable.ic_media_pause,
+                    getString(R.string.recording_pause),
+                    pauseIntent,
+                )
             }
         }
-        builder.addAction(0, getString(R.string.capture_stop), stopIntent)
+        builder.addAction(
+            android.R.drawable.ic_menu_close_clear_cancel,
+            getString(R.string.capture_stop),
+            stopIntent,
+        )
         return builder.build()
     }
 
@@ -599,6 +626,7 @@ class RecordingService : Service() {
         private const val REQUEST_PAUSE = 3
         private const val REQUEST_RESUME = 4
         private const val REQUEST_STOP = 2
+        private const val REQUEST_OPEN = 5
         private const val COUNTDOWN_SECONDS = 5
         private const val COUNTDOWN_INTERVAL_MS = 1_000L
 
