@@ -52,8 +52,11 @@ class PlaybackService : MediaSessionService() {
         super.onDestroy()
     }
 
-    private fun openAppIntent(): PendingIntent? {
-        val launchIntent = packageManager.getLaunchIntentForPackage(packageName) ?: return null
+    private fun openAppIntent(): PendingIntent {
+        val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+            ?: Intent(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_LAUNCHER)
+                .setPackage(packageName)
         return PendingIntent.getActivity(
             this,
             0,
