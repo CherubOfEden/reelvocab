@@ -438,7 +438,7 @@ class CaptureSessionService : Service() {
         val durationHandler = Handler(Looper.getMainLooper())
         val durationRunnable = object : Runnable {
             override fun run() {
-                val currentStartedAt = RecordingService.getRecordingStartedAt(this@showPauseBar)
+                val currentStartedAt = RecordingService.getRecordingStartedAt(this@CaptureSessionService)
                 durationText.text = formatDuration(System.currentTimeMillis() - currentStartedAt)
                 durationHandler.postDelayed(this, 1000L)
             }
@@ -1007,9 +1007,9 @@ class CaptureSessionService : Service() {
         val minutes = (totalSeconds % 3600) / 60
         val seconds = totalSeconds % 60
         return if (hours > 0) {
-            String.format("%d:%02d:%02d", hours, minutes, seconds)
+            String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
         } else {
-            String.format("%d:%02d", minutes, seconds)
+            String.format(Locale.US, "%d:%02d", minutes, seconds)
         }
     }
 
