@@ -61,6 +61,7 @@ class RecordingService : Service() {
     private var launchSource = CaptureLaunchSource.App
     private var stoppingRecording = false
     private var recordingActive = false
+    private var recordingPaused = false
     private var countdownRemaining = 0
     private var countdownEngine: MediaRecordingEngine? = null
 
@@ -206,6 +207,7 @@ class RecordingService : Service() {
 
         var projection: MediaProjection? = null
         if (data != null) {
+            MediaProjectionTokenHolder.set(resultCode, data)
             val manager = getSystemService(MediaProjectionManager::class.java)
             projection = runCatching { manager.getMediaProjection(resultCode, data) }.getOrNull()
             if (kind == RecordingKind.Video && projection == null) {
@@ -216,6 +218,7 @@ class RecordingService : Service() {
             projection?.registerCallback(
                 object : MediaProjection.Callback() {
                     override fun onStop() {
+                        MediaProjectionTokenHolder.set(0, null)
                         handler.post { stopRecording() }
                     }
                 },
@@ -351,18 +354,21 @@ class RecordingService : Service() {
             return
         }
         recordingActive = true
+        recordingPaused = false
         updateRecordingNotification()
     }
 
     private fun pauseRecording() {
-        if (!recordingActive) return
+        if (!recordingActive || recordingPaused) return
         recordingEngine?.pause()
+        recordingPaused = true
         updateRecordingNotification()
     }
 
     private fun resumeRecording() {
-        if (!recordingActive) return
+        if (!recordingActive || !recordingPaused) return
         recordingEngine?.resume()
+        recordingPaused = false
         updateRecordingNotification()
     }
 

@@ -111,11 +111,14 @@ class MediaRecordingEngine(
         }
     }
 
-    fun pause() {
+    fun pause(trimMs: Long = 0L) {
         synchronized(lock) {
             if (paused || stopping || finished) return
             paused = true
             pauseStartUs = System.nanoTime() / 1000L
+            if (trimMs > 0) {
+                sink.trimLast(trimMs)
+            }
             runCatching { virtualDisplay?.setSurface(null) }
         }
     }
@@ -774,12 +777,17 @@ class MediaRecordingEngine(
     private class MuxerSink(private val file: File) {
         private val muxer = MediaMuxer(file.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
         private val pending = ArrayDeque<PendingFrame>()
+        private val frameQueue = ArrayDeque<PendingFrame>()
         private var expectVideo = false
         private var expectAudio = false
         private var videoTrack = -1
         private var audioTrack = -1
         private var started = false
         private var released = false
+
+        private companion object {
+            const val BUFFER_DELAY_US = 2_000_000L
+        }
 
         @Synchronized
         fun configure(expectVideo: Boolean, expectAudio: Boolean) {
@@ -821,18 +829,50 @@ class MediaRecordingEngine(
 
         private fun write(track: Int, buffer: ByteBuffer, info: MediaCodec.BufferInfo) {
             if (released || track < 0) return
+            val frame = PendingFrame(track, copy(buffer, info), info.presentationTimeUs, info.flags)
             if (!started) {
-                pending.add(PendingFrame(track, copy(buffer, info), info.presentationTimeUs, info.flags))
+                pending.add(frame)
                 return
             }
-            val data = buffer.duplicate().apply {
-                position(info.offset)
-                limit(info.offset + info.size)
+            frameQueue.add(frame)
+            drainQueue(maxPtsUs = info.presentationTimeUs - BUFFER_DELAY_US)
+        }
+
+        private fun drainQueue(maxPtsUs: Long) {
+            while (frameQueue.isNotEmpty() && frameQueue.first().presentationTimeUs <= maxPtsUs) {
+                val frame = frameQueue.removeFirst()
+                val data = ByteBuffer.wrap(frame.bytes)
+                val safeInfo = MediaCodec.BufferInfo().apply {
+                    set(0, frame.bytes.size, frame.presentationTimeUs, frame.flags)
+                }
+                runCatching { muxer.writeSampleData(frame.track, data, safeInfo) }
             }
-            val safeInfo = MediaCodec.BufferInfo().apply {
-                set(0, info.size, info.presentationTimeUs, info.flags)
+        }
+
+        @Synchronized
+        fun trimLast(trimMs: Long) {
+            if (frameQueue.isEmpty()) return
+            val lastPts = frameQueue.last().presentationTimeUs
+            val cutoffPts = lastPts - (trimMs * 1000L)
+            val iterator = frameQueue.iterator()
+            while (iterator.hasNext()) {
+                val frame = iterator.next()
+                if (frame.presentationTimeUs > cutoffPts) {
+                    iterator.remove()
+                }
             }
-            runCatching { muxer.writeSampleData(track, data, safeInfo) }
+        }
+
+        @Synchronized
+        fun flushQueue() {
+            while (frameQueue.isNotEmpty()) {
+                val frame = frameQueue.removeFirst()
+                val data = ByteBuffer.wrap(frame.bytes)
+                val safeInfo = MediaCodec.BufferInfo().apply {
+                    set(0, frame.bytes.size, frame.presentationTimeUs, frame.flags)
+                }
+                runCatching { muxer.writeSampleData(frame.track, data, safeInfo) }
+            }
         }
 
         private fun copy(buffer: ByteBuffer, info: MediaCodec.BufferInfo): ByteArray {
@@ -853,17 +893,13 @@ class MediaRecordingEngine(
                 started = true
                 while (pending.isNotEmpty()) {
                     val frame = pending.removeFirst()
-                    muxer.writeSampleData(
-                        frame.track,
-                        ByteBuffer.wrap(frame.bytes),
-                        MediaCodec.BufferInfo().apply {
-                            set(0, frame.bytes.size, frame.presentationTimeUs, frame.flags)
-                        },
-                    )
+                    frameQueue.add(frame)
                 }
+                drainQueue(maxPtsUs = System.nanoTime() / 1000L - BUFFER_DELAY_US)
             }.onFailure {
                 released = true
                 pending.clear()
+                frameQueue.clear()
                 runCatching { muxer.release() }
             }
         }
@@ -872,9 +908,13 @@ class MediaRecordingEngine(
         fun finish(): Boolean {
             if (released) return false
             released = true
-            if (started) runCatching { muxer.stop() }
+            if (started) {
+                flushQueue()
+                runCatching { muxer.stop() }
+            }
             runCatching { muxer.release() }
             pending.clear()
+            frameQueue.clear()
             return started && file.length() > 0L
         }
 

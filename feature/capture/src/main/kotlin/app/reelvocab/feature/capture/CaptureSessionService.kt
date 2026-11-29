@@ -64,6 +64,7 @@ class CaptureSessionService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var windowManager: WindowManager
     private var pill: View? = null
+    private var recordingControlBar: View? = null
     private var projection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
@@ -73,8 +74,17 @@ class CaptureSessionService : Service() {
     private var captureRetries = 0
     private var wordConsentInFlight = false
     private var pendingWordMode: WordCaptureMode? = null
+    private var pendingCapture: PendingCapture? = null
 
     private val handler = Handler(Looper.getMainLooper())
+    private val consentTimeout = Runnable {
+        wordConsentInFlight = false
+    }
+
+    private data class PendingCapture(
+        val crop: android.graphics.RectF?,
+        val delayMs: Long,
+    )
 
     override fun onCreate() {
         super.onCreate()
@@ -210,13 +220,14 @@ class CaptureSessionService : Service() {
         val size = (PILL_SIZE_DP * density).roundToInt()
         val margin = (PILL_MARGIN_DP * density).roundToInt()
 
-        val frame = FrameLayout(this).apply {
+        val pillFrame = FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(ReelDarkColors.base.toArgb())
                 setStroke((1.5f * density).roundToInt().coerceAtLeast(1), ReelDarkColors.accent.toArgb())
             }
             elevation = 10f * density
+            alpha = 0.1f
             contentDescription = getString(R.string.capture_pill_description)
         }
         val iconSize = (PILL_ICON_DP * density).roundToInt()
@@ -346,8 +357,11 @@ class CaptureSessionService : Service() {
             .takeUnless { it == WordCaptureMode.Ask }
             ?: WordCaptureMode.GuidedLines
         when {
-            projection == null -> launchConsent()
-            else -> captureFrame()
+            projection != null -> captureFrame()
+            MediaProjectionTokenHolder.hasToken() -> {
+                startSession(MediaProjectionTokenHolder.resultCode, MediaProjectionTokenHolder.data!!)
+            }
+            else -> launchConsent()
         }
     }
 
@@ -521,31 +535,45 @@ class CaptureSessionService : Service() {
     private fun launchConsent() {
         if (wordConsentInFlight) return
         wordConsentInFlight = true
+        handler.removeCallbacks(consentTimeout)
+        handler.postDelayed(consentTimeout, CONSENT_TIMEOUT_MS)
         runCatching {
             startActivity(
                 CaptureActivity.consentIntent(this)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
         }.onFailure {
+            handler.removeCallbacks(consentTimeout)
             wordConsentInFlight = false
+            pendingCapture = null
         }
     }
 
     private fun startSession(resultCode: Int, data: Intent) {
-        if (projection != null) return
+        if (projection != null) {
+            wordConsentInFlight = false
+            handler.removeCallbacks(consentTimeout)
+            return
+        }
         wordConsentInFlight = false
+        handler.removeCallbacks(consentTimeout)
         captureGeneration += 1
         captureRetries = 0
         startCaptureForeground()
         val manager = getSystemService(MediaProjectionManager::class.java)
-        val created = runCatching { manager.getMediaProjection(resultCode, data) }.getOrNull()
+        val created = runCatching {
+            MediaProjectionTokenHolder.set(resultCode, data)
+            manager.getMediaProjection(resultCode, data)
+        }.getOrNull()
         if (created == null) {
+            pendingCapture = null
             stopEverything()
             return
         }
         created.registerCallback(
             object : MediaProjection.Callback() {
                 override fun onStop() {
+                    MediaProjectionTokenHolder.set(0, null)
                     releaseResources()
                 }
             },
@@ -570,15 +598,22 @@ class CaptureSessionService : Service() {
         )
         imageReader = reader
         projection = created
+        pendingCapture?.let { pending ->
+            pendingCapture = null
+            captureFrame(pending.crop, pending.delayMs)
+        }
     }
 
     private fun captureFrame(crop: android.graphics.RectF? = null, delayMs: Long = 0L) {
         if (capturing) return
         val reader = imageReader
         if (reader == null) {
+            if (projection != null) releaseProjection()
+            pendingCapture = PendingCapture(crop, delayMs)
             launchConsent()
             return
         }
+        pendingCapture = null
         if (captureRetries > MAX_CAPTURE_RETRIES) {
             captureRetries = 0
             restoreOverlays()
@@ -715,7 +750,10 @@ class CaptureSessionService : Service() {
     }
 
     private fun releaseProjection() {
+        handler.removeCallbacks(consentTimeout)
         wordConsentInFlight = false
+        pendingCapture = null
+        captureGeneration += 1
         val current = projection
         projection = null
         if (current != null) runCatching { current.stop() }
@@ -729,6 +767,9 @@ class CaptureSessionService : Service() {
     }
 
     private fun releaseResources() {
+        handler.removeCallbacks(consentTimeout)
+        wordConsentInFlight = false
+        pendingCapture = null
         virtualDisplay?.release()
         virtualDisplay = null
         imageReader?.close()
@@ -778,6 +819,7 @@ class CaptureSessionService : Service() {
         private const val RETRY_DELAY_MS = 150L
         private const val OVERLAY_HIDE_DELAY_MS = 120L
         private const val MAX_CAPTURE_RETRIES = 16
+        private const val CONSENT_TIMEOUT_MS = 12_000L
 
         private val _running = MutableStateFlow(false)
         val runningFlow: StateFlow<Boolean> = _running.asStateFlow()

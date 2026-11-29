@@ -79,7 +79,7 @@ fun SettingsScreen(
     onPipModeChange: ((PipMode) -> Unit)? = null,
     wordMode: WordMode = WordMode.Ask,
     onWordModeChange: ((WordMode) -> Unit)? = null,
-    cropOverlayEnabled: Boolean = true,
+    cropOverlayEnabled: Boolean = false,
     onToggleCropOverlay: (() -> Unit)? = null,
     overlayAvailable: Boolean = true,
     onOpenOverlaySettings: (() -> Unit)? = null,

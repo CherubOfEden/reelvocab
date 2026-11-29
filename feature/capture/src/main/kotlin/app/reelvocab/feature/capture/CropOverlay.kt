@@ -54,7 +54,7 @@ internal fun CropOverlay(
 ) {
     val imageBitmap = remember(bitmap) { bitmap?.asImageBitmap() }
     val cropState = remember(bitmap) {
-        mutableStateOf(if (bitmap != null) CropFrame.Full else CropFrame.Inset)
+        mutableStateOf(CropFrame.Full)
     }
     val activeHandle = remember { mutableStateOf<CropHandle?>(null) }
     val size = remember { mutableStateOf(IntSize.Zero) }
@@ -85,12 +85,10 @@ internal fun CropOverlay(
             fraction = 0.88f,
         )
     }
-    val workLeft = imageRect?.left ?: (safeLeft + gutter)
-    val workTop = imageRect?.top ?: (safeTop + gutter)
-    val workRight = imageRect?.right
-        ?: (size.value.width - safeRight - gutter).coerceAtLeast(workLeft + 1f)
-    val workBottom = imageRect?.bottom
-        ?: (size.value.height - safeBottom - gutter).coerceAtLeast(workTop + 1f)
+    val workLeft = imageRect?.left ?: 0f
+    val workTop = imageRect?.top ?: 0f
+    val workRight = imageRect?.right ?: size.value.width.toFloat()
+    val workBottom = imageRect?.bottom ?: size.value.height.toFloat()
     val workWidth = workRight - workLeft
     val workHeight = workBottom - workTop
     val minWidthNorm = (minWidth / workWidth).coerceIn(0.01f, 1f)
@@ -148,7 +146,7 @@ internal fun CropOverlay(
                                 dragY = delta.y / workHeight,
                                 minWidth = minWidthNorm,
                                 minHeight = minHeightNorm,
-                                edgeInset = if (bitmap != null) 0f else CropFrame.InsetMargin,
+                                edgeInset = 0f,
                             )
                             change.consume()
                         }
