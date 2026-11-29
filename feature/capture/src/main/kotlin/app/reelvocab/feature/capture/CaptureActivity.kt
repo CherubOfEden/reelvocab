@@ -48,6 +48,7 @@ class CaptureActivity : ComponentActivity() {
     private var sourceDialog: AlertDialog? = null
     private var recordingCrop: RectF? = null
     private var cropOverlayVisible by mutableStateOf(false)
+    private var isRecordingModeCrop by mutableStateOf(false)
     private var cropDoneAction: ((RectF) -> Unit)? = null
     private var cropCancelAction: (() -> Unit)? = null
     private var recordingLaunched = false
@@ -131,6 +132,7 @@ class CaptureActivity : ComponentActivity() {
                 selectedAudioSource = AudioSourceMode.fromStorage(stored)
             }
             if (mode == MODE_VIDEO && shouldShowCropOverlay()) {
+                isRecordingModeCrop = true
                 showCropOverlay(
                     onDone = { crop ->
                         recordingCrop = crop
@@ -224,7 +226,7 @@ class CaptureActivity : ComponentActivity() {
             isAppearanceLightNavigationBars = false
         }
         if (CaptureSessionService.isRunning) {
-            CaptureSessionService.cropOverlayStarted(this)
+            CaptureSessionService.cropOverlayStarted(this, isRecording = isRecordingModeCrop)
         }
         setContent {
             ReelTheme {
@@ -239,6 +241,7 @@ class CaptureActivity : ComponentActivity() {
                         },
                         onCancel = {
                             cropOverlayVisible = false
+                            isRecordingModeCrop = false
                             if (CaptureSessionService.isRunning) {
                                 CaptureSessionService.cropOverlayCancelled(this)
                             }

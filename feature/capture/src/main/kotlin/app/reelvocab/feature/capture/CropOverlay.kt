@@ -7,8 +7,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -61,7 +61,6 @@ internal fun CropOverlay(
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
     val inset = WindowInsets.safeDrawing
-    val gutter = with(density) { CROP_GUTTER.roundToPx() }.toFloat()
     val edgeTouch = with(density) { EDGE_TOUCH.roundToPx() }.toFloat()
     val cornerTouch = with(density) { CORNER_TOUCH.roundToPx() }.toFloat()
     val minWidth = with(density) { MIN_CROP_WIDTH.roundToPx() }.toFloat()
@@ -76,19 +75,25 @@ internal fun CropOverlay(
 
     val imageRect = bitmap?.let {
         fitImageRect(
-            left = safeLeft + gutter,
-            top = safeTop + gutter,
-            right = (size.value.width - safeRight - gutter).coerceAtLeast(safeLeft + gutter + 1f),
-            bottom = (size.value.height - safeBottom - gutter).coerceAtLeast(safeTop + gutter + 1f),
+            left = safeLeft,
+            top = safeTop,
+            right = (size.value.width - safeRight).coerceAtLeast(safeLeft + 1f),
+            bottom = (size.value.height - safeBottom).coerceAtLeast(safeTop + 1f),
             imageWidth = it.width,
             imageHeight = it.height,
-            fraction = 0.88f,
+            fraction = 1.0f,
         )
     }
-    val workLeft = imageRect?.left ?: 0f
-    val workTop = imageRect?.top ?: 0f
-    val workRight = imageRect?.right ?: size.value.width.toFloat()
-    val workBottom = imageRect?.bottom ?: size.value.height.toFloat()
+    val cropAreaLeft = imageRect?.left ?: 0f
+    val cropAreaTop = imageRect?.top ?: 0f
+    val cropAreaRight = imageRect?.right ?: size.value.width.toFloat()
+    val cropAreaBottom = imageRect?.bottom ?: size.value.height.toFloat()
+    // Add small padding for cropping handles (8dp on each side)
+    val cropPadding = with(density) { CROP_PADDING.roundToPx() }.toFloat()
+    val workLeft = cropAreaLeft + cropPadding
+    val workTop = cropAreaTop + cropPadding
+    val workRight = (cropAreaRight - cropPadding).coerceAtLeast(workLeft + 1f)
+    val workBottom = (cropAreaBottom - cropPadding).coerceAtLeast(workTop + 1f)
     val workWidth = workRight - workLeft
     val workHeight = workBottom - workTop
     val minWidthNorm = (minWidth / workWidth).coerceIn(0.01f, 1f)
@@ -98,6 +103,9 @@ internal fun CropOverlay(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Transparent)
+            .pointerInput(Unit) {
+                detectTapGestures(onPress = { })
+            }
             .onSizeChanged { size.value = it }
             .pointerInput(
                 workLeft,
@@ -344,7 +352,7 @@ private fun DrawScope.drawCropHandles(
     handle(Offset(rect.right, centerY), edgeRadius, CropHandle.Right)
 }
 
-private val CROP_GUTTER = 18.dp
+private val CROP_PADDING = 8.dp
 private val EDGE_TOUCH = 28.dp
 private val CORNER_TOUCH = 38.dp
 private val MIN_CROP_WIDTH = 64.dp

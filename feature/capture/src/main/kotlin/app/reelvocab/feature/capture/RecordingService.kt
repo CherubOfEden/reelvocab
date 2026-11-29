@@ -504,6 +504,7 @@ class RecordingService : Service() {
         val text = when {
             countdown != null -> getString(R.string.recording_notification_starting, countdown)
             paused -> getString(R.string.recording_notification_paused, formatElapsed(elapsed))
+            active -> getString(R.string.recording_notification_duration, formatElapsed(elapsed))
             else -> getString(R.string.recording_notification_text)
         }
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)

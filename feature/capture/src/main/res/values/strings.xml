@@ -77,6 +77,7 @@
     <string name="recording_notification_text">Use the controls here to pause or stop recording.</string>
     <string name="recording_notification_starting">Recording starts in %1$d seconds.</string>
     <string name="recording_notification_paused">Paused at %1$s.</string>
+    <string name="recording_notification_duration">Recording • %1$s</string>
     <string name="recording_pause">Pause</string>
     <string name="recording_resume">Resume</string>
     <string name="recording_stop">Stop</string>

@@ -96,6 +96,7 @@ class CaptureSessionService : Service() {
     private var wordConsentInFlight = false
     private var pendingWordMode: WordCaptureMode? = null
     private var pendingCapture: PendingCapture? = null
+    @Volatile private var isRecordingModeCrop = false
 
     private val handler = Handler(Looper.getMainLooper())
     private val consentTimeout = Runnable {
@@ -147,7 +148,10 @@ class CaptureSessionService : Service() {
             ACTION_CAPTURE -> startWordCapture()
 
             ACTION_CROP_STARTED -> {
-                pill?.visibility = View.GONE
+                // Don't hide pill in recording mode - it will show ghost bubble later
+                if (!isRecordingModeCrop) {
+                    pill?.visibility = View.GONE
+                }
                 modeMenu?.visibility = View.GONE
             }
 
@@ -891,6 +895,7 @@ class CaptureSessionService : Service() {
     }
 
     private fun restoreOverlays() {
+        isRecordingModeCrop = false
         pill?.visibility = View.VISIBLE
         modeMenu?.visibility = View.VISIBLE
     }
@@ -1018,15 +1023,20 @@ class CaptureSessionService : Service() {
             )
         }
 
-        fun cropOverlayStarted(context: Context) {
+        fun cropOverlayStarted(context: Context, isRecording: Boolean = false) {
             activeInstance?.handler?.post {
-                activeInstance?.pill?.visibility = View.GONE
+                activeInstance?.isRecordingModeCrop = isRecording
+                // In recording mode, don't hide the pill - it will show ghost bubble
+                if (!isRecording) {
+                    activeInstance?.pill?.visibility = View.GONE
+                }
                 activeInstance?.modeMenu?.visibility = View.GONE
             }
         }
 
         fun cropOverlayCancelled(context: Context) {
             activeInstance?.handler?.post {
+                activeInstance?.isRecordingModeCrop = false
                 activeInstance?.restoreOverlays()
             }
         }
