@@ -85,7 +85,6 @@ class CaptureSessionService : Service() {
             pillPosition = Pair(params.x, params.y)
         }
     }
-    private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
     private var capturing = false
     private var modeMenu: View? = null
