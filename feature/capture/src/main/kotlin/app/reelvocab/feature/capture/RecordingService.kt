@@ -54,6 +54,7 @@ class RecordingService : Service() {
     private val handler = Handler(Looper.getMainLooper())
 
     private var recordingEngine: MediaRecordingEngine? = null
+    private var activeCrop: android.graphics.RectF? = null
     private var recordingFile: File? = null
     private var recordingProjection: MediaProjection? = null
     private var recordingKind: RecordingKind? = null
@@ -74,7 +75,7 @@ class RecordingService : Service() {
             if (countdownRemaining <= 1) {
                 countdownRemaining = 0
                 countdownEngine = null
-                startEngine(engine)
+                startEngine(engine, activeCrop)
                 return
             }
             countdownRemaining -= 1
