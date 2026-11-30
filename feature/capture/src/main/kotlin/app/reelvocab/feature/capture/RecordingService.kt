@@ -75,7 +75,7 @@ class RecordingService : Service() {
             if (countdownRemaining <= 1) {
                 countdownRemaining = 0
                 countdownEngine = null
-                startEngine(engine, activeCrop)
+                startEngine(engine)
                 return
             }
             countdownRemaining -= 1
