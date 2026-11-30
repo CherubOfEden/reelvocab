@@ -139,6 +139,7 @@ class CaptureActivity : ComponentActivity() {
                         startRecordingSetup()
                     },
                     onCancel = { finish() },
+                    cropStyle = CapturePreferences.cropStyle(this),
                 )
             } else {
                 startRecordingSetup()
@@ -207,13 +208,17 @@ class CaptureActivity : ComponentActivity() {
         }
     }
 
+    private var cropOverlayStyle by mutableStateOf("swipe")
+
     private fun showCropOverlay(
         onDone: (RectF) -> Unit,
         onCancel: () -> Unit,
+        cropStyle: String = "swipe",
     ) {
         cropDoneAction = onDone
         cropCancelAction = onCancel
         cropOverlayVisible = true
+        cropOverlayStyle = cropStyle
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
         window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
@@ -250,6 +255,7 @@ class CaptureActivity : ComponentActivity() {
                             cropCancelAction = null
                             action?.invoke()
                         },
+                        cropStyle = cropOverlayStyle,
                     )
                 }
             }
@@ -425,6 +431,7 @@ class CaptureActivity : ComponentActivity() {
                                 image.recycle()
                                 finishAndRemoveTask()
                             },
+                            cropStyle = CapturePreferences.cropStyle(this),
                         )
                     } else {
                         ProvideReelSpeaker {

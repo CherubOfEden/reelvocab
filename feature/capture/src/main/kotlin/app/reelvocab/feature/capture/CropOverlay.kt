@@ -2,6 +2,9 @@ package app.reelvocab.feature.capture
 
 import android.graphics.Bitmap
 import android.graphics.RectF
+import android.util.Log
+import android.view.View
+import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -21,6 +24,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -35,19 +39,132 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.component.ReelButtonStyle
 import app.reelvocab.core.designsystem.theme.ReelTheme
+import app.reelvocab.feature.media.SwipeCropView
 import kotlin.math.roundToInt
 
 @Composable
 internal fun CropOverlay(
+    onDone: (RectF) -> Unit,
+    onCancel: () -> Unit,
+    bitmap: Bitmap? = null,
+    modifier: Modifier = Modifier,
+    cropStyle: String = "swipe",
+) {
+    if (cropStyle == "swipe") {
+        SwipeCropModeOverlay(
+            onDone = onDone,
+            onCancel = onCancel,
+            bitmap = bitmap,
+            modifier = modifier,
+        )
+    } else {
+        DragCropModeOverlay(
+            onDone = onDone,
+            onCancel = onCancel,
+            bitmap = bitmap,
+            modifier = modifier,
+        )
+    }
+}
+
+@Composable
+private fun SwipeCropModeOverlay(
+    onDone: (RectF) -> Unit,
+    onCancel: () -> Unit,
+    bitmap: Bitmap?,
+    modifier: Modifier,
+) {
+    Log.d("CROP", "style=SWIPE")
+    val context = LocalContext.current
+    val cropView = remember { mutableStateOf<SwipeCropView?>(null) }
+    
+    Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
+        AndroidView(
+            factory = { ctx ->
+                SwipeCropView(ctx).apply {
+                    bitmap?.let { setImage(it) }
+                    cropView.value = this
+                }
+            },
+            modifier = Modifier.fillMaxSize()
+        )
+
+        Text(
+            text = stringResource(R.string.capture_crop_hint),
+            style = ReelTheme.type.label,
+            color = Color.White,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = 18.dp)
+                .background(
+                    color = Color.Black.copy(alpha = 0.52f),
+                    shape = RoundedCornerShape(50),
+                )
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+        )
+
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 84.dp), // at least 64dp above bottom
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ReelButton(
+                text = stringResource(R.string.capture_crop_cancel),
+                onClick = onCancel,
+                modifier = Modifier.weight(1f),
+                style = ReelButtonStyle.Secondary,
+            )
+            ReelButton(
+                text = stringResource(R.string.capture_crop_reset),
+                onClick = { cropView.value?.reset() },
+                modifier = Modifier.weight(1f),
+                style = ReelButtonStyle.Secondary,
+            )
+            ReelButton(
+                text = stringResource(R.string.capture_crop_undo),
+                onClick = { cropView.value?.undo() },
+                modifier = Modifier.weight(1f),
+                style = ReelButtonStyle.Secondary,
+            )
+            ReelButton(
+                text = stringResource(R.string.capture_crop_done),
+                onClick = {
+                    cropView.value?.let { view ->
+                        val pixels = view.cropInImagePixels()
+                        val b = bitmap!!
+                        // Convert back to normalized RectF for consistency with existing engine
+                        onDone(RectF(
+                            pixels.left.toFloat() / b.width,
+                            pixels.top.toFloat() / b.height,
+                            pixels.right.toFloat() / b.width,
+                            pixels.bottom.toFloat() / b.height
+                        ))
+                    }
+                },
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+    BackHandler(onBack = onCancel)
+}
+
+@Composable
+private fun DragCropModeOverlay(
     onDone: (RectF) -> Unit,
     onCancel: () -> Unit,
     bitmap: Bitmap? = null,
@@ -89,7 +206,6 @@ internal fun CropOverlay(
     val cropAreaTop = imageRect?.top ?: 0f
     val cropAreaRight = imageRect?.right ?: size.value.width.toFloat()
     val cropAreaBottom = imageRect?.bottom ?: size.value.height.toFloat()
-    // Add small padding for cropping handles (8dp on each side)
     val cropPadding = with(density) { CROP_PADDING.roundToPx() }.toFloat()
     val workLeft = cropAreaLeft + cropPadding
     val workTop = cropAreaTop + cropPadding
