@@ -18,6 +18,7 @@ import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Handler
+import android.util.Log
 import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
@@ -527,19 +528,6 @@ class CaptureSessionService : Service() {
         pauseBar = null
         runCatching { windowManager.removeViewImmediate(bar) }
         removePauseBarHandler()
-    }
-
-    private fun startPauseBarDurationUpdates(durationText: TextView) {
-        val startMs = RecordingService.getRecordingStartedAt(this)
-        pauseBarHandler = Handler(Looper.getMainLooper())
-        pauseBarDurationRunnable = object : Runnable {
-            override fun run() {
-                val elapsedMs = System.currentTimeMillis() - startMs
-                durationText.text = formatDuration(elapsedMs)
-                pauseBarHandler?.postDelayed(this, 1000L)
-            }
-        }
-        pauseBarHandler?.post(pauseBarDurationRunnable!!)
     }
 
     private fun removePauseBarHandler() {
