@@ -133,14 +133,20 @@ class CaptureActivity : ComponentActivity() {
             }
             if (mode == MODE_VIDEO && shouldShowCropOverlay()) {
                 isRecordingModeCrop = true
-                showCropOverlay(
-                    onDone = { crop ->
-                        recordingCrop = crop
-                        startRecordingSetup()
-                    },
-                    onCancel = { finish() },
-                    cropStyle = CapturePreferences.cropStyle(this),
-                )
+                hideBubble()
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                    showCropOverlay(
+                        onDone = { crop ->
+                            recordingCrop = crop
+                            startRecordingSetup()
+                        },
+                        onCancel = {
+                            showBubble()
+                            finish()
+                        },
+                        cropStyle = CapturePreferences.cropStyle(this),
+                    )
+                }, 300)
             } else {
                 startRecordingSetup()
             }

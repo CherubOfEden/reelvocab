@@ -98,10 +98,14 @@ private fun SwipeCropModeOverlay(
                         if (showHint) {
                             CapturePreferences.setCropHintShown(ctx)
                         }
+                        cropView.value = this
                     } catch (e: Exception) {
                         Log.e("CROP", "Initialization failed", e)
                     }
                 }
+            },
+            update = { view ->
+                cropView.value = view
             },
             modifier = Modifier.fillMaxSize()
         )
