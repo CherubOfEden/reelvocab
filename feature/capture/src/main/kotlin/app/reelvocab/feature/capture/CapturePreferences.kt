@@ -39,6 +39,7 @@ object CapturePreferences {
     private const val KEY_WORD_MODE = "word_mode"
     private const val KEY_AUDIO_SOURCE = "audio_source"
     private const val KEY_CROP_OVERLAY = "crop_overlay"
+    private const val KEY_CROP_STYLE = "crop_style"
     private const val KEY_GHOST_OPACITY = "ghost_opacity"
     private const val KEY_RESUME_DELAY = "resume_delay"
     private const val KEY_BUBBLE_X = "bubble_x"
@@ -91,6 +92,17 @@ object CapturePreferences {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_CROP_OVERLAY, enabled)
+            .apply()
+    }
+
+    fun cropStyle(context: Context): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_CROP_STYLE, "swipe") ?: "swipe"
+
+    fun setCropStyle(context: Context, style: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_CROP_STYLE, style)
             .apply()
     }
 
