@@ -45,7 +45,7 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
     private val minSize = 80 * d
     private val snap = 24 * d
     
-    private val imageRect = RectF()
+    private var imageRect = RectF()
     private val undoStack = ArrayDeque<RectF>()
     
     private var downX = 0f
@@ -217,7 +217,7 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
         val textHeight = textBounds.height()
         canvas.drawText(
             dimText,
-            (width - textWidth) / 2,
+            (width - textWidth) / 2f,
             height - 20 * d,
             textPaint
         )
