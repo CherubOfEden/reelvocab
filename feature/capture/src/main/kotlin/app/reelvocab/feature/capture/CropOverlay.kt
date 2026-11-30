@@ -92,8 +92,15 @@ private fun SwipeCropModeOverlay(
         AndroidView(
             factory = { ctx ->
                 SwipeCropView(ctx).apply {
-                    bitmap?.let { setImage(it) }
-                    cropView.value = this
+                    try {
+                        bitmap?.let { setImage(it) }
+                        showHint = !CapturePreferences.isCropHintShown(ctx)
+                        if (showHint) {
+                            CapturePreferences.setCropHintShown(ctx)
+                        }
+                    } catch (e: Exception) {
+                        Log.e("CROP", "Initialization failed", e)
+                    }
                 }
             },
             modifier = Modifier.fillMaxSize()
@@ -144,15 +151,24 @@ private fun SwipeCropModeOverlay(
                 text = stringResource(R.string.capture_crop_done),
                 onClick = {
                     cropView.value?.let { view ->
-                        val pixels = view.cropInImagePixels()
-                        val b = bitmap!!
-                        // Convert back to normalized RectF for consistency with existing engine
-                        onDone(RectF(
-                            pixels.left.toFloat() / b.width,
-                            pixels.top.toFloat() / b.height,
-                            pixels.right.toFloat() / b.width,
-                            pixels.bottom.toFloat() / b.height
-                        ))
+                        try {
+                            val pixels = view.cropInImagePixels()
+                            val b = bitmap
+                            if (b != null) {
+                                onDone(RectF(
+                                    pixels.left.toFloat() / b.width,
+                                    pixels.top.toFloat() / b.height,
+                                    pixels.right.toFloat() / b.width,
+                                    pixels.bottom.toFloat() / b.height
+                                ))
+                            } else {
+                                // Full screen fallback
+                                onDone(RectF(0f, 0f, 1f, 1f))
+                            }
+                        } catch (e: Exception) {
+                            Log.e("CROP", "Done action failed, returning full", e)
+                            onDone(RectF(0f, 0f, 1f, 1f))
+                        }
                     }
                 },
                 modifier = Modifier.weight(1f),

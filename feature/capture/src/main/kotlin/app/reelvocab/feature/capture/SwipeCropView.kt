@@ -40,6 +40,12 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
     var onUndo: (() -> Unit)? = null
     var onReset: (() -> Unit)? = null
     
+    var showHint: Boolean = false
+        set(value) {
+            field = value
+            invalidate()
+        }
+    
     private val d = resources.displayMetrics.density
     private val slop = 16 * d
     private val minSize = 80 * d
@@ -96,12 +102,25 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
         }
     }
     
-    private fun snapTo(v: Float, border: Float): Float {
-        return if (abs(v - border) < snap) border else v
+    private fun safeCoerce(v: Float, a: Float, b: Float): Float {
+        val lo = minOf(a, b)
+        val hi = maxOf(a, b)
+        return v.coerceIn(lo, hi)
     }
-    
+
+    private fun safeCoerceInt(v: Int, a: Int, b: Int): Int {
+        val lo = minOf(a, b)
+        val hi = maxOf(a, b)
+        return v.coerceIn(lo, hi)
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        when (event.actionMasked) {
+        if (width == 0 || height == 0 || imageRect.isEmpty) return true
+        // ... (rest of the logic)
+        
+        // Inside MOVE:
+        // Replace coerceIn with safeCoerce
+
             MotionEvent.ACTION_DOWN -> {
                 downX = event.x
                 downY = event.y
@@ -125,21 +144,21 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
                 
                 when (hEdge) {
                     1 -> cropRect.left = snapTo(
-                        (hStart + event.x - hLock).coerceIn(imageRect.left, cropRect.right - minSize),
+                        safeCoerce(hStart + event.x - hLock, imageRect.left, cropRect.right - minSize),
                         imageRect.left
                     )
                     2 -> cropRect.right = snapTo(
-                        (hStart + event.x - hLock).coerceIn(cropRect.left + minSize, imageRect.right),
+                        safeCoerce(hStart + event.x - hLock, cropRect.left + minSize, imageRect.right),
                         imageRect.right
                     )
                 }
                 when (vEdge) {
                     1 -> cropRect.top = snapTo(
-                        (vStart + event.y - vLock).coerceIn(imageRect.top, cropRect.bottom - minSize),
+                        safeCoerce(vStart + event.y - vLock, imageRect.top, cropRect.bottom - minSize),
                         imageRect.top
                     )
                     2 -> cropRect.bottom = snapTo(
-                        (vStart + event.y - vLock).coerceIn(cropRect.top + minSize, imageRect.bottom),
+                        safeCoerce(vStart + event.y - vLock, cropRect.top + minSize, imageRect.bottom),
                         imageRect.bottom
                     )
                 }
@@ -186,10 +205,13 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
     
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val b = bitmap ?: return
         
-        // Draw bitmap
-        if (cropRect.width() > 0 && cropRect.height() > 0) {
+        // Dim outside crop
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
+
+        val b = bitmap
+        if (b != null) {
+            // Draw bitmap inside crop
             canvas.save()
             canvas.clipPath(android.graphics.Path().apply {
                 addRect(cropRect, android.graphics.Path.Direction.CW)
@@ -197,12 +219,6 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
             canvas.drawBitmap(b, null, imageRect, null)
             canvas.restore()
         }
-        
-        // Dim outside crop
-        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
-        
-        // Draw the bitmap inside crop (re-draw after dimming)
-        canvas.drawBitmap(b, null, imageRect, null)
         
         // Draw crop border
         canvas.drawRect(cropRect, borderPaint)
@@ -214,13 +230,24 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
         val textBounds = Rect()
         textPaint.getTextBounds(dimText, 0, dimText.length, textBounds)
         val textWidth = textBounds.width()
-        val textHeight = textBounds.height()
         canvas.drawText(
             dimText,
             (width - textWidth) / 2f,
             height - 20 * d,
             textPaint
         )
+
+        if (showHint) {
+            val hint = "Swipe from the middle of the screen. Avoid the very top and bottom."
+            val hBounds = Rect()
+            hintPaint.getTextBounds(hint, 0, hint.length, hBounds)
+            canvas.drawText(
+                hint,
+                (width - hBounds.width()) / 2f,
+                40 * d,
+                hintPaint
+            )
+        }
     }
     
     fun setImage(b: android.graphics.Bitmap) {
@@ -228,7 +255,8 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
     }
 
     fun cropInImagePixels(): android.graphics.Rect {
-        val b = bitmap ?: return android.graphics.Rect(0, 0, width, height)
+        val b = bitmap
+        if (b == null) return android.graphics.Rect(0, 0, width, height)
         val scale = minOf(width.toFloat() / b.width, height.toFloat() / b.height)
         fun px(v: Float, o: Float, max: Int) = ((v - o) / scale).roundToInt().coerceIn(0, max)
         return android.graphics.Rect(
