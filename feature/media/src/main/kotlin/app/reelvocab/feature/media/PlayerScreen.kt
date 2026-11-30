@@ -19,10 +19,14 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -97,6 +101,24 @@ fun PlayerScreen(
 ) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
+    val window = activity?.window
+    
+    DisposableEffect(window) {
+        if (window != null) {
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+            window.attributes.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            val controller = WindowCompat.getInsetsController(window, window.decorView)
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+        onDispose {
+            if (window != null) {
+                WindowCompat.setDecorFitsSystemWindows(window, true)
+                val controller = WindowCompat.getInsetsController(window, window.decorView)
+                controller.show(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+    }
     val scope = rememberCoroutineScope()
 
     val kind = remember(route.kind) {
@@ -158,13 +180,15 @@ fun PlayerScreen(
     }
     DisposableEffect(activity) {
         val window = activity?.window
-        window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (window != null) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
         onDispose {
-            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            window?.let { current ->
-                val attributes = current.attributes
+            if (window != null) {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                val attributes = window.attributes
                 attributes.screenBrightness = initialBrightness
-                current.attributes = attributes
+                window.attributes = attributes
             }
         }
     }
@@ -307,7 +331,19 @@ fun PlayerScreen(
     var capturing by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
 
-    Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
+    val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = { controlsVisible = !controlsVisible }
+            )
+    ) {
+        // Media content
         when (kind) {
             PlayerKind.Video, PlayerKind.Audio -> {
                 val exo = player
@@ -330,139 +366,14 @@ fun PlayerScreen(
                 ImagePlayer(uri = route.uri)
             }
         }
-
-        if (playable) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pointerInput(player, skipSeconds) {
-                        detectTapGestures(
-                            onTap = {
-                                controlsVisible = !controlsVisible
-                                interactionTick++
-                            },
-                            onDoubleTap = { offset ->
-                                val exo = player ?: return@detectTapGestures
-                                val stepMs = skipSeconds * 1_000L
-                                if (offset.x >= size.width / 2f) {
-                                    val end = exo.duration.takeIf { it > 0L } ?: Long.MAX_VALUE
-                                    exo.seekTo((exo.currentPosition + stepMs).coerceAtMost(end))
-                                    positionMs = exo.currentPosition.coerceAtLeast(0L)
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(R.string.media_seek_forward, skipSeconds),
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
-                                } else {
-                                    exo.seekTo((exo.currentPosition - stepMs).coerceAtLeast(0L))
-                                    positionMs = exo.currentPosition.coerceAtLeast(0L)
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(R.string.media_seek_back, skipSeconds),
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
-                                }
-                                controlsVisible = true
-                                interactionTick++
-                            },
-                        )
-                    }
-                    .pointerInput(player) {
-                        var side: DragSide? = null
-                        var totalDragY = 0f
-                        var startVolumeFraction = 0f
-                        var startBrightness = 0.5f
-                        val audioManager = context.getSystemService(AudioManager::class.java)
-                        detectVerticalDragGestures(
-                            onDragStart = { offset ->
-                                side = if (offset.x < size.width / 2f) {
-                                    DragSide.Brightness
-                                } else {
-                                    DragSide.Volume
-                                }
-                                totalDragY = 0f
-                                if (side == DragSide.Volume) {
-                                    val maxVolume = audioManager
-                                        ?.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-                                        ?.coerceAtLeast(1) ?: 1
-                                    val currentVolume = audioManager
-                                        ?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0
-                                    startVolumeFraction = currentVolume.toFloat() / maxVolume
-                                    gestureFeedback = GestureFeedback.Volume(
-                                        (startVolumeFraction * 100f).roundToInt(),
-                                    )
-                                } else {
-                                    val window = activity?.window
-                                    startBrightness = window?.attributes?.screenBrightness
-                                        ?.takeIf { it >= 0f } ?: 0.5f
-                                    gestureFeedback = GestureFeedback.Brightness(
-                                        (startBrightness * 100f).roundToInt(),
-                                    )
-                                }
-                            },
-                            onVerticalDrag = { change, dragAmount ->
-                                change.consume()
-                                val activeSide = side
-                                if (activeSide != null) {
-                                    totalDragY += dragAmount
-                                    val fractionDelta = -totalDragY / (size.height * 0.6f)
-                                    when (activeSide) {
-                                        DragSide.Volume -> {
-                                            val maxVolume = audioManager
-                                                ?.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-                                                ?.coerceAtLeast(1) ?: 1
-                                            val fraction = (startVolumeFraction + fractionDelta)
-                                                .coerceIn(0f, 1f)
-                                            val index = (fraction * maxVolume)
-                                                .roundToInt()
-                                                .coerceIn(0, maxVolume)
-                                            runCatching {
-                                                audioManager?.setStreamVolume(
-                                                    AudioManager.STREAM_MUSIC,
-                                                    index,
-                                                    0,
-                                                )
-                                            }
-                                            gestureFeedback = GestureFeedback.Volume(
-                                                (index * 100f / maxVolume).roundToInt(),
-                                            )
-                                        }
-
-                                        DragSide.Brightness -> {
-                                            val fraction = (startBrightness + fractionDelta)
-                                                .coerceIn(0.05f, 1f)
-                                            activity?.window?.let { window ->
-                                                val attributes = window.attributes
-                                                attributes.screenBrightness = fraction
-                                                window.attributes = attributes
-                                            }
-                                            gestureFeedback = GestureFeedback.Brightness(
-                                                (fraction * 100f).roundToInt(),
-                                            )
-                                        }
-                                    }
-                                    interactionTick++
-                                }
-                            },
-                            onDragEnd = {
-                                side = null
-                                gestureFeedback = null
-                            },
-                            onDragCancel = {
-                                side = null
-                                gestureFeedback = null
-                            },
-                        )
-                    },
-            )
-        }
-
-        val showChrome = !playable || controlsVisible
-        if (showChrome) {
+        
+        // Floating top bar
+        if (playable && controlsVisible) {
             Row(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
+                    .background(Color.Black.copy(alpha = 0.45f))
                     .statusBarsPadding()
                     .padding(horizontal = ReelTheme.spacing.xs, vertical = ReelTheme.spacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
@@ -550,54 +461,55 @@ fun PlayerScreen(
                     }
                 }
             }
-
-            if (playable) {
-                PlayerControls(
-                    isPlaying = isPlaying,
-                    canGoPrevious = hasPrevious,
-                    canGoNext = hasNext,
-                    skipSeconds = skipSeconds,
-                    onPrevious = {
-                        player?.seekToPreviousMediaItem()
-                        interactionTick++
-                    },
-                    onRewind = {
-                        seekRelative(-skipSeconds)
-                        interactionTick++
-                    },
-                    onTogglePlay = {
-                        togglePlayback()
-                        interactionTick++
-                    },
-                    onForward = {
-                        seekRelative(skipSeconds)
-                        interactionTick++
-                    },
-                    onNext = {
-                        playNextPaused()
-                        interactionTick++
-                    },
-                    modifier = Modifier.align(Alignment.Center),
-                )
-                PlayerTimeline(
-                    positionMs = if (scrubbing) scrubPositionMs else positionMs,
-                    durationMs = durationMs,
-                    waveform = kind == PlayerKind.Audio,
-                    waveSeed = currentUri.hashCode(),
-                    onScrub = { target ->
-                        scrubbing = true
-                        scrubPositionMs = target
-                        interactionTick++
-                    },
-                    onScrubFinished = {
-                        player?.seekTo(scrubPositionMs)
-                        positionMs = scrubPositionMs
-                        scrubbing = false
-                        interactionTick++
-                    },
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
-            }
+        }
+        
+        // Controls overlay
+        if (playable && controlsVisible) {
+            PlayerControls(
+                isPlaying = isPlaying,
+                canGoPrevious = hasPrevious,
+                canGoNext = hasNext,
+                skipSeconds = skipSeconds,
+                onPrevious = {
+                    player?.seekToPreviousMediaItem()
+                    interactionTick++
+                },
+                onRewind = {
+                    seekRelative(-skipSeconds)
+                    interactionTick++
+                },
+                onTogglePlay = {
+                    togglePlayback()
+                    interactionTick++
+                },
+                onForward = {
+                    seekRelative(skipSeconds)
+                    interactionTick++
+                },
+                onNext = {
+                    playNextPaused()
+                    interactionTick++
+                },
+                modifier = Modifier.align(Alignment.Center),
+            )
+            PlayerTimeline(
+                positionMs = if (scrubbing) scrubPositionMs else positionMs,
+                durationMs = durationMs,
+                waveform = kind == PlayerKind.Audio,
+                waveSeed = currentUri.hashCode(),
+                onScrub = { target ->
+                    scrubbing = true
+                    scrubPositionMs = target
+                    interactionTick++
+                },
+                onScrubFinished = {
+                    player?.seekTo(scrubPositionMs)
+                    positionMs = scrubPositionMs
+                    scrubbing = false
+                    interactionTick++
+                },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
         }
 
         gestureFeedback?.let { feedback ->
