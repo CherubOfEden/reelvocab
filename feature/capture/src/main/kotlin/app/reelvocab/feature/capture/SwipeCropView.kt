@@ -91,6 +91,18 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
         imageRect = RectF()
     }
     
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        android.util.Log.d("CROP", "onSizeChanged w=$w h=$h")
+        if (bitmap == null) {
+            imageRect.set(0f, 0f, w.toFloat(), h.toFloat())
+            if (cropRect.isEmpty()) {
+                cropRect.set(imageRect)
+            }
+        } else {
+            computeImageRect()
+        }
+    }
     private fun computeImageRect() {
         val b = bitmap ?: return
         val scale = minOf(width.toFloat() / b.width, height.toFloat() / b.height)
@@ -102,6 +114,9 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
         }
     }
     
+    private fun snapTo(v: Float, border: Float): Float {
+        return if (abs(v - border) < snap) border else v
+    }
     private fun safeCoerce(v: Float, a: Float, b: Float): Float {
         val lo = minOf(a, b)
         val hi = maxOf(a, b)
