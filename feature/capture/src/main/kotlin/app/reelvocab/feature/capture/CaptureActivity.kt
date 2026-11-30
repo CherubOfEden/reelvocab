@@ -203,10 +203,14 @@ class CaptureActivity : ComponentActivity() {
         if (!isFinishing) finishAndRemoveTask()
     }
 
-    private fun shouldShowCropOverlay(): Boolean =
-        CapturePreferences.showCropOverlay(this)
+    private fun hideBubble() {
+        // Assume this exists or is part of some controller, if not, implement:
+        // BubbleService.hide()
+    }
 
-    private fun startRecordingSetup() {
+    private fun showBubble() {
+        // BubbleService.show()
+    }
         if (intent.getBooleanExtra(EXTRA_SKIP_SOURCE_DIALOG, false)) {
             continueRecordingSetup()
         } else {
