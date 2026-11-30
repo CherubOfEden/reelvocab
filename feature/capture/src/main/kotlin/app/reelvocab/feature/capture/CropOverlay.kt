@@ -88,16 +88,12 @@ private fun SwipeCropModeOverlay(
     val context = LocalContext.current
     val cropView = remember { mutableStateOf<SwipeCropView?>(null) }
     
-    Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
+    Box(modifier = modifier.fillMaxSize().background(Color.Transparent)) {
         AndroidView(
             factory = { ctx ->
                 SwipeCropView(ctx).apply {
                     try {
                         bitmap?.let { setImage(it) }
-                        showHint = !CapturePreferences.isCropHintShown(ctx)
-                        if (showHint) {
-                            CapturePreferences.setCropHintShown(ctx)
-                        }
                         cropView.value = this
                     } catch (e: Exception) {
                         Log.e("CROP", "Initialization failed", e)
@@ -110,44 +106,29 @@ private fun SwipeCropModeOverlay(
             modifier = Modifier.fillMaxSize()
         )
 
-        Text(
-            text = stringResource(R.string.capture_crop_hint),
-            style = ReelTheme.type.label,
-            color = Color.White,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(top = 18.dp)
-                .background(
-                    color = Color.Black.copy(alpha = 0.52f),
-                    shape = RoundedCornerShape(50),
-                )
-                .padding(horizontal = 14.dp, vertical = 8.dp),
-        )
-
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 84.dp), // at least 64dp above bottom
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(horizontal = 20.dp, vertical = 64.dp), // at least 64dp above bottom
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             ReelButton(
                 text = stringResource(R.string.capture_crop_cancel),
-                onClick = onCancel,
+                onClick = {
+                    Log.d("CROP", "Cancel")
+                    onCancel()
+                },
                 modifier = Modifier.weight(1f),
                 style = ReelButtonStyle.Secondary,
             )
             ReelButton(
                 text = stringResource(R.string.capture_crop_reset),
-                onClick = { cropView.value?.reset() },
-                modifier = Modifier.weight(1f),
-                style = ReelButtonStyle.Secondary,
-            )
-            ReelButton(
-                text = stringResource(R.string.capture_crop_undo),
-                onClick = { cropView.value?.undo() },
+                onClick = {
+                    Log.d("CROP", "Reset")
+                    cropView.value?.reset()
+                },
                 modifier = Modifier.weight(1f),
                 style = ReelButtonStyle.Secondary,
             )
@@ -156,19 +137,20 @@ private fun SwipeCropModeOverlay(
                 onClick = {
                     cropView.value?.let { view ->
                         try {
-                            val pixels = view.cropInImagePixels()
                             val b = bitmap
-                            if (b != null) {
-                                onDone(RectF(
+                            val rect = if (b != null) {
+                                val pixels = view.cropInImagePixels()
+                                RectF(
                                     pixels.left.toFloat() / b.width,
                                     pixels.top.toFloat() / b.height,
                                     pixels.right.toFloat() / b.width,
                                     pixels.bottom.toFloat() / b.height
-                                ))
+                                )
                             } else {
-                                // Full screen fallback
-                                onDone(RectF(0f, 0f, 1f, 1f))
+                                view.cropNormalized()
                             }
+                            Log.d("CROP", "OK normalized=$rect")
+                            onDone(rect)
                         } catch (e: Exception) {
                             Log.e("CROP", "Done action failed, returning full", e)
                             onDone(RectF(0f, 0f, 1f, 1f))

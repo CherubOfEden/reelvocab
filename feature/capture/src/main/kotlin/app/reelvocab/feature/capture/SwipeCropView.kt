@@ -214,6 +214,16 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
         invalidate()
     }
     
+    fun cropNormalized(): RectF {
+        if (width == 0 || height == 0) return RectF(0f, 0f, 1f, 1f)
+        return RectF(
+            (cropRect.left - imageRect.left) / imageRect.width(),
+            (cropRect.top - imageRect.top) / imageRect.height(),
+            (cropRect.right - imageRect.left) / imageRect.width(),
+            (cropRect.bottom - imageRect.top) / imageRect.height()
+        )
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         
@@ -222,7 +232,6 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
 
         val b = bitmap
         if (b != null) {
-            // Draw bitmap inside crop
             canvas.save()
             canvas.clipPath(android.graphics.Path().apply {
                 addRect(cropRect, android.graphics.Path.Direction.CW)
@@ -231,10 +240,8 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
             canvas.restore()
         }
         
-        // Draw crop border
         canvas.drawRect(cropRect, borderPaint)
         
-        // Draw dimensions text
         val w = (cropRect.width()).toInt()
         val h = (cropRect.height()).toInt()
         val dimText = "$w x $h px"
@@ -247,18 +254,6 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
             height - 20 * d,
             textPaint
         )
-
-        if (showHint) {
-            val hint = "Swipe from the middle of the screen. Avoid the very top and bottom."
-            val hBounds = Rect()
-            hintPaint.getTextBounds(hint, 0, hint.length, hBounds)
-            canvas.drawText(
-                hint,
-                (width - hBounds.width()) / 2f,
-                40 * d,
-                hintPaint
-            )
-        }
     }
     
     fun setImage(b: android.graphics.Bitmap) {
