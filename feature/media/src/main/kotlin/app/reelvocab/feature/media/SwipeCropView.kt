@@ -1,0 +1,229 @@
+package app.reelvocab.feature.media
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
+import android.util.AttributeSet
+import android.view.MotionEvent
+import android.view.View
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/**
+ * Swipe-to-crop view for media editing.
+ * Touch anywhere and swipe to resize the crop rectangle.
+ * Direction determines which edge follows:
+ * - swipe down = top edge moves down
+ * - swipe up = bottom edge moves up
+ * - swipe right = left edge moves right
+ * - swipe left = right edge moves left
+ * Diagonal swipes move both vertical and horizontal edges.
+ */
+class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs) {
+    var bitmap: android.graphics.Bitmap? = null
+        set(value) {
+            field = value
+            computeImageRect()
+            invalidate()
+        }
+    
+    var cropRect: RectF = RectF()
+        set(value) {
+            field.set(value)
+            invalidate()
+        }
+    
+    var onCropChanged: ((RectF) -> Unit)? = null
+    var onUndo: (() -> Unit)? = null
+    var onReset: (() -> Unit)? = null
+    
+    private val d = resources.displayMetrics.density
+    private val slop = 16 * d
+    private val minSize = 80 * d
+    private val snap = 24 * d
+    
+    private val imageRect = RectF()
+    private val undoStack = ArrayDeque<RectF>()
+    
+    private var downX = 0f
+    private var downY = 0f
+    private var hEdge = 0  // 0=none, 1=left, 2=right
+    private var vEdge = 0  // 0=none, 1=top, 2=bottom
+    private var hLock = 0f
+    private var hStart = 0f
+    private var vLock = 0f
+    private var vStart = 0f
+    
+    private val bgPaint = Paint().apply {
+        color = Color.BLACK
+        alpha = 120
+    }
+    
+    private val borderPaint = Paint().apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2 * d
+        color = Color.WHITE
+    }
+    
+    private val textPaint = Paint().apply {
+        color = Color.WHITE
+        textSize = 14 * d
+        isAntiAlias = true
+    }
+    
+    private val hintPaint = Paint().apply {
+        color = Color.YELLOW
+        textSize = 12 * d
+        isAntiAlias = true
+    }
+    
+    init {
+        cropRect = RectF()
+        imageRect = RectF()
+    }
+    
+    private fun computeImageRect() {
+        val b = bitmap ?: return
+        val scale = minOf(width.toFloat() / b.width, height.toFloat() / b.height)
+        val w = b.width * scale
+        val h = b.height * scale
+        imageRect.set((width - w) / 2, (height - h) / 2, (width + w) / 2, (height + h) / 2)
+        if (cropRect.isEmpty()) {
+            cropRect.set(imageRect)
+        }
+    }
+    
+    private fun snapTo(v: Float, border: Float): Float {
+        return if (abs(v - border) < snap) border else v
+    }
+    
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = event.x
+                downY = event.y
+                hEdge = 0
+                vEdge = 0
+                undoStack.addLast(RectF(cropRect))
+                if (undoStack.size > 20) undoStack.removeFirst()
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (hEdge == 0 && abs(event.x - downX) > slop) {
+                    hEdge = if (event.x > downX) 1 else 2
+                    hLock = event.x
+                    hStart = if (hEdge == 1) cropRect.left else cropRect.right
+                }
+                if (vEdge == 0 && abs(event.y - downY) > slop) {
+                    vEdge = if (event.y > downY) 1 else 2
+                    vLock = event.y
+                    vStart = if (vEdge == 1) cropRect.top else cropRect.bottom
+                }
+                
+                when (hEdge) {
+                    1 -> cropRect.left = snapTo(
+                        (hStart + event.x - hLock).coerceIn(imageRect.left, cropRect.right - minSize),
+                        imageRect.left
+                    )
+                    2 -> cropRect.right = snapTo(
+                        (hStart + event.x - hLock).coerceIn(cropRect.left + minSize, imageRect.right),
+                        imageRect.right
+                    )
+                }
+                when (vEdge) {
+                    1 -> cropRect.top = snapTo(
+                        (vStart + event.y - vLock).coerceIn(imageRect.top, cropRect.bottom - minSize),
+                        imageRect.top
+                    )
+                    2 -> cropRect.bottom = snapTo(
+                        (vStart + event.y - vLock).coerceIn(cropRect.top + minSize, imageRect.bottom),
+                        imageRect.bottom
+                    )
+                }
+                onCropChanged?.invoke(cropRect)
+                invalidate()
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (undoStack.lastOrNull()?.let { rect -> 
+                    fabs(rect.left - cropRect.left) < 0.1f &&
+                    fabs(rect.top - cropRect.top) < 0.1f &&
+                    fabs(rect.right - cropRect.right) < 0.1f &&
+                    fabs(rect.bottom - cropRect.bottom) < 0.1f
+                } == true) {
+                    // a tap changed nothing, keep it
+                } else {
+                    // Gesture changed crop, remove the "before" state so undo goes back further
+                    if (undoStack.isNotEmpty()) {
+                        undoStack.removeLast()
+                    }
+                }
+                hEdge = 0
+                vEdge = 0
+                invalidate()
+            }
+        }
+        return true
+    }
+    
+    private fun fabs(v: Float): Float = if (v < 0) -v else v
+    
+    fun undo() {
+        undoStack.removeLastOrNull()?.let {
+            cropRect.set(it)
+            onCropChanged?.invoke(cropRect)
+            invalidate()
+        }
+    }
+    
+    fun reset() {
+        cropRect.set(imageRect)
+        onCropChanged?.invoke(cropRect)
+        invalidate()
+    }
+    
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val b = bitmap ?: return
+        
+        // Draw bitmap
+        if (cropRect.width() > 0 && cropRect.height() > 0) {
+            canvas.save()
+            canvas.clipPath(android.graphics.Path().apply {
+                addRect(cropRect, android.graphics.Path.Direction.CW)
+            })
+            canvas.drawBitmap(b, null, imageRect, null)
+            canvas.restore()
+        }
+        
+        // Dim outside crop
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
+        
+        // Draw the bitmap inside crop (re-draw after dimming)
+        canvas.drawBitmap(b, null, imageRect, null)
+        
+        // Draw crop border
+        canvas.drawRect(cropRect, borderPaint)
+        
+        // Draw dimensions text
+        val w = (cropRect.width()).toInt()
+        val h = (cropRect.height()).toInt()
+        val dimText = "$w x $h px"
+        val textBounds = Rect()
+        textPaint.getTextBounds(dimText, 0, dimText.length, textBounds)
+        val textWidth = textBounds.width()
+        val textHeight = textBounds.height()
+        canvas.drawText(
+            dimText,
+            (width - textWidth) / 2,
+            height - 20 * d,
+            textPaint
+        )
+    }
+    
+    fun resetUndoStack() {
+        undoStack.clear()
+    }
+}
