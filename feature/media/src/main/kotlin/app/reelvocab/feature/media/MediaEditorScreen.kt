@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -267,11 +267,9 @@ private fun EditorPreview(
 ) {
     val colors = ReelTheme.colors
     val shape = RoundedCornerShape(ReelTheme.radius.card)
-    val aspect = previewAspect(sourceWidth, sourceHeight)
     when (kind) {
         VaultKind.Video -> VideoPreview(
             uri = uri,
-            aspect = aspect,
             shape = shape,
             cropRect = cropRect,
             cropEnabled = cropEnabled,
@@ -286,8 +284,7 @@ private fun EditorPreview(
             LaunchedEffect(uri) { bitmap = decodePreview(context, uri) }
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(aspect)
+                    .fillMaxSize()
                     .clip(shape)
                     .background(colors.elevated),
                 contentAlignment = Alignment.Center,
@@ -320,7 +317,6 @@ private fun EditorPreview(
 @Composable
 private fun VideoPreview(
     uri: String,
-    aspect: Float,
     shape: RoundedCornerShape,
     cropRect: CropRect,
     cropEnabled: Boolean,
@@ -350,11 +346,11 @@ private fun VideoPreview(
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.xs)) {
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.xs)) {
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(aspect)
+                .fillMaxSize()
+                .weight(1f)
                 .clip(shape)
                 .background(colors.elevated),
         ) {
@@ -808,11 +804,6 @@ private suspend fun decodePreview(context: Context, uri: String): Bitmap? =
             }
         }.getOrNull()
     }
-
-private fun previewAspect(width: Int, height: Int): Float {
-    if (width > 0 && height > 0) return width.toFloat() / height.toFloat()
-    return 16f / 9f
-}
 
 private fun EditorCrop.labelRes(): Int = when (this) {
     EditorCrop.Original -> R.string.media_editor_crop_original
