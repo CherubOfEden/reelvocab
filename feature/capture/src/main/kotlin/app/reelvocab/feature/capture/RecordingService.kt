@@ -16,6 +16,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
@@ -376,6 +377,7 @@ class RecordingService : Service() {
         isRecordingRunning = false
         recordingEngine?.pause()
         recordingPaused = true
+        Log.d("TIMER", "Paused, elapsed=${getElapsedMs()}, isPaused=$recordingPaused")
         updateRecordingNotification()
     }
 
@@ -385,6 +387,7 @@ class RecordingService : Service() {
         isRecordingRunning = true
         recordingEngine?.resume()
         recordingPaused = false
+        Log.d("TIMER", "Resumed, elapsed=${getElapsedMs()}, isPaused=$recordingPaused")
         updateRecordingNotification()
     }
 
@@ -553,9 +556,9 @@ class RecordingService : Service() {
         }
         if (active) {
             builder
-                .setShowWhen(true)
+                .setShowWhen(!paused)
                 .setUsesChronometer(!paused)
-                .setWhen(android.os.SystemClock.elapsedRealtime() - elapsed)
+                .setWhen(System.currentTimeMillis() - elapsed)
         }
         if (countdown == null && recordingActive) {
             if (paused) {
@@ -582,6 +585,8 @@ class RecordingService : Service() {
 
     private fun updateRecordingNotification(countdown: Int? = null) {
         val kind = recordingKind ?: return
+        val elapsed = getElapsedMs()
+        Log.d("TIMER", "Updating notification, elapsed=$elapsed, isPaused=$recordingPaused")
         runCatching {
             getSystemService(NotificationManager::class.java).notify(
                 NOTIFICATION_ID,
@@ -657,9 +662,14 @@ class RecordingService : Service() {
 
         private var startedAtMs = 0L
 
-        fun getRecordingStartedAt(context: Context): Long {
+        fun getElapsedMs(context: Context): Long {
             val instance = activeInstance
-            return instance?.recordedStartedAtMs ?: 0L
+            return instance?.getElapsedMs() ?: 0L
+        }
+
+        fun isPaused(context: Context): Boolean {
+            val instance = activeInstance
+            return instance?.recordingPaused ?: false
         }
 
         @Volatile private var activeInstance: RecordingService? = null

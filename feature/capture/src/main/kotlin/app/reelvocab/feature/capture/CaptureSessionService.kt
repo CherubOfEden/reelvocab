@@ -424,29 +424,29 @@ class CaptureSessionService : Service() {
         }
 
         // Duration display
-        val startedAt = RecordingService.getRecordingStartedAt(this)
         val durationText = TextView(this).apply {
             setTextColor(ReelDarkColors.textPrimary.toArgb())
             textSize = 14f
-            text = formatDuration(System.currentTimeMillis() - startedAt)
+            text = formatDuration(RecordingService.getElapsedMs(this@CaptureSessionService))
             setPadding(0, 0, (8 * density).toInt(), 0)
         }
         bar.addView(durationText)
         
-        // Start duration updates
-        val durationHandler = Handler(Looper.getMainLooper())
-        val durationRunnable = object : Runnable {
-            override fun run() {
-                val currentStartedAt = RecordingService.getRecordingStartedAt(this@CaptureSessionService)
-                durationText.text = formatDuration(System.currentTimeMillis() - currentStartedAt)
-                durationHandler.postDelayed(this, 1000L)
+        // Start duration updates only if not paused
+        if (!RecordingService.isPaused(this)) {
+            val durationHandler = Handler(Looper.getMainLooper())
+            val durationRunnable = object : Runnable {
+                override fun run() {
+                    val elapsed = RecordingService.getElapsedMs(this@CaptureSessionService)
+                    android.util.Log.d("TIMER", "Pause bar ticker tick, elapsed=$elapsed, isPaused=${RecordingService.isPaused(this@CaptureSessionService)}")
+                    durationText.text = formatDuration(elapsed)
+                    durationHandler.postDelayed(this, 1000L)
+                }
             }
+            durationHandler.post(durationRunnable)
+            pauseBarHandler = durationHandler
+            pauseBarDurationRunnable = durationRunnable
         }
-        durationHandler.post(durationRunnable)
-        
-        // Store handler for cleanup
-        pauseBarHandler = durationHandler
-        pauseBarDurationRunnable = durationRunnable
 
         fun button(iconRes: Int, text: String, action: () -> Unit) {
             val btn = LinearLayout(this).apply {
