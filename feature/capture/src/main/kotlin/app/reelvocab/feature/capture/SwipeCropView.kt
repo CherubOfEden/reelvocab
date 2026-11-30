@@ -116,12 +116,7 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (width == 0 || height == 0 || imageRect.isEmpty) return true
-        // ... (rest of the logic)
-        
-        // Inside MOVE:
-        // Replace coerceIn with safeCoerce
-
-            MotionEvent.ACTION_DOWN -> {
+        when (event.actionMasked) {
                 downX = event.x
                 downY = event.y
                 hEdge = 0
