@@ -264,6 +264,7 @@ class RecordingService : Service() {
         }
 
         val engine = try {
+            Log.d("CROP", "received crop=$crop")
             MediaRecordingEngine(
                 context = this,
                 kind = kind,
