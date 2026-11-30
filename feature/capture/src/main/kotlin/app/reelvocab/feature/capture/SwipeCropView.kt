@@ -1,4 +1,4 @@
-package app.reelvocab.feature.media
+package app.reelvocab.feature.capture
 
 import android.content.Context
 import android.graphics.Canvas
@@ -223,7 +223,19 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
         )
     }
     
-    fun resetUndoStack() {
-        undoStack.clear()
+    fun setImage(b: android.graphics.Bitmap) {
+        bitmap = b
+    }
+
+    fun cropInImagePixels(): android.graphics.Rect {
+        val b = bitmap ?: return android.graphics.Rect(0, 0, width, height)
+        val scale = minOf(width.toFloat() / b.width, height.toFloat() / b.height)
+        fun px(v: Float, o: Float, max: Int) = ((v - o) / scale).roundToInt().coerceIn(0, max)
+        return android.graphics.Rect(
+            px(cropRect.left, imageRect.left, b.width),
+            px(cropRect.top, imageRect.top, b.height),
+            px(cropRect.right, imageRect.left, b.width),
+            px(cropRect.bottom, imageRect.top, b.height)
+        )
     }
 }

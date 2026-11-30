@@ -50,7 +50,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.component.ReelButtonStyle
 import app.reelvocab.core.designsystem.theme.ReelTheme
-import app.reelvocab.feature.media.SwipeCropView
 import kotlin.math.roundToInt
 
 @Composable
