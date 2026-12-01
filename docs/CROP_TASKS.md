@@ -10,7 +10,7 @@
 8. [DONE] Drag handles start inside the system bars: initial rect inset by status bar + cutout + 16dp, bottom = nav bar + 16dp, left/right = 12dp, using WindowInsetsCompat with fallback to resource dimens or max metrics. (Proof: CropOverlay.kt: DragCropModeOverlay initial inset calculation)
 9. [DONE] Drag the whole crop box: touching inside the rectangle body moves the whole rect keeping its size, clamped to screen bounds; edge/corner handles still resize. (Proof: CropInteraction.kt: CropHandle.Move, dragCropFrame() Move case, cropHandleAt() body detection)
 10. [x] STEP 1: Add "Dim area outside crop" boolean preference (default FALSE) with help text and CapturePreferences.cropMaskEnabled(). (Proof: CapturePreferences.kt:111)
-11. [ ] STEP 2: Create CropMaskOverlay(ctx) with show(hole: Rect) and hide() using four WindowManager overlay windows.
-12. [ ] STEP 3: Connect CropMaskOverlay to recording lifecycle (show if cropping on, mask enabled, not full rect, permission granted).
-13. [ ] STEP 4: Ensure bubble and pause bar stay above the mask windows.
+11. [x] STEP 2: Create CropMaskOverlay(ctx) with show(hole: Rect) and hide() using four WindowManager overlay windows. (Proof: CropMaskOverlay.kt)
+12. [x] STEP 3: Connect CropMaskOverlay to recording lifecycle (show if cropping on, mask enabled, not full rect, permission granted). (Proof: RecordingService.kt: startEngine(), stopRecording(), clearRecordingState())
+13. [x] STEP 4: Ensure bubble and pause bar stay above the mask windows. (Proof: CaptureSessionService.kt: bringOverlaysToFront(), RecordingService.kt: showMaskIfEnabled() calls it)
 14. [ ] STEP 5: Add logging for mask hole and strips, verify recording engine and Media3 crop still work correctly.

@@ -1133,5 +1133,26 @@ class CaptureSessionService : Service() {
                     .setAction(ACTION_RECORDING_STOPPED),
             )
         }
+
+        fun bringOverlaysToFront() {
+            activeInstance?.let { service ->
+                service.handler.post {
+                    service.pill?.let { v ->
+                        if (v.isAttachedToWindow) {
+                            val lp = v.layoutParams as WindowManager.LayoutParams
+                            runCatching { service.windowManager.removeViewImmediate(v) }
+                            runCatching { service.windowManager.addView(v, lp) }
+                        }
+                    }
+                    service.pauseBar?.let { v ->
+                        if (v.isAttachedToWindow) {
+                            val lp = v.layoutParams as WindowManager.LayoutParams
+                            runCatching { service.windowManager.removeViewImmediate(v) }
+                            runCatching { service.windowManager.addView(v, lp) }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

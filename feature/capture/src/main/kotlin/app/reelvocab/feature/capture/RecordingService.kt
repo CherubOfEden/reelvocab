@@ -12,6 +12,7 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.IBinder
 import android.graphics.Bitmap
+import android.graphics.Rect
 import android.graphics.RectF
 import android.media.MediaMetadataRetriever
 import android.media.projection.MediaProjection
@@ -20,6 +21,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -69,6 +71,7 @@ class RecordingService : Service() {
     private val handler = Handler(Looper.getMainLooper())
 
     private var recordingEngine: MediaRecordingEngine? = null
+    private var cropMask: CropMaskOverlay? = null
     private var activeCrop: android.graphics.RectF? = null
     private var recordingFile: File? = null
     private var recordingProjection: MediaProjection? = null
@@ -386,6 +389,7 @@ class RecordingService : Service() {
         recordingActive = true
         recordingPaused = false
         updateRecordingNotification()
+        showMaskIfEnabled()
     }
 
     private fun pauseRecording() {
@@ -416,6 +420,7 @@ class RecordingService : Service() {
 
     private fun stopRecording() {
         if (stoppingRecording) return
+        hideMask()
         val engine = recordingEngine
         if (engine == null) {
             activeCrop = null
@@ -801,6 +806,44 @@ class RecordingService : Service() {
         Toast.makeText(this, getString(message), Toast.LENGTH_LONG).show()
     }
 
+    private fun showMaskIfEnabled() {
+        val crop = activeCrop
+        if (!CapturePreferences.cropMaskEnabled(this)) {
+            Log.d("CROP", "mask skipped: preference disabled")
+            return
+        }
+        if (crop == null || crop.isFullScreen()) {
+            Log.d("CROP", "mask skipped: full screen")
+            return
+        }
+        if (!Settings.canDrawOverlays(this)) {
+            Log.d("CROP", "mask skipped: permission denied")
+            return
+        }
+
+        try {
+            val screenSize = realScreenSize(this)
+            val pixels = pixelCrop(crop, screenSize.width, screenSize.height) ?: return
+            val hole = Rect(pixels.left, pixels.top, pixels.right, pixels.bottom)
+
+            cropMask = CropMaskOverlay(this).apply {
+                show(hole)
+            }
+            CaptureSessionService.bringOverlaysToFront()
+            Log.d("CROP", "mask hole=$hole shown")
+        } catch (e: Exception) {
+            Log.e("CROP", "mask failed", e)
+        }
+    }
+
+    private fun hideMask() {
+        if (cropMask != null) {
+            cropMask?.hide()
+            cropMask = null
+            Log.d("CROP", "mask hidden")
+        }
+    }
+
     private fun clearRecordingState() {
         recordingFile = null
         recordingProjection = null
@@ -811,6 +854,7 @@ class RecordingService : Service() {
         recordingActive = false
         stoppingRecording = false
         activeCrop = null
+        hideMask()
     }
 
     private var recordedStartedAtMs = 0L
