@@ -8,6 +8,7 @@ import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import android.util.Log
 
 internal class CropMaskOverlay(private val context: Context) {
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -33,6 +34,8 @@ internal class CropMaskOverlay(private val context: Context) {
         if (left > 0) strips.add(Rect(0, top, left, bottom))
         if (right < screenWidth) strips.add(Rect(right, top, screenWidth, bottom))
         
+        Log.d("CROP", "mask hole=$hole strips=$strips")
+
         for (strip in strips) {
             val view = View(context).apply {
                 setBackgroundColor(Color.parseColor("#CC000000"))
@@ -65,6 +68,7 @@ internal class CropMaskOverlay(private val context: Context) {
     }
     
     fun hide() {
+        if (views.isNotEmpty()) Log.d("CROP", "mask hidden")
         for (view in views) {
             try {
                 windowManager.removeViewImmediate(view)
