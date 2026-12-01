@@ -53,6 +53,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.math.min
+import kotlin.math.max
 
 @AndroidEntryPoint
 class RecordingService : Service() {
@@ -505,25 +507,22 @@ class RecordingService : Service() {
                                                 file.delete()
                                                 finalFile.renameTo(file)
                                                 // Update vault with cropped file (same ID replaces the entry)
-                                                runCatching {
-                                                    vault.add(
-                                                        VaultItem(
-                                                            id = "recording_$startedAt",
-                                                            uri = "file://${file.absolutePath}",
-                                                            title = "$title · " + SimpleDateFormat(
-                                                                "MMM d, HH:mm",
-                                                                Locale.getDefault(),
-                                                            ).format(Date(startedAt)),
-                                                            kind = VaultKind.Video,
-                                                            createdAtEpochMs = startedAt,
-                                                        ),
-                                                    )
-                                                }
-
-                                                // Clear crop
-                                                activeCrop = null
-
                                                 scope.launch {
+                                                    runCatching {
+                                                        vault.add(
+                                                            VaultItem(
+                                                                id = "recording_$startedAt",
+                                                                uri = "file://${file.absolutePath}",
+                                                                title = "$title · " + SimpleDateFormat(
+                                                                    "MMM d, HH:mm",
+                                                                    Locale.getDefault(),
+                                                                ).format(Date(startedAt)),
+                                                                kind = VaultKind.Video,
+                                                                createdAtEpochMs = startedAt,
+                                                            ),
+                                                        )
+                                                    }
+                                                    activeCrop = null
                                                     recordingActive = false
                                                     stoppingRecording = false
                                                     finishService()
