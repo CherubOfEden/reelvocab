@@ -70,7 +70,8 @@ fun SmartSelectionOverlay(
                 }
             }
         ) {
-            val imageRect = calculateImageRect(Size(size.width, size.height), bitmap.width, bitmap.height)
+            // Use size directly - it's already a Size in draw scope
+            val imageRect = calculateImageRect(size, bitmap.width, bitmap.height)
             selection.apply {
                 for (i in startIndex..endIndex) {
                     if (i in words.indices) {
@@ -109,12 +110,12 @@ fun SmartSelectionOverlay(
     }
 }
 
-private fun calculateImageRect(canvasSize: Size, imageWidth: Int, imageHeight: Int): ComposeRect {
-    val scale = minOf(canvasSize.width / imageWidth.toFloat(), canvasSize.height / imageHeight.toFloat())
+private fun calculateImageRect(container: Size, imageWidth: Int, imageHeight: Int): ComposeRect {
+    val scale = minOf(container.width / imageWidth.toFloat(), container.height / imageHeight.toFloat())
     val w = imageWidth * scale
     val h = imageHeight * scale
-    val offsetX = (canvasSize.width - w) / 2f
-    val offsetY = (canvasSize.height - h) / 2f
+    val offsetX = (container.width - w) / 2f
+    val offsetY = (container.height - h) / 2f
     return ComposeRect(offsetX, offsetY, offsetX + w, offsetY + h)
 }
 
