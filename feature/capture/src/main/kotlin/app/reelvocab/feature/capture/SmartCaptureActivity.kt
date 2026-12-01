@@ -20,10 +20,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Rect as ComposeRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import app.reelvocab.core.designsystem.theme.ReelTheme
@@ -124,15 +122,9 @@ class SmartCaptureActivity : ComponentActivity() {
                             mode = captureMode,
                             onCancel = { finish() },
                             onWordTap = { word ->
-                                if (BuildConfig.DEBUG) {
-                                    Toast.makeText(context, "tap: $word mode=${if (captureMode == WordCaptureMode.SmartCopy) "COPY" else "OK"}", Toast.LENGTH_SHORT).show()
-                                }
                                 Log.d("SMARTCAP", "tap: $word mode=${if (captureMode == WordCaptureMode.SmartCopy) "COPY" else "OK"}")
                             },
                             onConfirm = { words ->
-                                if (BuildConfig.DEBUG) {
-                                    Toast.makeText(context, "panel: ${words.joinToString(" ") { it.text }}", Toast.LENGTH_SHORT).show()
-                                }
                                 Log.d("SMARTCAP", "confirm: ${words.joinToString(" ") { it.text }}")
                             }
                         )

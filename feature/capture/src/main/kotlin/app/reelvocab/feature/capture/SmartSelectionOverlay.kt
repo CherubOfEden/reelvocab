@@ -20,14 +20,18 @@ import androidx.compose.ui.unit.dp
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.component.ReelButtonStyle
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.foundation.gestures.*
-import androidx.compose.ui.input.pointer.PointerInputChange
 
 data class SelectionState(
     val startIndex: Int = 0,
     val endIndex: Int = 0,
     val highlightedIndex: Int = 0
 ) {
+    init {
+        Log.d("SMARTCAP", "SelectionState(startIndex=$startIndex, endIndex=$endIndex)")
+    }
+
     val isActive: Boolean get() = startIndex <= endIndex && startIndex >= 0
     fun update(start: Int, end: Int): SelectionState = copy(startIndex = start.coerceAtLeast(0), endIndex = end.coerceAtLeast(start))
 }
@@ -44,6 +48,9 @@ fun SmartSelectionOverlay(
     val colors = ReelTheme.colors
     val words = remember(result) { result.lines.flatMap { it.allWords.filter { it.bounds != null } } }
     var selection by remember(words) { mutableStateOf(SelectionState()) }
+    var pressedIndex by remember { mutableStateOf<Int?>(null) }
+    
+    Log.d("SMARTCAP", "Overlay with ${words.size} words, mode=$mode")
     
     Box(modifier = Modifier.fillMaxSize()) {
         Canvas(modifier = Modifier
@@ -57,7 +64,7 @@ fun SmartSelectionOverlay(
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         if (!change.pressed) {
                             if (System.currentTimeMillis() - tapStartTime < 300) {
-                                val imageRect = calculateImageRect(size, bitmap.width, bitmap.height)
+                                val imageRect = calculateImageRect(Size(size.width, size.height), bitmap.width, bitmap.height)
                                 findWordAt(down.position, words, imageRect)?.let { wordIndex ->
                                     val word = words[wordIndex]
                                     onWordTap(word)
@@ -71,7 +78,9 @@ fun SmartSelectionOverlay(
                 }
             }
         ) {
-            val imageRect = calculateImageRect(size, bitmap.width, bitmap.height)
+            // Size in Canvas is IntSize, we need to convert to Size
+            val canvasSize = Size(size.width, size.height)
+            val imageRect = calculateImageRect(canvasSize, bitmap.width, bitmap.height)
             selection.apply {
                 for (i in startIndex..endIndex) {
                     if (i in words.indices) {
@@ -110,12 +119,12 @@ fun SmartSelectionOverlay(
     }
 }
 
-private fun calculateImageRect(canvasSize: Size, imageWidth: Int, imageHeight: Int): ComposeRect {
-    val scale = minOf(canvasSize.width / imageWidth.toFloat(), canvasSize.height / imageHeight.toFloat())
+private fun calculateImageRect(container: Size, imageWidth: Int, imageHeight: Int): ComposeRect {
+    val scale = minOf(container.width / imageWidth.toFloat(), container.height / imageHeight.toFloat())
     val w = imageWidth * scale
     val h = imageHeight * scale
-    val offsetX = (canvasSize.width - w) / 2f
-    val offsetY = (canvasSize.height - h) / 2f
+    val offsetX = (container.width - w) / 2f
+    val offsetY = (container.height - h) / 2f
     return ComposeRect(offsetX, offsetY, offsetX + w, offsetY + h)
 }
 
