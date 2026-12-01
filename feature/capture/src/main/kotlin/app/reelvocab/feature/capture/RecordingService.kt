@@ -496,8 +496,9 @@ class RecordingService : Service() {
                                                 val savedHeight = retrieved.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
                                                 retrieved.release()
                                                 Log.d("CROP", "saved output size=${savedWidth}x$savedHeight")
-                                                Log.d("CROP", "crop=[${"%.2f".format(cropLeft)},${"%.2f".format(cropTop)},${"%.2f".format(cropRight)},${"%.2f".format(cropBottom)}] expected=${expectedWidth}x$expectedHeight saved=${savedWidth}x$savedHeight")
-                                                Toast.makeText(this@RecordingService, "crop=[${"%.2f".format(cropLeft)},${"%.2f".format(cropTop)},${"%.2f".format(cropRight)},${"%.2f".format(cropBottom)}] expected=${expectedWidth}x$expectedHeight saved=${savedWidth}x$savedHeight", Toast.LENGTH_LONG).show()
+                                                val cropStr = String.format("crop=[%.2f,%.2f,%.2f,%.2f]", cropLeft, cropTop, cropRight, cropBottom)
+                                                Log.d("CROP", "$cropStr expected=${expectedWidth}x$expectedHeight saved=${savedWidth}x$savedHeight")
+                                                Toast.makeText(this@RecordingService, "$cropStr expected=${expectedWidth}x$expectedHeight saved=${savedWidth}x$savedHeight", Toast.LENGTH_LONG).show()
 
                                                 // FIX A1: Replace full copy with cropped version
                                                 // Delete the saved full version and replace with cropped
