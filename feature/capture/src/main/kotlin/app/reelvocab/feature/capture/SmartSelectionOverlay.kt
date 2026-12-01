@@ -5,6 +5,7 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.util.Log
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,19 +23,7 @@ import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.component.ReelButtonStyle
 
-data class SelectionState(
-    val startIndex: Int = 0,
-    val endIndex: Int = 0,
-    val highlightedIndex: Int = 0
-) {
-    init {
-        Log.d("SMARTCAP", "SelectionState(startIndex=$startIndex, endIndex=$endIndex)")
-    }
-
-    val isActive: Boolean get() = startIndex <= endIndex && startIndex >= 0
-    fun update(start: Int, end: Int): SelectionState = copy(startIndex = start.coerceAtLeast(0), endIndex = end.coerceAtLeast(start))
-}
-
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SmartSelectionOverlay(
     bitmap: Bitmap,
@@ -48,6 +37,9 @@ fun SmartSelectionOverlay(
     val context = LocalContext.current
     val words = remember(result) { result.lines.flatMap { it.allWords.filter { it.bounds != null } } }
     var selection by remember(words) { mutableStateOf(SelectionState()) }
+    var pressedIndex by remember { mutableStateOf<Int?>(null) }
+    
+    Log.d("SMARTCAP", "Overlay with ${words.size} words, mode=$mode")
     
     Box(modifier = Modifier.fillMaxSize()) {
         Canvas(modifier = Modifier
@@ -112,6 +104,19 @@ fun SmartSelectionOverlay(
             }
         }
     }
+}
+
+data class SelectionState(
+    val startIndex: Int = 0,
+    val endIndex: Int = 0,
+    val highlightedIndex: Int = 0
+) {
+    init {
+        Log.d("SMARTCAP", "SelectionState(startIndex=$startIndex, endIndex=$endIndex)")
+    }
+
+    val isActive: Boolean get() = startIndex <= endIndex && startIndex >= 0
+    fun update(start: Int, end: Int): SelectionState = copy(startIndex = start.coerceAtLeast(0), endIndex = end.coerceAtLeast(start))
 }
 
 private fun calculateImageRect(container: Size, imageWidth: Int, imageHeight: Int): ComposeRect {
