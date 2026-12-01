@@ -47,17 +47,10 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
             invalidate()
         }
     
-    // Inset values (left, top, right, bottom) in pixels
-    private var insetLeft = 0f
-    private var insetTop = 0f
-    private var insetRight = 0f
-    private var insetBottom = 0f
-    
     private val d = resources.displayMetrics.density
     private val slop = 16 * d
     private val minSize = 80 * d
-    private val snap = 24 * d
-    private val insetPadding = 16 * d  // Additional padding beyond system insets
+    private val snapRadius = 6 * d  // Snap only on release within 6dp
     
     private var _imageRect = RectF()
     val imageRect: RectF get() = _imageRect
@@ -102,26 +95,17 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
     
     /** Set insets from system (status bar, nav bar, cutout, gestures) in pixels */
     fun setInsets(left: Float, top: Float, right: Float, bottom: Float) {
-        insetLeft = left
-        insetTop = top
-        insetRight = right
-        insetBottom = bottom
+        // No-op in swipe mode - crop uses full screen edge-to-edge
     }
     
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        android.util.Log.d("CROP", "onSizeChanged w=$w h=$h insets=${insetLeft},${insetTop},${insetRight},${insetBottom}")
+        android.util.Log.d("CROP", "onSizeChanged w=$w h=$h")
+        // Full screen crop: edge to edge, including under bars and cutout
         if (bitmap == null) {
-            // Initialize crop rectangle inset by system insets + 16dp padding
-            val insetTotal = RectF(
-                insetLeft + insetPadding,
-                insetTop + insetPadding,
-                w.toFloat() - insetRight - insetPadding,
-                h.toFloat() - insetBottom - insetPadding
-            )
-            _imageRect.set(insetTotal)
+            _imageRect.set(0f, 0f, w.toFloat(), h.toFloat())
             if (cropRect.isEmpty()) {
-                cropRect.set(insetTotal)
+                cropRect.set(0f, 0f, w.toFloat(), h.toFloat())
             }
         } else {
             computeImageRect()
@@ -132,27 +116,19 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
         val scale = minOf(width.toFloat() / b.width, height.toFloat() / b.height)
         val w = b.width * scale
         val h = b.height * scale
+        // Full screen: edge to edge, no inset
         _imageRect.set(
-            (width - w) / 2 + insetLeft,
-            (height - h) / 2 + insetTop,
-            (width + w) / 2 - insetRight,
-            (height + h) / 2 - insetBottom
+            (width - w) / 2,
+            (height - h) / 2,
+            (width + w) / 2,
+            (height + h) / 2
         )
         if (cropRect.isEmpty()) {
             cropRect.set(_imageRect)
         }
     }
     
-    private fun snapTo(v: Float, border: Float): Float {
-        return if (abs(v - border) < snap) border else v
-    }
     private fun safeCoerce(v: Float, a: Float, b: Float): Float {
-        val lo = minOf(a, b)
-        val hi = maxOf(a, b)
-        return v.coerceIn(lo, hi)
-    }
-
-    private fun safeCoerceInt(v: Int, a: Int, b: Int): Int {
         val lo = minOf(a, b)
         val hi = maxOf(a, b)
         return v.coerceIn(lo, hi)
@@ -182,42 +158,42 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
                     vStart = if (vEdge == 1) cropRect.top else cropRect.bottom
                 }
                 
+                // Edge follows finger 1:1, no magnetic snapping during drag
                 when (hEdge) {
-                    1 -> cropRect.left = snapTo(
-                        safeCoerce(hStart + event.x - hLock, _imageRect.left, cropRect.right - minSize),
-                        _imageRect.left
-                    )
-                    2 -> cropRect.right = snapTo(
-                        safeCoerce(hStart + event.x - hLock, cropRect.left + minSize, _imageRect.right),
-                        _imageRect.right
-                    )
+                    1 -> cropRect.left = safeCoerce(hStart + event.x - hLock, _imageRect.left, cropRect.right - minSize)
+                    2 -> cropRect.right = safeCoerce(hStart + event.x - hLock, cropRect.left + minSize, _imageRect.right)
                 }
                 when (vEdge) {
-                    1 -> cropRect.top = snapTo(
-                        safeCoerce(vStart + event.y - vLock, _imageRect.top, cropRect.bottom - minSize),
-                        _imageRect.top
-                    )
-                    2 -> cropRect.bottom = snapTo(
-                        safeCoerce(vStart + event.y - vLock, cropRect.top + minSize, _imageRect.bottom),
-                        _imageRect.bottom
-                    )
+                    1 -> cropRect.top = safeCoerce(vStart + event.y - vLock, _imageRect.top, cropRect.bottom - minSize)
+                    2 -> cropRect.bottom = safeCoerce(vStart + event.y - vLock, cropRect.top + minSize, _imageRect.bottom)
                 }
                 onCropChanged?.invoke(cropRect)
                 invalidate()
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                if (undoStack.lastOrNull()?.let { rect -> 
-                    fabs(rect.left - cropRect.left) < 0.1f &&
-                    fabs(rect.top - cropRect.top) < 0.1f &&
-                    fabs(rect.right - cropRect.right) < 0.1f &&
-                    fabs(rect.bottom - cropRect.bottom) < 0.1f
-                } == true) {
-                    // a tap changed nothing, keep it
-                } else {
+                // Snap to border on release within 6dp
+                val border = snapRadius
+                val changed = undoStack.lastOrNull()?.let { rect -> 
+                    fabs(rect.left - cropRect.left) >= 0.1f ||
+                    fabs(rect.top - cropRect.top) >= 0.1f ||
+                    fabs(rect.right - cropRect.right) >= 0.1f ||
+                    fabs(rect.bottom - cropRect.bottom) >= 0.1f
+                } ?: true
+                
+                if (changed) {
+                    // Snap to border if within 6dp
+                    cropRect.left = if (abs(cropRect.left - _imageRect.left) < border) _imageRect.left else cropRect.left
+                    cropRect.right = if (abs(cropRect.right - _imageRect.right) < border) _imageRect.right else cropRect.right
+                    cropRect.top = if (abs(cropRect.top - _imageRect.top) < border) _imageRect.top else cropRect.top
+                    cropRect.bottom = if (abs(cropRect.bottom - _imageRect.bottom) < border) _imageRect.bottom else cropRect.bottom
+                    onCropChanged?.invoke(cropRect)
+                    
                     // Gesture changed crop, remove the "before" state so undo goes back further
                     if (undoStack.isNotEmpty()) {
                         undoStack.removeLast()
                     }
+                } else {
+                    // a tap changed nothing, keep it
                 }
                 hEdge = 0
                 vEdge = 0
