@@ -10,7 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
-import android.content.pm.IBinder
+import android.os.IBinder
 import android.graphics.Bitmap
 import android.graphics.RectF
 import android.media.MediaMetadataRetriever
@@ -30,7 +30,7 @@ import app.reelvocab.core.domain.model.MediaVaultRepository
 import app.reelvocab.core.domain.model.VaultItem
 import app.reelvocab.core.domain.model.VaultKind
 import androidx.media3.common.MediaItem
-import androidx.media3.effect.Crop
+import androidx.media3.common.Effect
 import androidx.media3.effect.Effects
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.ExportResult
@@ -38,7 +38,7 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.Transformer
 import dagger.hilt.android.AndroidEntryPoint
 import android.net.Uri
-import com.reelvocab.reelvocab.BuildConfig
+import app.reelvocab.BuildConfig
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -473,8 +473,8 @@ class RecordingService : Service() {
                                     val retrieved = MediaMetadataRetriever().apply {
                                         setDataSource(file.absolutePath)
                                     }
-                                    val savedWidth = retrieved.extractMetadataSync(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH) ?: 0
-                                    val savedHeight = retrieved.extractMetadataSync(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT) ?: 0
+                                     val savedWidth = retrieved.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+                                     val savedHeight = retrieved.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
                                     retrieved.release()
                                     Log.d("CROP", "saved output size=${savedWidth}x$savedHeight")
                                     if (BuildConfig.DEBUG) {
@@ -502,9 +502,10 @@ class RecordingService : Service() {
                         val r = 2f * crop.right - 1f
                         val t = 1f - 2f * crop.top
                         val b = 1f - 2f * crop.bottom
-                        val effects = Effects(emptyList(), listOf(Crop(l, r, b, t)))
-                        val item = MediaItem.Builder(Uri.parse(file.toURI().toString()))
-                            .setEffects(effects)
+                        val effects = Effects(emptyList(), listOf(androidx.media3.effect.Crop(l, r, b, t)))
+                        val item = MediaItem.Builder()
+                            .setUri(Uri.parse(file.toURI().toString()))
+                            .setCustomEffects(listOf(androidx.media3.effect.Crop(l, r, b, t)))
                             .build()
                         transformer.start(item, finalFile.absolutePath)
                     }
@@ -532,7 +533,7 @@ class RecordingService : Service() {
         }
     }
 
-    private fun saveRecording(
+    private suspend fun saveRecording(
         file: File,
         croppedFile: File?,
         startedAt: Long,
