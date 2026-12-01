@@ -133,13 +133,20 @@ class CaptureActivity : ComponentActivity() {
             }
             if (mode == MODE_VIDEO && shouldShowCropOverlay()) {
                 isRecordingModeCrop = true
-                showCropOverlay(
-                    onDone = { crop ->
-                        recordingCrop = crop
-                        startRecordingSetup()
-                    },
-                    onCancel = { finish() },
-                )
+                hideBubble()
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                    showCropOverlay(
+                        onDone = { crop ->
+                            recordingCrop = crop
+                            startRecordingSetup()
+                        },
+                        onCancel = {
+                            showBubble()
+                            finish()
+                        },
+                        cropStyle = CapturePreferences.cropStyle(this),
+                    )
+                }, 300)
             } else {
                 startRecordingSetup()
             }
@@ -199,6 +206,9 @@ class CaptureActivity : ComponentActivity() {
     private fun shouldShowCropOverlay(): Boolean =
         CapturePreferences.showCropOverlay(this)
 
+    private fun hideBubble() {}
+    private fun showBubble() {}
+
     private fun startRecordingSetup() {
         if (intent.getBooleanExtra(EXTRA_SKIP_SOURCE_DIALOG, false)) {
             continueRecordingSetup()
@@ -207,13 +217,17 @@ class CaptureActivity : ComponentActivity() {
         }
     }
 
+    private var cropOverlayStyle by mutableStateOf("swipe")
+
     private fun showCropOverlay(
         onDone: (RectF) -> Unit,
         onCancel: () -> Unit,
+        cropStyle: String = "swipe",
     ) {
         cropDoneAction = onDone
         cropCancelAction = onCancel
         cropOverlayVisible = true
+        cropOverlayStyle = cropStyle
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
         window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
@@ -250,6 +264,7 @@ class CaptureActivity : ComponentActivity() {
                             cropCancelAction = null
                             action?.invoke()
                         },
+                        cropStyle = cropOverlayStyle,
                     )
                 }
             }
@@ -425,6 +440,7 @@ class CaptureActivity : ComponentActivity() {
                                 image.recycle()
                                 finishAndRemoveTask()
                             },
+                            cropStyle = CapturePreferences.cropStyle(this),
                         )
                     } else {
                         ProvideReelSpeaker {

@@ -2,6 +2,9 @@ package app.reelvocab.feature.capture
 
 import android.graphics.Bitmap
 import android.graphics.RectF
+import android.util.Log
+import android.view.View
+import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -21,6 +24,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -35,12 +40,14 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.component.ReelButtonStyle
 import app.reelvocab.core.designsystem.theme.ReelTheme
@@ -52,11 +59,152 @@ internal fun CropOverlay(
     onCancel: () -> Unit,
     bitmap: Bitmap? = null,
     modifier: Modifier = Modifier,
+    cropStyle: String = "swipe",
+) {
+    if (cropStyle == "swipe") {
+        SwipeCropModeOverlay(
+            onDone = onDone,
+            onCancel = onCancel,
+            bitmap = bitmap,
+            modifier = modifier,
+        )
+    } else {
+        DragCropModeOverlay(
+            onDone = onDone,
+            onCancel = onCancel,
+            bitmap = bitmap,
+            modifier = modifier,
+        )
+    }
+}
+
+@Composable
+private fun SwipeCropModeOverlay(
+    onDone: (RectF) -> Unit,
+    onCancel: () -> Unit,
+    bitmap: Bitmap?,
+    modifier: Modifier,
+) {
+    Log.d("CROP", "style=SWIPE")
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val inset = WindowInsets.safeDrawing
+    
+    // Get insets in pixels
+    val insetLeft = inset.getLeft(density, layoutDirection).toFloat()
+    val insetTop = inset.getTop(density).toFloat()
+    val insetRight = inset.getRight(density, layoutDirection).toFloat()
+    val insetBottom = inset.getBottom(density).toFloat()
+    
+    val cropView = remember { mutableStateOf<SwipeCropView?>(null) }
+    
+    Box(modifier = modifier.fillMaxSize().background(Color.Transparent)) {
+        AndroidView(
+            factory = { ctx ->
+                SwipeCropView(ctx).apply {
+                    try {
+                        bitmap?.let { setImage(it) }
+                        // Set insets: status bar, nav bar, cutout + gesture inset, plus 16dp padding
+                        setInsets(
+                            left = insetLeft,
+                            top = insetTop,
+                            right = insetRight,
+                            bottom = insetBottom
+                        )
+                        cropView.value = this
+                    } catch (e: Exception) {
+                        Log.e("CROP", "Initialization failed", e)
+                    }
+                }
+            },
+            update = { view ->
+                cropView.value = view
+                // Update insets if they change
+                view.setInsets(insetLeft, insetTop, insetRight, insetBottom)
+            },
+            modifier = Modifier.fillMaxSize()
+        )
+
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 64.dp), // at least 64dp above bottom
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            ReelButton(
+                text = stringResource(R.string.capture_crop_cancel),
+                onClick = {
+                    Log.d("CROP", "Cancel")
+                    onCancel()
+                },
+                modifier = Modifier.weight(1f),
+                style = ReelButtonStyle.Secondary,
+            )
+            ReelButton(
+                text = stringResource(R.string.capture_crop_reset),
+                onClick = {
+                    Log.d("CROP", "Reset")
+                    cropView.value?.reset()
+                },
+                modifier = Modifier.weight(1f),
+                style = ReelButtonStyle.Secondary,
+            )
+            ReelButton(
+                text = stringResource(R.string.capture_crop_full),
+                onClick = {
+                    Log.d("CROP", "Full")
+                    cropView.value?.let {
+                        it.cropRect.set(it.imageRect)
+                        it.onCropChanged?.invoke(it.cropRect)
+                        it.invalidate()
+                    }
+                },
+                modifier = Modifier.weight(1f),
+                style = ReelButtonStyle.Secondary,
+            )
+            ReelButton(
+                text = stringResource(R.string.capture_crop_done),
+                onClick = {
+                    cropView.value?.let { view ->
+                        try {
+                            val b = bitmap
+                            val rect = if (b != null) {
+                                val pixels = view.cropInImagePixels()
+                                RectF(
+                                    pixels.left.toFloat() / b.width,
+                                    pixels.top.toFloat() / b.height,
+                                    pixels.right.toFloat() / b.width,
+                                    pixels.bottom.toFloat() / b.height
+                                )
+                            } else {
+                                view.cropNormalized()
+                            }
+                            Log.d("CROP", "OK normalized=$rect")
+                            onDone(rect)
+                        } catch (e: Exception) {
+                            Log.e("CROP", "Done action failed, returning full", e)
+                            onDone(RectF(0f, 0f, 1f, 1f))
+                        }
+                    }
+                },
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+    BackHandler(onBack = onCancel)
+}
+
+@Composable
+private fun DragCropModeOverlay(
+    onDone: (RectF) -> Unit,
+    onCancel: () -> Unit,
+    bitmap: Bitmap? = null,
+    modifier: Modifier = Modifier,
 ) {
     val imageBitmap = remember(bitmap) { bitmap?.asImageBitmap() }
-    val cropState = remember(bitmap) {
-        mutableStateOf(CropFrame.Full)
-    }
     val activeHandle = remember { mutableStateOf<CropHandle?>(null) }
     val size = remember { mutableStateOf(IntSize.Zero) }
     val density = LocalDensity.current
@@ -72,6 +220,7 @@ internal fun CropOverlay(
     val safeBottom = inset.getBottom(density).toFloat()
     val colors = ReelTheme.colors
     val borderColor = colors.accent
+    
     BackHandler(onBack = onCancel)
 
     val imageRect = bitmap?.let {
@@ -89,7 +238,6 @@ internal fun CropOverlay(
     val cropAreaTop = imageRect?.top ?: 0f
     val cropAreaRight = imageRect?.right ?: size.value.width.toFloat()
     val cropAreaBottom = imageRect?.bottom ?: size.value.height.toFloat()
-    // Add small padding for cropping handles (8dp on each side)
     val cropPadding = with(density) { CROP_PADDING.roundToPx() }.toFloat()
     val workLeft = cropAreaLeft + cropPadding
     val workTop = cropAreaTop + cropPadding
@@ -99,7 +247,38 @@ internal fun CropOverlay(
     val workHeight = workBottom - workTop
     val minWidthNorm = (minWidth / workWidth).coerceIn(0.01f, 1f)
     val minHeightNorm = (minHeight / workHeight).coerceIn(0.01f, 1f)
-
+    
+    // STEP 2: Initial crop rectangle inset by system bars
+    // top = status bar + cutout + 16dp
+    // bottom = nav bar + 16dp  
+    // left/right = 12dp (to avoid triggering back gesture)
+    val inset16dp = with(density) { 16.dp.roundToPx() }.toFloat()
+    val inset12dp = with(density) { 12.dp.roundToPx() }.toFloat()
+    
+    // Calculate initial crop frame from insets
+    // normalized coordinates: (left, top, right, bottom) where 0=workLeft, 1=workRight
+    val initLeft = ((workLeft + inset12dp - cropAreaLeft) / workWidth).coerceIn(0f, 0.5f)
+    val initTop = ((workTop + safeTop + inset16dp - cropAreaTop) / workHeight).coerceIn(0f, 0.5f)
+    val initRight = ((workRight - inset12dp - cropAreaLeft) / workWidth).coerceIn(0.5f, 1f)
+    val initBottom = ((workBottom - safeBottom - inset16dp - cropAreaTop) / workHeight).coerceIn(0.5f, 1f)
+    
+    // Store initial crop frame - only set once when size is available
+    val initialCropFrame = remember(size.value.width, size.value.height) {
+        mutableStateOf(CropFrame())
+    }
+    LaunchedEffect(size.value.width, size.value.height) {
+        if (size.value.width > 0 && size.value.height > 0 && initialCropFrame.value.left == 0f && initialCropFrame.value.top == 0f) {
+            initialCropFrame.value = CropFrame(
+                left = initLeft,
+                top = initTop,
+                right = initRight,
+                bottom = initBottom,
+            )
+        }
+    }
+    
+    val cropState = initialCropFrame
+    
     Box(
         modifier = modifier
             .fillMaxSize()

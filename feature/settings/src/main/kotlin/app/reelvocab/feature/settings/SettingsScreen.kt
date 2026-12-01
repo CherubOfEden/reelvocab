@@ -81,6 +81,8 @@ fun SettingsScreen(
     onWordModeChange: ((WordMode) -> Unit)? = null,
     cropOverlayEnabled: Boolean = false,
     onToggleCropOverlay: (() -> Unit)? = null,
+    cropStyle: String = "swipe",
+    onCropStyleChange: ((String) -> Unit)? = null,
     overlayAvailable: Boolean = true,
     onOpenOverlaySettings: (() -> Unit)? = null,
     themeMode: ThemeMode = ThemeMode.System,
@@ -237,6 +239,21 @@ fun SettingsScreen(
                     },
                 ),
                 onClick = onToggleCropOverlay,
+            )
+        }
+        item {
+            SettingsRow(
+                label = stringResource(R.string.settings_crop_style_label),
+                value = stringResource(
+                    if (cropStyle == "drag") {
+                        R.string.settings_crop_style_drag
+                    } else {
+                        R.string.settings_crop_style_swipe
+                    },
+                ),
+                onClick = onCropStyleChange?.let { change ->
+                    { change(if (cropStyle == "drag") "swipe" else "drag") }
+                },
             )
         }
 

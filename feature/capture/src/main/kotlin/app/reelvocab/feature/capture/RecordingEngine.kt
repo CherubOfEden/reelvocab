@@ -181,7 +181,6 @@ class MediaRecordingEngine(
         val screenSize = realScreenSize(context)
         sourceWidth = screenSize.width
         sourceHeight = screenSize.height
-        cropPixels = pixelCrop(crop, sourceWidth, sourceHeight, alignEven = true)
         outputWidth = sourceWidth
         outputHeight = sourceHeight
         val format = MediaFormat.createVideoFormat(VIDEO_MIME, outputWidth, outputHeight).apply {

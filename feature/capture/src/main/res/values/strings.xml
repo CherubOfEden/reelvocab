@@ -48,9 +48,12 @@
     <string name="capture_smart_hint">Drag across words to select a phrase, then release.</string>
     <string name="capture_smart_ok">OK</string>
     <string name="capture_copy">Copy</string>
-    <string name="capture_crop_hint">Drag the edges or corners to choose the capture area.</string>
+    <string name="capture_crop_hint">Swipe from the middle of the screen. Avoid the very top and bottom.</string>
     <string name="capture_crop_done">Done</string>
     <string name="capture_crop_cancel">Cancel</string>
+    <string name="capture_crop_reset">Reset</string>
+    <string name="capture_crop_full">Full</string>
+    <string name="capture_crop_undo">Undo</string>
     <string name="capture_permission_audio">Microphone access is needed to record audio and video.</string>
     <string name="recording_mic_fallback">Internal audio is unavailable. Recording from the microphone.</string>
     <string name="recording_audio_source_title">Audio source</string>

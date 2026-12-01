@@ -62,8 +62,9 @@ class CropInteractionTest {
     }
 
     @Test
-    fun `center and outside touch do not grab a handle`() {
-        assertNull(
+    fun `center touch grabs move handle, outside touch grabs nothing`() {
+        assertEquals(
+            CropHandle.Move,
             cropHandleAt(
                 x = 100f,
                 y = 100f,

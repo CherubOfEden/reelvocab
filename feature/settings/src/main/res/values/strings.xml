@@ -35,6 +35,9 @@
     <string name="settings_crop_overlay_label">Show crop overlay before capture</string>
     <string name="settings_crop_overlay_on">On</string>
     <string name="settings_crop_overlay_off">Off — capture the whole screen</string>
+    <string name="settings_crop_style_label">Crop style</string>
+    <string name="settings_crop_style_swipe">Swipe gestures</string>
+    <string name="settings_crop_style_drag">Drag handles</string>
     <string name="settings_section_reminders">Reminders</string>
     <string name="settings_reminder_label">Reminder</string>
     <string name="settings_reminder_time_label">Reminder time</string>
