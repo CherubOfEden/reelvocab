@@ -25,11 +25,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.component.ReelButtonStyle
+import app.reelvocab.core.designsystem.icon.ReelIcons
 
 data class SelectionState(
     val startIndex: Int = 0,
@@ -51,13 +51,7 @@ fun SmartSelectionOverlay(
 ) {
     val colors = ReelTheme.colors
     val context = LocalContext.current
-    
-    val words = remember(result) {
-        result.lines.flatMap { line -> 
-            line.allWords.filter { it.bounds != null }
-        }
-    }
-    
+    val words = remember(result) { result.lines.flatMap { it.allWords.filter { it.bounds != null } } }
     var selection by remember(words) { mutableStateOf(SelectionState()) }
     
     Box(modifier = Modifier.fillMaxSize()) {
@@ -66,11 +60,9 @@ fun SmartSelectionOverlay(
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     val tapStartTime = System.currentTimeMillis()
-                    
                     while (true) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        
                         if (!change.pressed) {
                             if (System.currentTimeMillis() - tapStartTime < 300) {
                                 val imageRect = calculateImageRect(size, bitmap.width, bitmap.height)
@@ -88,8 +80,6 @@ fun SmartSelectionOverlay(
             }
         ) {
             val imageRect = calculateImageRect(size, bitmap.width, bitmap.height)
-            
-            // Draw selection highlight
             selection.apply {
                 for (i in startIndex..endIndex) {
                     if (i in words.indices) {
@@ -112,28 +102,14 @@ fun SmartSelectionOverlay(
             }
         }
         
-        // Floating Cancel/OK row
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 96.dp)
-        ) {
+        Box(modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                ReelButton(
-                    text = "Cancel",
-                    onClick = onCancel,
-                    style = ReelButtonStyle.Secondary
-                )
+                ReelButton(text = "Cancel", onClick = onCancel, style = ReelButtonStyle.Secondary)
                 if (mode == WordCaptureMode.SmartOk) {
-                    ReelButton(
-                        text = "OK",
-                        onClick = { 
-                            val selectedWords = words.subList(selection.startIndex, selection.endIndex + 1)
-                            if (selectedWords.isNotEmpty()) {
-                                onConfirm(selectedWords)
-                            }
-                        }
-                    )
+                    ReelButton(text = "OK", onClick = { 
+                        val selectedWords = words.subList(selection.startIndex, selection.endIndex + 1)
+                        if (selectedWords.isNotEmpty()) onConfirm(selectedWords)
+                    })
                 }
             }
         }
@@ -151,10 +127,10 @@ private fun calculateImageRect(container: Size, imageWidth: Int, imageHeight: In
 
 private fun boundsToPx(bounds: RectF, imageRect: ComposeRect): Rect {
     return Rect(
-        (imageRect.left + bounds.left * imageRect.width()).toInt(),
-        (imageRect.top + bounds.top * imageRect.height()).toInt(),
-        (imageRect.left + bounds.right * imageRect.width()).toInt(),
-        (imageRect.top + bounds.bottom * imageRect.height()).toInt(),
+        (imageRect.left + bounds.left * imageRect.width).toInt(),
+        (imageRect.top + bounds.top * imageRect.height).toInt(),
+        (imageRect.left + bounds.right * imageRect.width).toInt(),
+        (imageRect.top + bounds.bottom * imageRect.height).toInt(),
     )
 }
 
