@@ -48,12 +48,8 @@ fun SmartSelectionOverlay(
     val context = LocalContext.current
     val words = remember(result) { result.lines.flatMap { it.allWords.filter { it.bounds != null } } }
     var selection by remember(words) { mutableStateOf(SelectionState()) }
-    var pressedIndex by remember { mutableStateOf<Int?>(null) }
-    
-    Log.d("SMARTCAP", "Overlay with ${words.size} words, mode=$mode")
     
     Box(modifier = Modifier.fillMaxSize()) {
-        val canvasSize = Size()
         Canvas(modifier = Modifier
             .fillMaxSize()
             .pointerInput(words, selection) {
@@ -65,10 +61,9 @@ fun SmartSelectionOverlay(
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         if (!change.pressed) {
                             if (System.currentTimeMillis() - tapStartTime < 300) {
-                                val imageRect = fitImageRect(canvasSize.copy(width = size.width, height = size.height), bitmap.width, bitmap.height)
+                                val imageRect = calculateImageRect(Size(size.width, size.height), bitmap.width, bitmap.height)
                                 findWordAt(down.position, words, imageRect)?.let { wordIndex ->
                                     val word = words[wordIndex]
-                                    Log.d("SMARTCAP", "tap word: ${word.text}")
                                     onWordTap(word)
                                     selection = selection.update(wordIndex, wordIndex)
                                 }
@@ -80,7 +75,7 @@ fun SmartSelectionOverlay(
                 }
             }
         ) {
-            val imageRect = fitImageRect(Size(size.width, size.height), bitmap.width, bitmap.height)
+            val imageRect = calculateImageRect(Size(size.width, size.height), bitmap.width, bitmap.height)
             selection.apply {
                 for (i in startIndex..endIndex) {
                     if (i in words.indices) {
@@ -110,7 +105,6 @@ fun SmartSelectionOverlay(
                     ReelButton(text = "OK", onClick = { 
                         val selectedWords = words.subList(selection.startIndex, selection.endIndex + 1)
                         if (selectedWords.isNotEmpty()) {
-                            Log.d("SMARTCAP", "confirm: ${selectedWords.joinToString(" ") { it.text }}")
                             onConfirm(selectedWords)
                         }
                     })
@@ -120,17 +114,13 @@ fun SmartSelectionOverlay(
     }
 }
 
-private fun fitImageRect(container: Size, imageWidth: Int, imageHeight: Int): ComposeRect {
-    if (imageWidth <= 0 || imageHeight <= 0) return ComposeRect.Zero
+private fun calculateImageRect(container: Size, imageWidth: Int, imageHeight: Int): ComposeRect {
     val scale = minOf(container.width / imageWidth.toFloat(), container.height / imageHeight.toFloat())
-    val width = imageWidth * scale
-    val height = imageHeight * scale
-    return ComposeRect(
-        left = (container.width - width) / 2f,
-        top = (container.height - height) / 2f,
-        right = (container.width + width) / 2f,
-        bottom = (container.height + height) / 2f,
-    )
+    val w = imageWidth * scale
+    val h = imageHeight * scale
+    val offsetX = (container.width - w) / 2f
+    val offsetY = (container.height - h) / 2f
+    return ComposeRect(offsetX, offsetY, offsetX + w, offsetY + h)
 }
 
 private fun boundsToPx(bounds: RectF, imageRect: ComposeRect): Rect {
