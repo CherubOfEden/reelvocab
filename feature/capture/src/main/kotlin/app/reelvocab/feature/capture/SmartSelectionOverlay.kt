@@ -5,7 +5,6 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.util.Log
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -16,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Rect as ComposeRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -25,17 +25,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.reelvocab.core.designsystem.theme.ReelTheme
-import kotlin.math.absoluteValue
 
 data class SelectionState(
     val startIndex: Int = 0,
     val endIndex: Int = 0,
     val highlightedIndex: Int = 0
 ) {
-    init {
-        Log.d("SMARTCAP", "SelectionState(startIndex=$startIndex, endIndex=$endIndex, highlightedIndex=$highlightedIndex)")
-    }
-
     val isActive: Boolean get() = startIndex <= endIndex
     
     fun update(start: Int, end: Int): SelectionState = copy(startIndex = start, endIndex = end)
@@ -49,29 +44,11 @@ fun SmartSelectionOverlay(
     onCancel: () -> Unit,
 ) {
     val colors = ReelTheme.colors
-    val context = LocalContext.current
     
     val words = remember(result) {
         result.lines.flatMap { line -> 
             line.allWords.filter { it.bounds != null }
         }
-    }
-    
-    Log.d("SMARTCAP", "Display ${words.size} words for selection")
-    
-    if (words.isEmpty()) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(colors.surface.copy(alpha = 0.9f))
-        ) {
-            Text(
-                text = "No selectable words found",
-                color = colors.textSecondary,
-                modifier = Modifier.align(Alignment.Center)
-            )
-        }
-        return
     }
     
     var selection by remember(words) { mutableStateOf(SelectionState()) }
@@ -82,26 +59,19 @@ fun SmartSelectionOverlay(
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     val tapStartTime = System.currentTimeMillis()
-                    var dragOffset = Offset.Zero
                     
                     while (true) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         
-                        if (change.pressed) {
-                            dragOffset = change.position
-                        }
-                        
                         if (!change.pressed) {
                             val duration = System.currentTimeMillis() - tapStartTime
                             if (duration < 300) {
-                                // Tap detected - find word at position
-                                // We approximate imageRect for tap testing
+                                // Tap detected
                                 val imageRect = ComposeRect(0f, 0f, size.width.toFloat(), size.height.toFloat())
-                                val wordIndex = findWordAt(dragOffset, words, imageRect)
+                                val wordIndex = findWordAt(down.position, words, imageRect)
                                 if (wordIndex != null) {
                                     selection = selection.update(wordIndex, wordIndex)
-                                    Log.d("SMARTCAP", "Tapped word index=$wordIndex text=${words[wordIndex].text}")
                                 }
                             }
                             break
@@ -130,21 +100,20 @@ fun SmartSelectionOverlay(
                 }
             }
             
-            // Highlight selected words
             selection.apply {
                 for (i in startIndex..endIndex) {
-                    if (i < words.size) {
+                    if (i in words.indices) {
                         words[i].bounds?.let { bounds ->
                             val rect = boundsToPx(bounds, imageRect)
                             drawRect(
                                 color = colors.accent.copy(alpha = 0.35f),
-                                topLeft = androidx.compose.ui.geometry.Offset(rect.left.toFloat(), rect.top.toFloat()),
-                                size = androidx.compose.ui.geometry.Size(rect.width().toFloat(), rect.height().toFloat())
+                                topLeft = Offset(rect.left.toFloat(), rect.top.toFloat()),
+                                size = Size(rect.width().toFloat(), rect.height().toFloat())
                             )
                             drawRect(
                                 color = colors.accent,
-                                topLeft = androidx.compose.ui.geometry.Offset(rect.left.toFloat(), rect.top.toFloat()),
-                                size = androidx.compose.ui.geometry.Size(rect.width().toFloat(), rect.height().toFloat()),
+                                topLeft = Offset(rect.left.toFloat(), rect.top.toFloat()),
+                                size = Size(rect.width().toFloat(), rect.height().toFloat()),
                                 style = Stroke(width = 2.dp.toPx())
                             )
                         }
@@ -157,10 +126,10 @@ fun SmartSelectionOverlay(
 
 private fun boundsToPx(bounds: RectF, imageRect: ComposeRect): Rect {
     return Rect(
-        (imageRect.left + bounds.left * imageRect.width()).toInt(),
-        (imageRect.top + bounds.top * imageRect.height()).toInt(),
-        (imageRect.left + bounds.right * imageRect.width()).toInt(),
-        (imageRect.top + bounds.bottom * imageRect.height()).toInt(),
+        (imageRect.left + bounds.left * imageRect.width).toInt(),
+        (imageRect.top + bounds.top * imageRect.height).toInt(),
+        (imageRect.left + bounds.right * imageRect.width).toInt(),
+        (imageRect.top + bounds.bottom * imageRect.height).toInt(),
     )
 }
 
