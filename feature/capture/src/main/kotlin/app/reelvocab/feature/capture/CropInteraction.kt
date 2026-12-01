@@ -152,13 +152,18 @@ internal fun dragCropFrame(
             bottom = (bottom + dragY).coerceIn(top + minH, upper),
         )
 
-        CropHandle.Move -> CropFrame(
-            // Move the whole rectangle keeping its size, clamped to bounds
-            left = (left + dragX).coerceIn(lower, upper - minW),
-            top = (top + dragY).coerceIn(lower, upper - minH),
-            right = right + dragX,
-            bottom = bottom + dragY,
-        )
+        CropHandle.Move -> {
+            val width = crop.width
+            val height = crop.height
+            val newLeft = (crop.left + dragX).coerceIn(lower, upper - width)
+            val newTop = (crop.top + dragY).coerceIn(lower, upper - height)
+            CropFrame(
+                left = newLeft,
+                top = newTop,
+                right = newLeft + width,
+                bottom = newTop + height,
+            )
+        }
     }
 }
 
