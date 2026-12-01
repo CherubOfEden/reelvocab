@@ -53,6 +53,7 @@ fun SmartSelectionOverlay(
     Log.d("SMARTCAP", "Overlay with ${words.size} words, mode=$mode")
     
     Box(modifier = Modifier.fillMaxSize()) {
+        val canvasSize = Size()
         Canvas(modifier = Modifier
             .fillMaxSize()
             .pointerInput(words, selection) {
@@ -64,7 +65,7 @@ fun SmartSelectionOverlay(
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         if (!change.pressed) {
                             if (System.currentTimeMillis() - tapStartTime < 300) {
-                                val imageRect = calculateImageRect(Size(size.width, size.height), bitmap.width, bitmap.height)
+                                val imageRect = fitImageRect(canvasSize.copy(width = size.width, height = size.height), bitmap.width, bitmap.height)
                                 findWordAt(down.position, words, imageRect)?.let { wordIndex ->
                                     val word = words[wordIndex]
                                     Log.d("SMARTCAP", "tap word: ${word.text}")
@@ -79,7 +80,7 @@ fun SmartSelectionOverlay(
                 }
             }
         ) {
-            val imageRect = calculateImageRect(Size(size.width, size.height), bitmap.width, bitmap.height)
+            val imageRect = fitImageRect(Size(size.width, size.height), bitmap.width, bitmap.height)
             selection.apply {
                 for (i in startIndex..endIndex) {
                     if (i in words.indices) {
@@ -119,13 +120,17 @@ fun SmartSelectionOverlay(
     }
 }
 
-private fun calculateImageRect(container: Size, imageWidth: Int, imageHeight: Int): ComposeRect {
+private fun fitImageRect(container: Size, imageWidth: Int, imageHeight: Int): ComposeRect {
+    if (imageWidth <= 0 || imageHeight <= 0) return ComposeRect.Zero
     val scale = minOf(container.width / imageWidth.toFloat(), container.height / imageHeight.toFloat())
-    val w = imageWidth * scale
-    val h = imageHeight * scale
-    val offsetX = (container.width - w) / 2f
-    val offsetY = (container.height - h) / 2f
-    return ComposeRect(offsetX, offsetY, offsetX + w, offsetY + h)
+    val width = imageWidth * scale
+    val height = imageHeight * scale
+    return ComposeRect(
+        left = (container.width - width) / 2f,
+        top = (container.height - height) / 2f,
+        right = (container.width + width) / 2f,
+        bottom = (container.height + height) / 2f,
+    )
 }
 
 private fun boundsToPx(bounds: RectF, imageRect: ComposeRect): Rect {
