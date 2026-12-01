@@ -123,6 +123,7 @@ class SmartCaptureActivity : ComponentActivity() {
                             onCancel = { finish() },
                             onConfirm = { words ->
                                 Log.d("SMARTCAP", "Confirmed words=${words.joinToString(" ") { it.text }}")
+                                // TODO: Slide up definition panel
                             }
                         )
                     }
