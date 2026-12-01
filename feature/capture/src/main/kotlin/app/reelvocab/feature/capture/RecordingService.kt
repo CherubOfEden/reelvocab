@@ -30,9 +30,9 @@ import app.reelvocab.core.domain.model.MediaVaultRepository
 import app.reelvocab.core.domain.model.VaultItem
 import app.reelvocab.core.domain.model.VaultKind
 import androidx.media3.common.MediaItem
-import androidx.media3.common.Effect
 import androidx.media3.effect.Crop
 import androidx.media3.transformer.Effects
+import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ExportException
@@ -416,6 +416,7 @@ class RecordingService : Service() {
         if (stoppingRecording) return
         val engine = recordingEngine
         if (engine == null) {
+            activeCrop = null
             finishService()
             return
         }
@@ -433,13 +434,13 @@ class RecordingService : Service() {
         recordingFile = null
         recordingProjection = null
         recordingKind = null
-        activeCrop = null
+        // activeCrop is cleared after save, not here
         transcriber = null
 
         Log.d("CROP", "activeCrop when Stop is pressed=$crop")
 
-        scope.launch {
-val stopped = runCatching { engine.stop() }.getOrDefault(false)
+scope.launch {
+            val stopped = runCatching { engine.stop() }.getOrDefault(false)
             runCatching { projection?.stop() }
             if (stopped && file != null && file.length() > 0L && kind != null) {
                 // For video with crop, we need to post-process
@@ -447,18 +448,18 @@ val stopped = runCatching { engine.stop() }.getOrDefault(false)
                     val finalFile = File(file.parentFile, "cropped_${file.name}")
                     val screenWidth = realScreenSize(this@RecordingService).width
                     val screenHeight = realScreenSize(this@RecordingService).height
-                    
+
                     // Convert normalized crop to expected pixel dimensions
                     val expectedWidth = ((crop.width() * screenWidth).toInt() / 2) * 2
                     val expectedHeight = ((crop.height() * screenHeight).toInt() / 2) * 2
-                    
+
                     Log.d("CROP", "input video size=${screenWidth}x$screenHeight")
-                    
+
                     // Run transformer on main thread with Looper
                     withContext(Dispatchers.Main) {
                         @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-                    val transformer = Transformer.Builder(this@RecordingService)
-                        .addListener(object : Transformer.Listener {
+                        val transformer = Transformer.Builder(this@RecordingService)
+                            .addListener(object : Transformer.Listener {
                                 override fun onCompleted(
                                     composition: Composition,
                                     result: ExportResult,
@@ -476,38 +477,40 @@ val stopped = runCatching { engine.stop() }.getOrDefault(false)
                                     val retrieved = MediaMetadataRetriever().apply {
                                         setDataSource(file.absolutePath)
                                     }
-                                     val savedWidth = retrieved.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
-                                     val savedHeight = retrieved.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+                                    val savedWidth = retrieved.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+                                    val savedHeight = retrieved.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
                                     retrieved.release()
                                     Log.d("CROP", "saved output size=${savedWidth}x$savedHeight")
-                                     scope.launch {
-                                         saveRecording(file, finalFile, startedAt, title, kind)
-                                     }
-                                 }
-                                 
-                                 override fun onError(
-                                     composition: Composition,
-                                     result: ExportResult,
-                                     e: ExportException,
-                                 ) {
-                                     Log.e("CROP", "crop failed", e)
-                                     Toast.makeText(this@RecordingService, "Crop failed, saved full video", Toast.LENGTH_LONG).show()
-                                     scope.launch {
-                                         saveRecording(file, null, startedAt, title, kind)
-                                     }
-                                 }
+                                    scope.launch {
+                                        saveRecording(file, finalFile, startedAt, title, kind)
+                                    }
+                                }
+
+                                override fun onError(
+                                    composition: Composition,
+                                    result: ExportResult,
+                                    e: ExportException,
+                                ) {
+                                    Log.e("CROP", "crop failed", e)
+                                    Toast.makeText(this@RecordingService, "Crop failed, saved full video", Toast.LENGTH_LONG).show()
+                                    scope.launch {
+                                        saveRecording(file, null, startedAt, title, kind)
+                                    }
+                                }
                             }).build()
-                        
+
                         @Suppress("UnsafeOptInUsageError")
                         val l = 2f * crop.left - 1f
                         val r = 2f * crop.right - 1f
                         val t = 1f - 2f * crop.top
                         val b = 1f - 2f * crop.bottom
-                        val item = MediaItem.Builder()
+                        val mediaItem = MediaItem.Builder()
                             .setUri(Uri.parse(file.toURI().toString()))
-                            .setCustomEffects(listOf(Crop(l, r, b, t)))
                             .build()
-                        transformer.start(item, finalFile.absolutePath)
+                        val editedItem = EditedMediaItem.Builder(mediaItem)
+                            .setEffects(Effects(emptyList(), listOf(Crop(l, r, b, t))))
+                            .build()
+                        transformer.start(editedItem, finalFile.absolutePath)
                     }
                 } else {
                     saveRecording(file, null, startedAt, title, kind)
@@ -559,6 +562,8 @@ val stopped = runCatching { engine.stop() }.getOrDefault(false)
                 ),
             )
         }
+        // Clear crop after save completes
+        activeCrop = null
     }
 
     private fun finishService() {
@@ -741,6 +746,7 @@ val stopped = runCatching { engine.stop() }.getOrDefault(false)
         recordingTitle = ""
         recordingActive = false
         stoppingRecording = false
+        activeCrop = null
     }
 
     private var recordedStartedAtMs = 0L
