@@ -496,8 +496,8 @@ class RecordingService : Service() {
                                                 val savedHeight = retrieved.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
                                                 retrieved.release()
                                                 Log.d("CROP", "saved output size=${savedWidth}x$savedHeight")
-                                                Log.d("CROP", "crop=[${cropLeft},${cropTop},${cropRight},${cropBottom}] expected=${expectedWidth}x$expectedHeight saved=${savedWidth}x$savedHeight")
-                                                Toast.makeText(this@RecordingService, "crop=[${cropLeft.format(2)},${cropTop.format(2)},${cropRight.format(2)},${cropBottom.format(2)}] expected=${expectedWidth}x$expectedHeight saved=${savedWidth}x$savedHeight", Toast.LENGTH_LONG).show()
+                                                Log.d("CROP", "crop=[${"%.2f".format(cropLeft)},${"%.2f".format(cropTop)},${"%.2f".format(cropRight)},${"%.2f".format(cropBottom)}] expected=${expectedWidth}x$expectedHeight saved=${savedWidth}x$savedHeight")
+                                                Toast.makeText(this@RecordingService, "crop=[${"%.2f".format(cropLeft)},${"%.2f".format(cropTop)},${"%.2f".format(cropRight)},${"%.2f".format(cropBottom)}] expected=${expectedWidth}x$expectedHeight saved=${savedWidth}x$savedHeight", Toast.LENGTH_LONG).show()
 
                                                 // FIX A1: Replace full copy with cropped version
                                                 // Delete the saved full version and replace with cropped
@@ -528,8 +528,6 @@ class RecordingService : Service() {
                                                     finishService()
                                                 }
                                             }
-
-                                            private fun Float.format(digits: Int) = "%.${digits}f".format(this)
 
                                             override fun onError(
                                                 composition: Composition,

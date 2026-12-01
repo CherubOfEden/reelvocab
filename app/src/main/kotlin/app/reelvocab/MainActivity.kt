@@ -38,6 +38,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        
+        // Check for pending crash dialog from recording crashes
+        (application as? ReelVocabApp)?.showPendingCrashDialog(this)
+        
         pendingReview = intent?.getBooleanExtra(EXTRA_OPEN_REVIEW, false) == true
         pendingSettings = intent?.getBooleanExtra(EXTRA_OPEN_SETTINGS, false) == true
         intent?.removeExtra(EXTRA_OPEN_REVIEW)
