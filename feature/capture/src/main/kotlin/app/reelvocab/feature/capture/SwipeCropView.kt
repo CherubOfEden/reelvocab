@@ -39,6 +39,7 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
     var onCropChanged: ((RectF) -> Unit)? = null
     var onUndo: (() -> Unit)? = null
     var onReset: (() -> Unit)? = null
+    var onFull: (() -> Unit)? = null  // NEW: handler for "Full" button
     
     var showHint: Boolean = false
         set(value) {
@@ -46,10 +47,17 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
             invalidate()
         }
     
+    // Inset values (left, top, right, bottom) in pixels
+    private var insetLeft = 0f
+    private var insetTop = 0f
+    private var insetRight = 0f
+    private var insetBottom = 0f
+    
     private val d = resources.displayMetrics.density
     private val slop = 16 * d
     private val minSize = 80 * d
     private val snap = 24 * d
+    private val insetPadding = 16 * d  // Additional padding beyond system insets
     
     private var imageRect = RectF()
     private val undoStack = ArrayDeque<RectF>()
@@ -91,13 +99,28 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
         imageRect = RectF()
     }
     
+    /** Set insets from system (status bar, nav bar, cutout, gestures) in pixels */
+    fun setInsets(left: Float, top: Float, right: Float, bottom: Float) {
+        insetLeft = left
+        insetTop = top
+        insetRight = right
+        insetBottom = bottom
+    }
+    
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        android.util.Log.d("CROP", "onSizeChanged w=$w h=$h")
+        android.util.Log.d("CROP", "onSizeChanged w=$w h=$h insets=${insetLeft},${insetTop},${insetRight},${insetBottom}")
         if (bitmap == null) {
-            imageRect.set(0f, 0f, w.toFloat(), h.toFloat())
+            // Initialize crop rectangle inset by system insets + 16dp padding
+            val insetTotal = RectF(
+                insetLeft + insetPadding,
+                insetTop + insetPadding,
+                w.toFloat() - insetRight - insetPadding,
+                h.toFloat() - insetBottom - insetPadding
+            )
+            imageRect.set(insetTotal)
             if (cropRect.isEmpty()) {
-                cropRect.set(imageRect)
+                cropRect.set(insetTotal)
             }
         } else {
             computeImageRect()
@@ -108,7 +131,12 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
         val scale = minOf(width.toFloat() / b.width, height.toFloat() / b.height)
         val w = b.width * scale
         val h = b.height * scale
-        imageRect.set((width - w) / 2, (height - h) / 2, (width + w) / 2, (height + h) / 2)
+        imageRect.set(
+            (width - w) / 2 + insetLeft,
+            (height - h) / 2 + insetTop,
+            (width + w) / 2 - insetRight,
+            (height + h) / 2 - insetBottom
+        )
         if (cropRect.isEmpty()) {
             cropRect.set(imageRect)
         }

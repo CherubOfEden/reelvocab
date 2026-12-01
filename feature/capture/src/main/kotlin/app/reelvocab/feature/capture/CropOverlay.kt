@@ -86,6 +86,16 @@ private fun SwipeCropModeOverlay(
 ) {
     Log.d("CROP", "style=SWIPE")
     val context = LocalContext.current
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val inset = WindowInsets.safeDrawing
+    
+    // Get insets in pixels
+    val insetLeft = inset.getLeft(density, layoutDirection).toFloat()
+    val insetTop = inset.getTop(density).toFloat()
+    val insetRight = inset.getRight(density, layoutDirection).toFloat()
+    val insetBottom = inset.getBottom(density).toFloat()
+    
     val cropView = remember { mutableStateOf<SwipeCropView?>(null) }
     
     Box(modifier = modifier.fillMaxSize().background(Color.Transparent)) {
@@ -94,6 +104,13 @@ private fun SwipeCropModeOverlay(
                 SwipeCropView(ctx).apply {
                     try {
                         bitmap?.let { setImage(it) }
+                        // Set insets: status bar, nav bar, cutout + gesture inset, plus 16dp padding
+                        setInsets(
+                            left = insetLeft,
+                            top = insetTop,
+                            right = insetRight,
+                            bottom = insetBottom
+                        )
                         cropView.value = this
                     } catch (e: Exception) {
                         Log.e("CROP", "Initialization failed", e)
@@ -102,6 +119,8 @@ private fun SwipeCropModeOverlay(
             },
             update = { view ->
                 cropView.value = view
+                // Update insets if they change
+                view.setInsets(insetLeft, insetTop, insetRight, insetBottom)
             },
             modifier = Modifier.fillMaxSize()
         )
@@ -128,6 +147,19 @@ private fun SwipeCropModeOverlay(
                 onClick = {
                     Log.d("CROP", "Reset")
                     cropView.value?.reset()
+                },
+                modifier = Modifier.weight(1f),
+                style = ReelButtonStyle.Secondary,
+            )
+            ReelButton(
+                text = stringResource(R.string.capture_crop_full),
+                onClick = {
+                    Log.d("CROP", "Full")
+                    cropView.value?.let {
+                        it.cropRect.set(it.imageRect)
+                        it.onCropChanged?.invoke(it.cropRect)
+                        it.invalidate()
+                    }
                 },
                 modifier = Modifier.weight(1f),
                 style = ReelButtonStyle.Secondary,
