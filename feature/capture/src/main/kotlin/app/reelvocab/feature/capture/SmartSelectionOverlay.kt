@@ -21,8 +21,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.reelvocab.core.designsystem.theme.ReelTheme
 
@@ -67,7 +65,6 @@ fun SmartSelectionOverlay(
                         if (!change.pressed) {
                             val duration = System.currentTimeMillis() - tapStartTime
                             if (duration < 300) {
-                                // Tap detected
                                 val imageRect = ComposeRect(0f, 0f, size.width.toFloat(), size.height.toFloat())
                                 val wordIndex = findWordAt(down.position, words, imageRect)
                                 if (wordIndex != null) {
@@ -81,25 +78,26 @@ fun SmartSelectionOverlay(
                 }
             }
     ) {
-        Canvas(
-            modifier = Modifier.fillMaxSize()
-        ) {
-            val imageRect = when {
-                bitmap.width <= size.width && bitmap.height <= size.height -> {
-                    val offsetX = (size.width - bitmap.width) / 2f
-                    val offsetY = (size.height - bitmap.height) / 2f
-                    ComposeRect(offsetX, offsetY, offsetX + bitmap.width.toFloat(), offsetY + bitmap.height.toFloat())
-                }
-                else -> {
-                    val scale = minOf(size.width / bitmap.width.toFloat(), size.height / bitmap.height.toFloat())
-                    val w = bitmap.width * scale
-                    val h = bitmap.height * scale
-                    val offsetX = (size.width - w) / 2f
-                    val offsetY = (size.height - h) / 2f
-                    ComposeRect(offsetX, offsetY, offsetX + w, offsetY + h)
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val imageRect = calculateImageRect(size, bitmap.width, bitmap.height)
+            
+            // Draw Handles
+            if (selection.isActive) {
+                selection.apply {
+                    // Start Handle
+                    words[startIndex].bounds?.let { bounds ->
+                        val rect = boundsToPx(bounds, imageRect)
+                        drawCircle(color = colors.accent, radius = 24f, center = Offset(rect.left.toFloat(), rect.bottom.toFloat() + 24f))
+                    }
+                    // End Handle
+                    words[endIndex].bounds?.let { bounds ->
+                        val rect = boundsToPx(bounds, imageRect)
+                        drawCircle(color = colors.accent, radius = 24f, center = Offset(rect.right.toFloat(), rect.bottom.toFloat() + 24f))
+                    }
                 }
             }
             
+            // Selection Highlight
             selection.apply {
                 for (i in startIndex..endIndex) {
                     if (i in words.indices) {
@@ -122,6 +120,15 @@ fun SmartSelectionOverlay(
             }
         }
     }
+}
+
+private fun calculateImageRect(container: Size, imageWidth: Int, imageHeight: Int): ComposeRect {
+    val scale = minOf(container.width / imageWidth.toFloat(), container.height / imageHeight.toFloat())
+    val w = imageWidth * scale
+    val h = imageHeight * scale
+    val offsetX = (container.width - w) / 2f
+    val offsetY = (container.height - h) / 2f
+    return ComposeRect(offsetX, offsetY, offsetX + w, offsetY + h)
 }
 
 private fun boundsToPx(bounds: RectF, imageRect: ComposeRect): Rect {
