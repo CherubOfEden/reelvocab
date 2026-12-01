@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -204,9 +205,6 @@ private fun DragCropModeOverlay(
     modifier: Modifier = Modifier,
 ) {
     val imageBitmap = remember(bitmap) { bitmap?.asImageBitmap() }
-    val cropState = remember(bitmap) {
-        mutableStateOf(CropFrame.Full)
-    }
     val activeHandle = remember { mutableStateOf<CropHandle?>(null) }
     val size = remember { mutableStateOf(IntSize.Zero) }
     val density = LocalDensity.current
@@ -222,6 +220,7 @@ private fun DragCropModeOverlay(
     val safeBottom = inset.getBottom(density).toFloat()
     val colors = ReelTheme.colors
     val borderColor = colors.accent
+    
     BackHandler(onBack = onCancel)
 
     val imageRect = bitmap?.let {
@@ -248,7 +247,38 @@ private fun DragCropModeOverlay(
     val workHeight = workBottom - workTop
     val minWidthNorm = (minWidth / workWidth).coerceIn(0.01f, 1f)
     val minHeightNorm = (minHeight / workHeight).coerceIn(0.01f, 1f)
-
+    
+    // STEP 2: Initial crop rectangle inset by system bars
+    // top = status bar + cutout + 16dp
+    // bottom = nav bar + 16dp  
+    // left/right = 12dp (to avoid triggering back gesture)
+    val inset16dp = with(density) { 16.dp.roundToPx() }.toFloat()
+    val inset12dp = with(density) { 12.dp.roundToPx() }.toFloat()
+    
+    // Calculate initial crop frame from insets
+    // normalized coordinates: (left, top, right, bottom) where 0=workLeft, 1=workRight
+    val initLeft = ((workLeft + inset12dp - cropAreaLeft) / workWidth).coerceIn(0f, 0.5f)
+    val initTop = ((workTop + safeTop + inset16dp - cropAreaTop) / workHeight).coerceIn(0f, 0.5f)
+    val initRight = ((workRight - inset12dp - cropAreaLeft) / workWidth).coerceIn(0.5f, 1f)
+    val initBottom = ((workBottom - safeBottom - inset16dp - cropAreaTop) / workHeight).coerceIn(0.5f, 1f)
+    
+    // Store initial crop frame - only set once when size is available
+    val initialCropFrame = remember(size.value.width, size.value.height) {
+        mutableStateOf(CropFrame())
+    }
+    LaunchedEffect(size.value.width, size.value.height) {
+        if (size.value.width > 0 && size.value.height > 0 && initialCropFrame.value.left == 0f && initialCropFrame.value.top == 0f) {
+            initialCropFrame.value = CropFrame(
+                left = initLeft,
+                top = initTop,
+                right = initRight,
+                bottom = initBottom,
+            )
+        }
+    }
+    
+    val cropState = initialCropFrame
+    
     Box(
         modifier = modifier
             .fillMaxSize()

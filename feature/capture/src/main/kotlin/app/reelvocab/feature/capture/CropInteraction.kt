@@ -9,6 +9,7 @@ internal enum class CropHandle {
     TopRight,
     BottomLeft,
     BottomRight,
+    Move,  // Drag the whole rectangle inside the crop area
 }
 
 internal data class CropFrame(
@@ -65,6 +66,9 @@ internal fun cropHandleAt(
 
         x in (right - edgeTouch)..(right + edgeTouch) &&
             y in (top - edgeTouch)..(bottom + edgeTouch) -> CropHandle.Right
+
+        // Touch is inside the rectangle body (not in handle zones)
+        x in left..right && y in top..bottom -> CropHandle.Move
 
         else -> null
     }
@@ -146,6 +150,14 @@ internal fun dragCropFrame(
             top = top,
             right = (right + dragX).coerceIn(left + minW, upper),
             bottom = (bottom + dragY).coerceIn(top + minH, upper),
+        )
+
+        CropHandle.Move -> CropFrame(
+            // Move the whole rectangle keeping its size, clamped to bounds
+            left = (left + dragX).coerceIn(lower, upper - minW),
+            top = (top + dragY).coerceIn(lower, upper - minH),
+            right = right + dragX,
+            bottom = bottom + dragY,
         )
     }
 }
