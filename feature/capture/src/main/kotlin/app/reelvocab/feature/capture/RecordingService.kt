@@ -439,7 +439,7 @@ class RecordingService : Service() {
 
         Log.d("CROP", "activeCrop when Stop is pressed=$crop")
 
-scope.launch {
+        scope.launch {
             val stopped = runCatching { engine.stop() }.getOrDefault(false)
             runCatching { projection?.stop() }
             if (stopped && file != null && file.length() > 0L && kind != null) {
@@ -456,8 +456,8 @@ scope.launch {
                     Log.d("CROP", "input video size=${screenWidth}x$screenHeight")
 
                     // Run transformer on main thread with Looper
+                    @Suppress("UnsafeOptInUsageError")
                     withContext(Dispatchers.Main) {
-                        @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
                         val transformer = Transformer.Builder(this@RecordingService)
                             .addListener(object : Transformer.Listener {
                                 override fun onCompleted(
@@ -499,7 +499,6 @@ scope.launch {
                                 }
                             }).build()
 
-                        @Suppress("UnsafeOptInUsageError")
                         val l = 2f * crop.left - 1f
                         val r = 2f * crop.right - 1f
                         val t = 1f - 2f * crop.top
