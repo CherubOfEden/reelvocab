@@ -503,10 +503,9 @@ val stopped = runCatching { engine.stop() }.getOrDefault(false)
                         val r = 2f * crop.right - 1f
                         val t = 1f - 2f * crop.top
                         val b = 1f - 2f * crop.bottom
-                        val effects = Effects(emptyList(), listOf(Crop(l, r, b, t)))
                         val item = MediaItem.Builder()
                             .setUri(Uri.parse(file.toURI().toString()))
-                            .setEffects(effects)
+                            .setCustomEffects(listOf(Crop(l, r, b, t)))
                             .build()
                         transformer.start(item, finalFile.absolutePath)
                     }
