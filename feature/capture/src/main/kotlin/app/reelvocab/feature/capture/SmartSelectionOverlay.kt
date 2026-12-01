@@ -4,14 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Rect
 import android.graphics.RectF
 import android.util.Log
-import android.view.VibrationEffect
-import android.os.Build
-import android.content.Context
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -21,7 +14,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Rect as ComposeRect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -29,13 +21,16 @@ import androidx.compose.ui.unit.dp
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.component.ReelButtonStyle
-import app.reelvocab.core.designsystem.icon.ReelIcons
 
 data class SelectionState(
     val startIndex: Int = 0,
     val endIndex: Int = 0,
     val highlightedIndex: Int = 0
 ) {
+    init {
+        Log.d("SMARTCAP", "SelectionState(startIndex=$startIndex, endIndex=$endIndex)")
+    }
+
     val isActive: Boolean get() = startIndex <= endIndex && startIndex >= 0
     fun update(start: Int, end: Int): SelectionState = copy(startIndex = start.coerceAtLeast(0), endIndex = end.coerceAtLeast(start))
 }
@@ -53,9 +48,13 @@ fun SmartSelectionOverlay(
     val context = LocalContext.current
     val words = remember(result) { result.lines.flatMap { it.allWords.filter { it.bounds != null } } }
     var selection by remember(words) { mutableStateOf(SelectionState()) }
+    var pendingTapIndex by remember { mutableStateOf<Int?>(null) }
+    
+    Log.d("SMARTCAP", "Overlay with ${words.size} words, mode=$mode")
     
     Box(modifier = Modifier.fillMaxSize()) {
-        Canvas(modifier = Modifier.fillMaxSize()
+        Canvas(modifier = Modifier
+            .fillMaxSize()
             .pointerInput(words, selection) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
@@ -65,9 +64,10 @@ fun SmartSelectionOverlay(
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         if (!change.pressed) {
                             if (System.currentTimeMillis() - tapStartTime < 300) {
-                                val imageRect = calculateImageRect(size, bitmap.width, bitmap.height)
+                                val imageRect = calculateImageRect(Size(size.width, size.height), bitmap.width, bitmap.height)
                                 findWordAt(down.position, words, imageRect)?.let { wordIndex ->
                                     val word = words[wordIndex]
+                                    Log.d("SMARTCAP", "tap word: ${word.text}")
                                     onWordTap(word)
                                     selection = selection.update(wordIndex, wordIndex)
                                 }
@@ -79,7 +79,7 @@ fun SmartSelectionOverlay(
                 }
             }
         ) {
-            val imageRect = calculateImageRect(size, bitmap.width, bitmap.height)
+            val imageRect = calculateImageRect(Size(size.width, size.height), bitmap.width, bitmap.height)
             selection.apply {
                 for (i in startIndex..endIndex) {
                     if (i in words.indices) {
@@ -108,7 +108,10 @@ fun SmartSelectionOverlay(
                 if (mode == WordCaptureMode.SmartOk) {
                     ReelButton(text = "OK", onClick = { 
                         val selectedWords = words.subList(selection.startIndex, selection.endIndex + 1)
-                        if (selectedWords.isNotEmpty()) onConfirm(selectedWords)
+                        if (selectedWords.isNotEmpty()) {
+                            Log.d("SMARTCAP", "confirm: ${selectedWords.joinToString(" ") { it.text }}")
+                            onConfirm(selectedWords)
+                        }
                     })
                 }
             }
