@@ -7,9 +7,6 @@ import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
 import android.content.Intent
-import android.view.VibrationEffect
-import android.os.Build
-import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -25,6 +22,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import app.reelvocab.core.designsystem.theme.ReelTheme
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class SmartCaptureActivity : ComponentActivity() {

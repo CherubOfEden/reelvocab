@@ -20,7 +20,6 @@ import androidx.compose.ui.unit.dp
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.component.ReelButtonStyle
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.foundation.gestures.*
 
 data class SelectionState(
@@ -53,6 +52,9 @@ fun SmartSelectionOverlay(
     Log.d("SMARTCAP", "Overlay with ${words.size} words, mode=$mode")
     
     Box(modifier = Modifier.fillMaxSize()) {
+        // Pre-calculate image rect outside Canvas
+        val imageRectHolder = remember(bitmap) { mutableStateOf<ComposeRect?>(null) }
+        
         Canvas(modifier = Modifier
             .fillMaxSize()
             .pointerInput(words, selection) {
@@ -64,11 +66,12 @@ fun SmartSelectionOverlay(
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         if (!change.pressed) {
                             if (System.currentTimeMillis() - tapStartTime < 300) {
-                                val imageRect = calculateImageRect(Size(size.width, size.height), bitmap.width, bitmap.height)
-                                findWordAt(down.position, words, imageRect)?.let { wordIndex ->
-                                    val word = words[wordIndex]
-                                    onWordTap(word)
-                                    selection = selection.update(wordIndex, wordIndex)
+                                imageRectHolder.value?.let { imageRect ->
+                                    findWordAt(down.position, words, imageRect)?.let { wordIndex ->
+                                        val word = words[wordIndex]
+                                        onWordTap(word)
+                                        selection = selection.update(wordIndex, wordIndex)
+                                    }
                                 }
                             }
                             break
@@ -80,12 +83,12 @@ fun SmartSelectionOverlay(
         ) {
             // Size in Canvas is IntSize, we need to convert to Size
             val canvasSize = Size(size.width, size.height)
-            val imageRect = calculateImageRect(canvasSize, bitmap.width, bitmap.height)
+            imageRectHolder.value = calculateImageRect(canvasSize, bitmap.width, bitmap.height)
             selection.apply {
                 for (i in startIndex..endIndex) {
                     if (i in words.indices) {
                         words[i].bounds?.let { bounds ->
-                            val rect = boundsToPx(bounds, imageRect)
+                            val rect = boundsToPx(bounds, imageRectHolder.value!!)
                             drawRect(
                                 color = colors.accent.copy(alpha = 0.35f),
                                 topLeft = Offset(rect.left.toFloat(), rect.top.toFloat()),
