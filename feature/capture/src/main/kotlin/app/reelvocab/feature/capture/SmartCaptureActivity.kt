@@ -121,6 +121,9 @@ class SmartCaptureActivity : ComponentActivity() {
                             result = result,
                             mode = captureMode,
                             onCancel = { finish() },
+                            onConfirm = { words ->
+                                Log.d("SMARTCAP", "Confirmed words=${words.joinToString(" ") { it.text }}")
+                            }
                         )
                     }
 
