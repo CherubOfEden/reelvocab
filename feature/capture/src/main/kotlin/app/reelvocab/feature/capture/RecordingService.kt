@@ -31,6 +31,7 @@ import app.reelvocab.core.domain.model.VaultItem
 import app.reelvocab.core.domain.model.VaultKind
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Effect
+import androidx.media3.effect.Crop
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.ExportResult
@@ -38,7 +39,6 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.Transformer
 import dagger.hilt.android.AndroidEntryPoint
 import android.net.Uri
-import app.reelvocab.core.common.BuildConfig
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -437,7 +437,7 @@ class RecordingService : Service() {
         Log.d("CROP", "activeCrop when Stop is pressed=$crop")
 
         scope.launch {
-            val stopped = runCatching { engine.stop() }.getOrDefault(false)
+val stopped = runCatching { engine.stop() }.getOrDefault(false)
             runCatching { projection?.stop() }
             if (stopped && file != null && file.length() > 0L && kind != null) {
                 // For video with crop, we need to post-process
@@ -477,32 +477,32 @@ class RecordingService : Service() {
                                      val savedHeight = retrieved.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
                                     retrieved.release()
                                     Log.d("CROP", "saved output size=${savedWidth}x$savedHeight")
-                                    if (BuildConfig.DEBUG) {
-                                        Toast.makeText(
-                                            this@RecordingService,
-                                            "Saved ${savedWidth}x$savedHeight, expected ${expectedWidth}x$expectedHeight",
-                                            Toast.LENGTH_LONG
-                                        ).show()
-                                    }
-                                     scope.launch {
-                                         saveRecording(file, finalFile, startedAt, title, kind)
-                                     }
-                                 }
-                                 
-                                 override fun onError(
-                                     composition: Composition,
-                                     result: ExportResult,
-                                     e: ExportException,
-                                 ) {
-                                     Log.e("CROP", "crop failed", e)
-                                     Toast.makeText(this@RecordingService, "Crop failed, saved full video", Toast.LENGTH_LONG).show()
-                                     // saveRecording(file, null, startedAt, title, kind)
-                                 }
+                                    // Always save in the callback - it's on the main thread already
+                                    saveRecording(file, finalFile, startedAt, title, kind)
+                                }
+                                
+                                override fun onError(
+                                    composition: Composition,
+                                    result: ExportResult,
+                                    e: ExportException,
+                                ) {
+                                    Log.e("CROP", "crop failed", e)
+                                    Toast.makeText(this@RecordingService, "Crop failed, saved full video", Toast.LENGTH_LONG).show()
+                                    // Save without cropping on error
+                                    saveRecording(file, null, startedAt, title, kind)
+                                }
                             }).build()
                         
-// Remove Effects/Crop, use Transformer directly or ensure proper imports
-                        // transformer.start(MediaItem.fromUri(file.toURI().toString()), finalFile.absolutePath)
-                        transformer.start(MediaItem.fromUri(file.toURI().toString()), finalFile.absolutePath)
+                        val l = 2f * crop.left - 1f
+                        val r = 2f * crop.right - 1f
+                        val t = 1f - 2f * crop.top
+                        val b = 1f - 2f * crop.bottom
+                        val effects = Effects(emptyList(), listOf(Crop(l, r, b, t)))
+                        val item = MediaItem.Builder()
+                            .setUri(Uri.parse(file.toURI().toString()))
+                            .setEffects(effects)
+                            .build()
+                        transformer.start(item, finalFile.absolutePath)
                     }
                 } else {
                     saveRecording(file, null, startedAt, title, kind)
