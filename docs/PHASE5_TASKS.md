@@ -8,10 +8,10 @@ STEP 0: Find the current code ✓
 5. [DONE] Other modes (Guided Lines, Quick Words) in same file with `QuickWordPicker` and `CaptureLineRow` - keep unchanged
 
 STEP 1: Full-screen frozen frame
-10. [ ] Hide bubble, wait 300ms, grab frame at realScreenSize()
-11. [ ] Show full-screen edge-to-edge image with no scaling/padding/panel
-12. [ ] Back press = Cancel, log bitmap and view sizes matching within 1px
-13. [ ] Black-frame check: 99% black pixels -> dialog "Try Quick Dictionary instead"
+10. [x] Hide bubble, wait 300ms, grab frame at realScreenSize()
+11. [x] Show full-screen edge-to-edge image with no scaling/padding/panel
+12. [x] Back press = Cancel, log bitmap and view sizes matching within 1px
+13. [x] Black-frame check: 99% black pixels -> dialog "Try Quick Dictionary instead"
 
 STEP 2: OCR
 14. [ ] Run ML Kit on background thread with bundled model
