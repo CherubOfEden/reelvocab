@@ -52,6 +52,9 @@ dependencies {
     implementation(libs.hilt.navigation.compose)
 
     implementation(libs.mlkit.text.recognition)
+    implementation(libs.androidx.media3.transformer)
+    implementation(libs.androidx.media3.effect)
+    implementation(libs.androidx.media3.common)
 
     testImplementation(libs.junit)
 }
