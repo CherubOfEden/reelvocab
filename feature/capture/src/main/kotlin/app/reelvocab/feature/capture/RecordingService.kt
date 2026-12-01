@@ -496,6 +496,7 @@ val stopped = runCatching { engine.stop() }.getOrDefault(false)
                                  }
                             }).build()
                         
+                        @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
                         val l = 2f * crop.left - 1f
                         val r = 2f * crop.right - 1f
                         val t = 1f - 2f * crop.top
