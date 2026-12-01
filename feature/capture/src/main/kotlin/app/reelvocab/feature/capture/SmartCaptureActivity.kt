@@ -6,27 +6,32 @@ import android.os.Bundle
 import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
+import android.content.Intent
+import android.app.Activity
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect as ComposeRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.view.WindowCompat
-import androidx.lifecycle.lifecycleScope
+import androidx.compose.ui.unit.dp
 import app.reelvocab.core.designsystem.theme.ReelTheme
-import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
-import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class SmartCaptureActivity : ComponentActivity() {
@@ -43,6 +48,7 @@ class SmartCaptureActivity : ComponentActivity() {
             android.content.Intent(context, SmartCaptureActivity::class.java).apply {
                 putExtra(EXTRA_IMAGE_PATH, imagePath)
                 putExtra(EXTRA_MODE, mode)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
     }
 
@@ -55,8 +61,6 @@ class SmartCaptureActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        WindowCompat.setDecorFitsSystemWindows(window, false)
 
         val imagePath = intent.getStringExtra(EXTRA_IMAGE_PATH)
         val modeStr = intent.getStringExtra(EXTRA_MODE)
@@ -71,27 +75,6 @@ class SmartCaptureActivity : ComponentActivity() {
 
         checkBlackFrame()
 
-        var ocrResult by mutableStateOf<OcrResult?>(null)
-        var loading by mutableStateOf(true)
-
-        lifecycleScope.launch {
-            try {
-                val result = ocrEngine.recognize(bitmap)
-                loading = false
-                if (result.isEmpty) {
-                    Toast.makeText(this@SmartCaptureActivity, "No text found", Toast.LENGTH_SHORT).show()
-                    finish()
-                } else {
-                    ocrResult = result
-                    Log.d("SMARTCAP", "word count=${result.lines.sumOf { it.words.size }}")
-                }
-            } catch (e: Exception) {
-                loading = false
-                Toast.makeText(this@SmartCaptureActivity, "OCR failed", Toast.LENGTH_SHORT).show()
-                finish()
-            }
-        }
-
         setContent {
             ReelTheme {
                 Box(
@@ -101,31 +84,35 @@ class SmartCaptureActivity : ComponentActivity() {
                 ) {
                     val context = LocalContext.current
 
-                    LaunchedEffect(Unit) {
-                        if (!Settings.canDrawOverlays(context)) {
-                            overlayPermission.launch(android.Manifest.permission.SYSTEM_ALERT_WINDOW)
-                        }
-                    }
-
+                    val image = remember(bitmap) { bitmap.asImageBitmap() }
+                    
                     Image(
-                        bitmap = bitmap.asImageBitmap(),
+                        bitmap = image,
                         contentDescription = null,
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Fit
                     )
 
-                    val result = ocrResult
-                    if (result != null) {
-                        SmartSelectionOverlay(
-                            bitmap = bitmap,
-                            result = result,
-                            mode = captureMode,
-                            onCancel = { finish() },
-                            onConfirm = { words ->
-                                Log.d("SMARTCAP", "Confirmed words=${words.joinToString(" ") { it.text }}")
-                                // TODO: Slide up definition panel
+                    var ocrResult by remember { mutableStateOf<OcrResult?>(null) }
+                    var loading by remember { mutableStateOf(true) }
+
+                    LaunchedEffect(bitmap) {
+                        try {
+                            val result = ocrEngine.recognize(bitmap)
+                            loading = false
+                            if (result.isEmpty) {
+                                Toast.makeText(this@SmartCaptureActivity, "No text found", Toast.LENGTH_SHORT).show()
+                                finish()
+                            } else {
+                                ocrResult = result
+                                Log.d("SMARTCAP", "word count=${result.lines.sumOf { it.words.size }}")
                             }
-                        )
+                        } catch (e: Exception) {
+                            loading = false
+                            Log.e("SMARTCAP", "OCR error", e)
+                            Toast.makeText(this@SmartCaptureActivity, "OCR failed", Toast.LENGTH_SHORT).show()
+                            finish()
+                        }
                     }
 
                     if (loading) {
@@ -135,9 +122,32 @@ class SmartCaptureActivity : ComponentActivity() {
                         ) {
                             CircularProgressIndicator(color = ReelTheme.colors.accent)
                         }
+                    } else if (ocrResult != null) {
+                        SmartSelectionOverlay(
+                            bitmap = bitmap,
+                            result = ocrResult!!,
+                            mode = captureMode,
+                            onCancel = { finish() },
+                            onWordTap = { word ->
+                                if (BuildConfig.DEBUG) {
+                                    Toast.makeText(context, "tap: $word mode=${if (captureMode == WordCaptureMode.SmartCopy) "COPY" else "OK"}", Toast.LENGTH_SHORT).show()
+                                }
+                                Log.d("SMARTCAP", "tap: $word mode=${if (captureMode == WordCaptureMode.SmartCopy) "COPY" else "OK"}")
+                            },
+                            onConfirm = { words ->
+                                if (BuildConfig.DEBUG) {
+                                    Toast.makeText(context, "panel: ${words.joinToString(" ") { it.text }}", Toast.LENGTH_SHORT).show()
+                                }
+                                Log.d("SMARTCAP", "confirm: ${words.joinToString(" ") { it.text }}")
+                            }
+                        )
                     }
                 }
             }
+        }
+
+        if (!bitmap.isRecycled) {
+            bitmap.recycle()
         }
     }
 
