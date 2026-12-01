@@ -5,6 +5,10 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.util.Log
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitPointerEvent
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -48,7 +52,7 @@ fun SmartSelectionOverlay(
     val context = LocalContext.current
     val words = remember(result) { result.lines.flatMap { it.allWords.filter { it.bounds != null } } }
     var selection by remember(words) { mutableStateOf(SelectionState()) }
-    var pendingTapIndex by remember { mutableStateOf<Int?>(null) }
+    var pressedIndex by remember { mutableStateOf<Int?>(null) }
     
     Log.d("SMARTCAP", "Overlay with ${words.size} words, mode=$mode")
     
