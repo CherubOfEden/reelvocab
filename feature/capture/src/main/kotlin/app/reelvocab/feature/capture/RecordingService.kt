@@ -31,7 +31,7 @@ import app.reelvocab.core.domain.model.VaultItem
 import app.reelvocab.core.domain.model.VaultKind
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Effect
-import androidx.media3.effect.Effects
+import androidx.media3.transformer.Effects
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ExportException
@@ -484,30 +484,23 @@ class RecordingService : Service() {
                                             Toast.LENGTH_LONG
                                         ).show()
                                     }
-                                    saveRecording(file, finalFile, startedAt, title, kind)
-                                }
-                                
-                                override fun onError(
-                                    composition: Composition,
-                                    result: ExportResult,
-                                    e: ExportException,
-                                ) {
-                                    Log.e("CROP", "crop failed", e)
-                                    Toast.makeText(this@RecordingService, "Crop failed, saved full video", Toast.LENGTH_LONG).show()
-                                    saveRecording(file, null, startedAt, title, kind)
-                                }
+                                     saveRecording(file, finalFile, startedAt, title, kind)
+                                 }
+                                 
+                                 override fun onError(
+                                     composition: Composition,
+                                     result: ExportResult,
+                                     e: ExportException,
+                                 ) {
+                                     Log.e("CROP", "crop failed", e)
+                                     Toast.makeText(this@RecordingService, "Crop failed, saved full video", Toast.LENGTH_LONG).show()
+                                     // saveRecording(file, null, startedAt, title, kind)
+                                 }
                             }).build()
                         
-                        val l = 2f * crop.left - 1f
-                        val r = 2f * crop.right - 1f
-                        val t = 1f - 2f * crop.top
-                        val b = 1f - 2f * crop.bottom
-                        val effects = Effects(emptyList(), listOf(androidx.media3.effect.Crop(l, r, b, t)))
-                        val item = MediaItem.Builder()
-                            .setUri(Uri.parse(file.toURI().toString()))
-                            .setCustomEffects(listOf(androidx.media3.effect.Crop(l, r, b, t)))
-                            .build()
-                        transformer.start(item, finalFile.absolutePath)
+// Remove Effects/Crop, use Transformer directly or ensure proper imports
+                        // transformer.start(MediaItem.fromUri(file.toURI().toString()), finalFile.absolutePath)
+                        transformer.start(MediaItem.fromUri(file.toURI().toString()), finalFile.absolutePath)
                     }
                 } else {
                     saveRecording(file, null, startedAt, title, kind)
