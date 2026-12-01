@@ -38,7 +38,7 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.Transformer
 import dagger.hilt.android.AndroidEntryPoint
 import android.net.Uri
-import app.reelvocab.BuildConfig
+import app.reelvocab.core.common.BuildConfig
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -484,7 +484,9 @@ class RecordingService : Service() {
                                             Toast.LENGTH_LONG
                                         ).show()
                                     }
-                                     saveRecording(file, finalFile, startedAt, title, kind)
+                                     scope.launch {
+                                         saveRecording(file, finalFile, startedAt, title, kind)
+                                     }
                                  }
                                  
                                  override fun onError(
