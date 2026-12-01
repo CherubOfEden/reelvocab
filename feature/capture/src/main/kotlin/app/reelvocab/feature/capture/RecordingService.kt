@@ -504,6 +504,7 @@ val stopped = runCatching { engine.stop() }.getOrDefault(false)
                         val item = MediaItem.Builder()
                             .setUri(Uri.parse(file.toURI().toString()))
                             .build()
+                        @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
                         transformer.start(item, finalFile.absolutePath)
                     }
                 } else {
