@@ -59,7 +59,8 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
     private val snap = 24 * d
     private val insetPadding = 16 * d  // Additional padding beyond system insets
     
-    private var imageRect = RectF()
+    private var _imageRect = RectF()
+    val imageRect: RectF get() = _imageRect
     private val undoStack = ArrayDeque<RectF>()
     
     private var downX = 0f
@@ -96,7 +97,7 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
     
     init {
         cropRect = RectF()
-        imageRect = RectF()
+        _imageRect = RectF()
     }
     
     /** Set insets from system (status bar, nav bar, cutout, gestures) in pixels */
@@ -118,7 +119,7 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
                 w.toFloat() - insetRight - insetPadding,
                 h.toFloat() - insetBottom - insetPadding
             )
-            imageRect.set(insetTotal)
+            _imageRect.set(insetTotal)
             if (cropRect.isEmpty()) {
                 cropRect.set(insetTotal)
             }
@@ -131,14 +132,14 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
         val scale = minOf(width.toFloat() / b.width, height.toFloat() / b.height)
         val w = b.width * scale
         val h = b.height * scale
-        imageRect.set(
+        _imageRect.set(
             (width - w) / 2 + insetLeft,
             (height - h) / 2 + insetTop,
             (width + w) / 2 - insetRight,
             (height + h) / 2 - insetBottom
         )
         if (cropRect.isEmpty()) {
-            cropRect.set(imageRect)
+            cropRect.set(_imageRect)
         }
     }
     
@@ -158,7 +159,7 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (width == 0 || height == 0 || imageRect.isEmpty) return true
+        if (width == 0 || height == 0 || _imageRect.isEmpty) return true
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = event.x
@@ -183,22 +184,22 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
                 
                 when (hEdge) {
                     1 -> cropRect.left = snapTo(
-                        safeCoerce(hStart + event.x - hLock, imageRect.left, cropRect.right - minSize),
-                        imageRect.left
+                        safeCoerce(hStart + event.x - hLock, _imageRect.left, cropRect.right - minSize),
+                        _imageRect.left
                     )
                     2 -> cropRect.right = snapTo(
-                        safeCoerce(hStart + event.x - hLock, cropRect.left + minSize, imageRect.right),
-                        imageRect.right
+                        safeCoerce(hStart + event.x - hLock, cropRect.left + minSize, _imageRect.right),
+                        _imageRect.right
                     )
                 }
                 when (vEdge) {
                     1 -> cropRect.top = snapTo(
-                        safeCoerce(vStart + event.y - vLock, imageRect.top, cropRect.bottom - minSize),
-                        imageRect.top
+                        safeCoerce(vStart + event.y - vLock, _imageRect.top, cropRect.bottom - minSize),
+                        _imageRect.top
                     )
                     2 -> cropRect.bottom = snapTo(
-                        safeCoerce(vStart + event.y - vLock, cropRect.top + minSize, imageRect.bottom),
-                        imageRect.bottom
+                        safeCoerce(vStart + event.y - vLock, cropRect.top + minSize, _imageRect.bottom),
+                        _imageRect.bottom
                     )
                 }
                 onCropChanged?.invoke(cropRect)
@@ -237,7 +238,7 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
     }
     
     fun reset() {
-        cropRect.set(imageRect)
+        cropRect.set(_imageRect)
         onCropChanged?.invoke(cropRect)
         invalidate()
     }
@@ -245,10 +246,10 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
     fun cropNormalized(): RectF {
         if (width == 0 || height == 0) return RectF(0f, 0f, 1f, 1f)
         return RectF(
-            (cropRect.left - imageRect.left) / imageRect.width(),
-            (cropRect.top - imageRect.top) / imageRect.height(),
-            (cropRect.right - imageRect.left) / imageRect.width(),
-            (cropRect.bottom - imageRect.top) / imageRect.height()
+            (cropRect.left - _imageRect.left) / _imageRect.width(),
+            (cropRect.top - _imageRect.top) / _imageRect.height(),
+            (cropRect.right - _imageRect.left) / _imageRect.width(),
+            (cropRect.bottom - _imageRect.top) / _imageRect.height()
         )
     }
 
@@ -264,7 +265,7 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
             canvas.clipPath(android.graphics.Path().apply {
                 addRect(cropRect, android.graphics.Path.Direction.CW)
             })
-            canvas.drawBitmap(b, null, imageRect, null)
+            canvas.drawBitmap(b, null, _imageRect, null)
             canvas.restore()
         }
         
@@ -294,10 +295,10 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
         val scale = minOf(width.toFloat() / b.width, height.toFloat() / b.height)
         fun px(v: Float, o: Float, max: Int) = ((v - o) / scale).roundToInt().coerceIn(0, max)
         return android.graphics.Rect(
-            px(cropRect.left, imageRect.left, b.width),
-            px(cropRect.top, imageRect.top, b.height),
-            px(cropRect.right, imageRect.left, b.width),
-            px(cropRect.bottom, imageRect.top, b.height)
+            px(cropRect.left, _imageRect.left, b.width),
+            px(cropRect.top, _imageRect.top, b.height),
+            px(cropRect.right, _imageRect.left, b.width),
+            px(cropRect.bottom, _imageRect.top, b.height)
         )
     }
 }
