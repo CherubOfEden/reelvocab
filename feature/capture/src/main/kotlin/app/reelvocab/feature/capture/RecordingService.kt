@@ -260,6 +260,7 @@ class RecordingService : Service() {
         recordingFile = file
         recordingProjection = projection
         recordingStartedAtEpochMs = startedAt
+        activeCrop = crop
         recordedStartedAtMs = startedAt
         recordingTitle = getString(
             if (kind == RecordingKind.Video) {
@@ -432,6 +433,7 @@ class RecordingService : Service() {
         recordingFile = null
         recordingProjection = null
         recordingKind = null
+        activeCrop = null
         transcriber = null
 
         Log.d("CROP", "activeCrop when Stop is pressed=$crop")
@@ -496,15 +498,16 @@ val stopped = runCatching { engine.stop() }.getOrDefault(false)
                                  }
                             }).build()
                         
-                        @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+                        @Suppress("UnsafeOptInUsageError")
                         val l = 2f * crop.left - 1f
                         val r = 2f * crop.right - 1f
                         val t = 1f - 2f * crop.top
                         val b = 1f - 2f * crop.bottom
+                        val effects = Effects(emptyList(), listOf(Crop(l, r, b, t)))
                         val item = MediaItem.Builder()
                             .setUri(Uri.parse(file.toURI().toString()))
+                            .setEffects(effects)
                             .build()
-                        @Suppress("UnsafeOptInUsageError")
                         transformer.start(item, finalFile.absolutePath)
                     }
                 } else {
