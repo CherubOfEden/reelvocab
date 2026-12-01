@@ -454,8 +454,9 @@ val stopped = runCatching { engine.stop() }.getOrDefault(false)
                     
                     // Run transformer on main thread with Looper
                     withContext(Dispatchers.Main) {
-                        val transformer = Transformer.Builder(this@RecordingService)
-                            .addListener(object : Transformer.Listener {
+                        @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+                    val transformer = Transformer.Builder(this@RecordingService)
+                        .addListener(object : Transformer.Listener {
                                 override fun onCompleted(
                                     composition: Composition,
                                     result: ExportResult,
