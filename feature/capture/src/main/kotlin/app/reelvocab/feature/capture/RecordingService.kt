@@ -477,30 +477,30 @@ val stopped = runCatching { engine.stop() }.getOrDefault(false)
                                      val savedHeight = retrieved.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
                                     retrieved.release()
                                     Log.d("CROP", "saved output size=${savedWidth}x$savedHeight")
-                                    // Always save in the callback - it's on the main thread already
-                                    saveRecording(file, finalFile, startedAt, title, kind)
-                                }
-                                
-                                override fun onError(
-                                    composition: Composition,
-                                    result: ExportResult,
-                                    e: ExportException,
-                                ) {
-                                    Log.e("CROP", "crop failed", e)
-                                    Toast.makeText(this@RecordingService, "Crop failed, saved full video", Toast.LENGTH_LONG).show()
-                                    // Save without cropping on error
-                                    saveRecording(file, null, startedAt, title, kind)
-                                }
+                                     scope.launch {
+                                         saveRecording(file, finalFile, startedAt, title, kind)
+                                     }
+                                 }
+                                 
+                                 override fun onError(
+                                     composition: Composition,
+                                     result: ExportResult,
+                                     e: ExportException,
+                                 ) {
+                                     Log.e("CROP", "crop failed", e)
+                                     Toast.makeText(this@RecordingService, "Crop failed, saved full video", Toast.LENGTH_LONG).show()
+                                     scope.launch {
+                                         saveRecording(file, null, startedAt, title, kind)
+                                     }
+                                 }
                             }).build()
                         
                         val l = 2f * crop.left - 1f
                         val r = 2f * crop.right - 1f
                         val t = 1f - 2f * crop.top
                         val b = 1f - 2f * crop.bottom
-                        val effects = Effects(emptyList(), listOf(Crop(l, r, b, t)))
                         val item = MediaItem.Builder()
                             .setUri(Uri.parse(file.toURI().toString()))
-                            .setEffects(effects)
                             .build()
                         transformer.start(item, finalFile.absolutePath)
                     }
