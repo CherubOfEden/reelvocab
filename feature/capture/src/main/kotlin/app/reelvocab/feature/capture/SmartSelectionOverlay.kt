@@ -16,11 +16,12 @@ import androidx.compose.ui.geometry.Rect as ComposeRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.component.ReelButtonStyle
+import androidx.compose.foundation.gestures.*
+import androidx.compose.ui.input.pointer.PointerInputChange
 
 data class SelectionState(
     val startIndex: Int = 0,
@@ -56,7 +57,7 @@ fun SmartSelectionOverlay(
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         if (!change.pressed) {
                             if (System.currentTimeMillis() - tapStartTime < 300) {
-                                val imageRect = calculateImageRect(Size(size.width, size.height), bitmap.width, bitmap.height)
+                                val imageRect = calculateImageRect(size, bitmap.width, bitmap.height)
                                 findWordAt(down.position, words, imageRect)?.let { wordIndex ->
                                     val word = words[wordIndex]
                                     onWordTap(word)
@@ -70,7 +71,6 @@ fun SmartSelectionOverlay(
                 }
             }
         ) {
-            // Use size directly - it's already a Size in draw scope
             val imageRect = calculateImageRect(size, bitmap.width, bitmap.height)
             selection.apply {
                 for (i in startIndex..endIndex) {
@@ -110,12 +110,12 @@ fun SmartSelectionOverlay(
     }
 }
 
-private fun calculateImageRect(container: Size, imageWidth: Int, imageHeight: Int): ComposeRect {
-    val scale = minOf(container.width / imageWidth.toFloat(), container.height / imageHeight.toFloat())
+private fun calculateImageRect(canvasSize: Size, imageWidth: Int, imageHeight: Int): ComposeRect {
+    val scale = minOf(canvasSize.width / imageWidth.toFloat(), canvasSize.height / imageHeight.toFloat())
     val w = imageWidth * scale
     val h = imageHeight * scale
-    val offsetX = (container.width - w) / 2f
-    val offsetY = (container.height - h) / 2f
+    val offsetX = (canvasSize.width - w) / 2f
+    val offsetY = (canvasSize.height - h) / 2f
     return ComposeRect(offsetX, offsetY, offsetX + w, offsetY + h)
 }
 
