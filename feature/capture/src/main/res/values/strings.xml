@@ -91,4 +91,5 @@
     <string name="capture_translating">Translating…</string>
     <string name="capture_translation">Translation</string>
     <string name="capture_translation_error">Could not translate. Check your connection and try again.</string>
+    <string name="capture_ai_unavailable_fallback">AI unavailable. Showing basic word hints.</string>
 </resources>

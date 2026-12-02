@@ -148,24 +148,61 @@ fun SmartOkOverlay(
                             selection = SelectionState(hitIndex, hitIndex)
                             onWordTap(word)
                         } else {
-                            // Smart OK: tap selects word, long press / drag extends
+                            // Smart OK: tap selects word
                             selection = SelectionState(hitIndex, hitIndex)
                         }
                     }
                     
+                    // Drag handling for Smart OK handles
                     if (isSmartOk) {
-                        // Drag handling for Smart OK (TODO: replace with handle-only drag in future round)
+                        var dragStartHandle: String? = null // "start" or "end"
+                        var dragOffset = Offset.Zero
+                        
                         while (true) {
                             val event = awaitPointerEvent()
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
                             if (!change.pressed) break
                             change.consume()
                             
-                            val shiftedPos = Offset(change.position.x, change.position.y - 24.dp.toPx())
-                            findWordAt(shiftedPos, words, scaleW, scaleH)?.let { wordIndex ->
-                                val newStart = min(selection.startIndex, wordIndex)
-                                val newEnd = max(selection.endIndex, wordIndex)
-                                selection = selection.update(newStart, newEnd)
+                            val pos = change.position
+                            val handleRadius = 24.dp.toPx() // Touch target size
+                            
+                            // Identify if dragging a handle
+                            val startHandlePos = words.getOrNull(selection.startIndex)?.bounds?.let { 
+                                val r = boundsToPx(it, actualViewWidth, actualViewHeight); Offset(r.left.toFloat(), r.bottom.toFloat())
+                            }
+                            val endHandlePos = words.getOrNull(selection.endIndex)?.bounds?.let {
+                                val r = boundsToPx(it, actualViewWidth, actualViewHeight); Offset(r.right.toFloat(), r.bottom.toFloat())
+                            }
+                            
+                            if (dragStartHandle == null) {
+                                if (startHandlePos != null && (pos - startHandlePos).getDistance() < handleRadius) dragStartHandle = "start"
+                                else if (endHandlePos != null && (pos - endHandlePos).getDistance() < handleRadius) dragStartHandle = "end"
+                                else continue // No handle grabbed
+                                
+                                val handlePos = if (dragStartHandle == "start") startHandlePos!! else endHandlePos!!
+                                dragOffset = pos - handlePos
+                            }
+                            
+                            val target = pos - dragOffset - Offset(0f, 12.dp.toPx())
+                            
+                            // Group words by line (Y position) and pick closest line and word with 4dp x hysteresis
+                            val bestWordIndex = words.groupBy { 
+                                (boundsToPx(it.bounds!!, actualViewWidth, actualViewHeight).centerY() / 20).toInt()
+                            }.minByOrNull { (_, lineWords) ->
+                                val lineY = lineWords.first().bounds!!.centerY() * actualViewHeight
+                                abs(target.y - lineY)
+                            }?.value?.minByOrNull { word ->
+                                val wordCenterX = (word.bounds!!.left + word.bounds!!.right) / 2f * actualViewWidth
+                                abs(target.x - wordCenterX)
+                            }?.let { words.indexOf(it) }
+                            
+                            bestWordIndex?.let { wordIndex ->
+                                if (dragStartHandle == "start") {
+                                    selection = selection.update(wordIndex.coerceAtMost(selection.endIndex), selection.endIndex)
+                                } else {
+                                    selection = selection.update(selection.startIndex, wordIndex.coerceAtLeast(selection.startIndex))
+                                }
                             }
                         }
                     }
@@ -187,38 +224,75 @@ fun SmartOkOverlay(
                 }
             }
             
-            // 2. Draw Selection Highlight
+            // 2. Draw Selection Highlight (Bronze ~35% alpha, continuous per line across selected words)
             if (selection.isActive) {
+                // Group words by line index or centerY approx
+                val selectedWords = (selection.startIndex..selection.endIndex).mapNotNull { words.getOrNull(it) }
+                val lineGroups = selectedWords.groupBy { word ->
+                    val r = boundsToPx(word.bounds!!, actualViewWidth, actualViewHeight)
+                    r.centerY()
+                }
+                // Even simpler: group by line index if available, or cluster by vertical center (tolerance ~ 10px)
+                val linesMap = mutableMapOf<Int, MutableList<CaptureWord>>()
                 for (i in selection.startIndex..selection.endIndex) {
-                    if (i in words.indices) {
-                        words[i].bounds?.let { bounds ->
-                            val rect = boundsToPx(bounds, actualViewWidth, actualViewHeight)
-                            drawRect(
-                                color = colors.accent.copy(alpha = 0.35f),
-                                topLeft = Offset(rect.left.toFloat(), rect.top.toFloat()),
-                                size = UiSize(rect.width().toFloat(), rect.height().toFloat())
-                            )
-                            drawRect(
-                                color = colors.accent,
-                                topLeft = Offset(rect.left.toFloat(), rect.top.toFloat()),
-                                size = UiSize(rect.width().toFloat(), rect.height().toFloat()),
-                                style = Stroke(width = 2.dp.toPx())
-                            )
-                        }
-                    }
+                    val word = words.getOrNull(i) ?: continue
+                    val rect = boundsToPx(word.bounds!!, actualViewWidth, actualViewHeight)
+                    val lineKey = (rect.centerY() / 20).toInt() // 20px bucket for line grouping
+                    linesMap.getOrPut(lineKey) { mutableListOf() }.add(word)
+                }
+
+                for ((_, lineWords) in linesMap) {
+                    if (lineWords.isEmpty()) continue
+                    val firstRect = boundsToPx(lineWords.first().bounds!!, actualViewWidth, actualViewHeight)
+                    val lastRect = boundsToPx(lineWords.last().bounds!!, actualViewWidth, actualViewHeight)
+                    
+                    val left = firstRect.left.toFloat()
+                    val right = lastRect.right.toFloat()
+                    val top = lineWords.minOf { boundsToPx(it.bounds!!, actualViewWidth, actualViewHeight).top }.toFloat()
+                    val bottom = lineWords.maxOf { boundsToPx(it.bounds!!, actualViewWidth, actualViewHeight).bottom }.toFloat()
+
+                    drawRect(
+                        color = colors.accent.copy(alpha = 0.35f),
+                        topLeft = Offset(left, top),
+                        size = UiSize(right - left, bottom - top)
+                    )
                 }
             }
             
-            // 3. Draw Smart OK Teardrop Handles
+            // 3. Draw Smart OK Teardrop Handles (Classic Android selection handle: circle + square corner quadrant)
             if (isSmartOk && selection.isActive) {
-                val handleRadius = 10.dp.toPx()
+                val radius = 9.dp.toPx()
+                
+                // Start handle at bottom-left of first selected word, body below and to LEFT
                 words.getOrNull(selection.startIndex)?.bounds?.let { bounds ->
                     val rect = boundsToPx(bounds, actualViewWidth, actualViewHeight)
-                    drawCircle(color = colors.accent, radius = handleRadius, center = Offset(rect.left.toFloat(), rect.bottom.toFloat()))
+                    val tipX = rect.left.toFloat()
+                    val tipY = rect.bottom.toFloat()
+                    val center = Offset(tipX - radius, tipY + radius)
+                    
+                    drawCircle(color = colors.accent, radius = radius, center = center)
+                    // Square filling the corner quadrant at the tip (top-right of handle shape)
+                    drawRect(
+                        color = colors.accent,
+                        topLeft = Offset(tipX, tipY),
+                        size = UiSize(radius, radius)
+                    )
                 }
+                
+                // End handle at bottom-right of last selected word, body below and to RIGHT
                 words.getOrNull(selection.endIndex)?.bounds?.let { bounds ->
                     val rect = boundsToPx(bounds, actualViewWidth, actualViewHeight)
-                    drawCircle(color = colors.accent, radius = handleRadius, center = Offset(rect.right.toFloat(), rect.bottom.toFloat()))
+                    val tipX = rect.right.toFloat()
+                    val tipY = rect.bottom.toFloat()
+                    val center = Offset(tipX + radius, tipY + radius)
+                    
+                    drawCircle(color = colors.accent, radius = radius, center = center)
+                    // Square filling the corner quadrant at the tip (top-left of handle shape)
+                    drawRect(
+                        color = colors.accent,
+                        topLeft = Offset(tipX - radius, tipY),
+                        size = UiSize(radius, radius)
+                    )
                 }
             }
             
@@ -258,29 +332,29 @@ fun SmartOkOverlay(
                     )
                 }
                 
-                // OK Pill (Smart OK only)
-                if (isSmartOk) {
-                    val selectedWords = words.subList(selection.startIndex, selection.endIndex + 1)
-                    if (selectedWords.isNotEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .height(36.dp)
-                                .background(colors.accent, RoundedCornerShape(18.dp))
-                                .clickable {
-                                    Log.d("SMARTCAP", "OK clicked: ${selectedWords.joinToString(" ") { it.text }}")
-                                    onConfirm(selectedWords)
-                                }
-                                .padding(horizontal = 16.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "OK",
-                                color = Color.White,
-                                fontSize = 13.sp
-                            )
+                    // OK Pill (Smart OK only)
+                    if (isSmartOk) {
+                        val selectedWords = words.subList(selection.startIndex, selection.endIndex + 1)
+                        if (selectedWords.isNotEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .height(36.dp)
+                                    .background(colors.accent, RoundedCornerShape(18.dp))
+                                    .clickable {
+                                        Log.d("SMARTCAP", "OK clicked")
+                                        onConfirm(selectedWords)
+                                    }
+                                    .padding(horizontal = 16.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "OK",
+                                    color = Color.White,
+                                    fontSize = 13.sp
+                                )
+                            }
                         }
                     }
-                }
             }
         }
     }

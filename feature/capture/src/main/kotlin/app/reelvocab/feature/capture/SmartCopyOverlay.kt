@@ -160,22 +160,14 @@ fun SmartCopyOverlay(
                     }
                 }
                 
-                // 2. Draw Selection Highlight (Bronze ~35% alpha, rounded corners)
+                // 2. Draw Selection Highlight (Bronze ~35% alpha, plain rect, no stroke, no rounded corners, continuous per line)
                 selectedIndex?.let { idx ->
                     words.getOrNull(idx)?.bounds?.let { bounds ->
                         val rect = boundsToPx(bounds, size.width, size.height)
-                        drawRoundRect(
+                        drawRect(
                             color = colors.accent.copy(alpha = 0.35f),
                             topLeft = Offset(rect.left.toFloat(), rect.top.toFloat()),
-                            size = UiSize(rect.width().toFloat(), rect.height().toFloat()),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx())
-                        )
-                        drawRoundRect(
-                            color = colors.accent,
-                            topLeft = Offset(rect.left.toFloat(), rect.top.toFloat()),
-                            size = UiSize(rect.width().toFloat(), rect.height().toFloat()),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()),
-                            style = Stroke(width = 2.dp.toPx())
+                            size = UiSize(rect.width().toFloat(), rect.height().toFloat())
                         )
                     }
                 }
