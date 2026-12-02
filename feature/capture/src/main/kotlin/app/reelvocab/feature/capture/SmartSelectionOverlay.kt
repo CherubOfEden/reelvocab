@@ -180,11 +180,11 @@ fun SmartOkOverlay(
                             )
                         }
                         
-                        if (touchPos.x.toInt() in startTouchZone?.left..startTouchZone?.right &&
-                            touchPos.y.toInt() in startTouchZone?.top..startTouchZone?.bottom) {
+                        if (startTouchZone != null && touchPos.x.toInt() >= startTouchZone.left && touchPos.x.toInt() <= startTouchZone.right &&
+                            touchPos.y.toInt() >= startTouchZone.top && touchPos.y.toInt() <= startTouchZone.bottom) {
                             activeHandle = "start"
-                        } else if (touchPos.x.toInt() in endTouchZone?.left..endTouchZone?.right &&
-                                   touchPos.y.toInt() in endTouchZone?.top..endTouchZone?.bottom) {
+                        } else if (endTouchZone != null && touchPos.x.toInt() >= endTouchZone.left && touchPos.x.toInt() <= endTouchZone.right &&
+                                   touchPos.y.toInt() >= endTouchZone.top && touchPos.y.toInt() <= endTouchZone.bottom) {
                             activeHandle = "end"
                         }
                     }
