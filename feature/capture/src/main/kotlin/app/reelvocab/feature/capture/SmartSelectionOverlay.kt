@@ -30,6 +30,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -64,6 +65,7 @@ fun SmartOkOverlay(
     val colors = ReelTheme.colors
     val context = LocalContext.current
     val vibrator = context.getSystemService(android.content.Context.VIBRATOR_SERVICE) as Vibrator
+    val viewCfg = LocalViewConfiguration.current
     
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
     
@@ -204,9 +206,7 @@ fun SmartOkOverlay(
                             }
                         }
                         
-                        if (handleTip != null) {
-                            dragOffset = touchPos - handleTip
-                        }
+                        handleTip?.let { tip -> dragOffset = touchPos - tip }
                         
                         // Drag loop
                         while (true) {
@@ -216,42 +216,27 @@ fun SmartOkOverlay(
                             change.consume()
                             
                             val pos = change.position
-                            val handleTipPos = if (activeHandle == "start") {
-                                words.getOrNull(selection.startIndex)?.bounds?.let { 
-                                    val r = boundsToPx(it, actualViewWidth, actualViewHeight)
-                                    Offset(r.left.toFloat(), r.bottom.toFloat())
-                                }
-                            } else {
-                                words.getOrNull(selection.endIndex)?.bounds?.let {
-                                    val r = boundsToPx(it, actualViewWidth, actualViewHeight)
-                                    Offset(r.right.toFloat(), r.bottom.toFloat())
-                                }
-                            }
-                            
-                            val target = handleTipPos?.let { pos - dragOffset - Offset(0f, 12.dp.toPx()) }
+                            val target = pos - dragOffset - Offset(0f, 12.dp.toPx())
                             
                             // STEP 2: Resolve word with two-step logic
-                            target?.let { t ->
-                                val bestWordIndex = words.groupBy { 
-                                    (boundsToPx(it.bounds!!, actualViewWidth, actualViewHeight).centerY() / 20).toInt()
-                                }.minByOrNull { (_, lineWords) ->
-                                    val lineY = lineWords.first().bounds!!.centerY() * actualViewHeight
-                                    abs(t.y - lineY)
-                                }?.value?.minByOrNull { word ->
-                                    val wordCenterX = (word.bounds!!.left + word.bounds!!.right) / 2f * actualViewWidth
-                                    abs(t.x - wordCenterX)
-                                }?.let { words.indexOf(it) }
-                                
-                                bestWordIndex?.let { wordIndex ->
-                                    if (activeHandle == "start") {
-                                        selection = selection.update(wordIndex.coerceAtMost(selection.endIndex), selection.endIndex)
-                                    } else {
-                                        selection = selection.update(selection.startIndex, wordIndex.coerceAtLeast(selection.startIndex))
-                                    }
+                            val bestWordIndex = words.groupBy { 
+                                (boundsToPx(it.bounds!!, actualViewWidth, actualViewHeight).centerY() / 20).toInt()
+                            }.minByOrNull { (_, lineWords) ->
+                                val lineY = lineWords.first().bounds!!.centerY() * actualViewHeight
+                                abs(target.y - lineY)
+                            }?.value?.minByOrNull { word ->
+                                val wordCenterX = (word.bounds!!.left + word.bounds!!.right) / 2f * actualViewWidth
+                                abs(target.x - wordCenterX)
+                            }?.let { words.indexOf(it) }
+                            
+                            bestWordIndex?.let { wordIndex ->
+                                if (activeHandle == "start") {
+                                    selection = selection.update(wordIndex.coerceAtMost(selection.endIndex), selection.endIndex)
+                                } else {
+                                    selection = selection.update(selection.startIndex, wordIndex.coerceAtLeast(selection.startIndex))
                                 }
                             }
                         }
-                        // Consume all pointer events during drag
                         return@awaitEachGesture
                     }
                     
@@ -259,12 +244,6 @@ fun SmartOkOverlay(
                     if (hitIndex != null) {
                         val word = words[hitIndex]
                         val wordBounds = boundsToPx(word.bounds!!, actualViewWidth, actualViewHeight)
-                        
-                        // Check if near selection or handles for continue-drag
-                        val nearSelection = android.graphics.Rect(
-                            wordBounds.left - 16, wordBounds.top - 16,
-                            wordBounds.right + 16, wordBounds.bottom + 16
-                        ).contains(touchPos.x.toInt(), touchPos.y.toInt())
                         
                         val startHandleTip = words.getOrNull(selection.startIndex)?.bounds?.let { 
                             val r = boundsToPx(it, actualViewWidth, actualViewHeight)
@@ -275,36 +254,25 @@ fun SmartOkOverlay(
                             Offset(r.right.toFloat(), r.bottom.toFloat())
                         }
                         
-                        val nearStartHandle = startHandleTip?.let { tip ->
-                            abs(touchPos.x - tip.x) < 64 * 3 && abs(touchPos.y - tip.y) < 64 * 3
-                        } ?: false
+                        val nearSelection = android.graphics.Rect(
+                            wordBounds.left - 16, wordBounds.top - 16,
+                            wordBounds.right + 16, wordBounds.bottom + 16
+                        ).contains(touchPos.x.toInt(), touchPos.y.toInt())
                         
-                        val nearEndHandle = endHandleTip?.let { tip ->
-                            abs(touchPos.x - tip.x) < 64 * 3 && abs(touchPos.y - tip.y) < 64 * 3
-                        } ?: false
+                        val nearStartHandle = startHandleTip?.let { tip -> (touchPos - tip).getDistance() < 64 * 3 } ?: false
+                        val nearEndHandle = endHandleTip?.let { tip -> (touchPos - tip).getDistance() < 64 * 3 } ?: false
                         
-                        val isContinueDrag = nearSelection || nearStartHandle || nearEndHandle
-                        
-                        if (isContinueDrag) {
-                            val dragHandle = if (nearStartHandle && (touchPos.x - startHandleTip!!.x).absoluteValue < (endHandleTip?.x?.let { touchPos.x - it }?.absoluteValue ?: Float.MAX_VALUE)) "start" else "end"
+                        if (nearSelection || nearStartHandle || nearEndHandle) {
+                            val dragHandle = if (nearStartHandle && startHandleTip != null && 
+                                (touchPos.x - startHandleTip.x).absoluteValue < (endHandleTip?.let { touchPos.x - it.x }?.absoluteValue ?: Float.MAX_VALUE)) "start" else "end"
                             
-                            var continueDragOffset = Offset.Zero
-                            if (dragHandle == "start") {
-                                continueDragOffset = touchPos - startHandleTip!!
-                            } else {
-                                continueDragOffset = touchPos - endHandleTip!!
-                            }
-                            
-                            // Long-press detection
-                            val viewCfg = android.view.ViewConfiguration.get(context)
-                            val longPressTimeout = viewCfg.longPressTimeoutMillis
+                            val continueDragOffset = touchPos - if (dragHandle == "start") startHandleTip!! else endHandleTip!!
                             
                             // Wait for move or lift
                             while (true) {
-                                val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                if (!change.pressed) {
-                                    // Tap - select word
+                                val event2 = awaitPointerEvent()
+                                val change2 = event2.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change2.pressed) {
                                     if (!isSmartOk) {
                                         selection = SelectionState(hitIndex, hitIndex)
                                         onWordTap(word)
@@ -314,13 +282,11 @@ fun SmartOkOverlay(
                                     break
                                 }
                                 
-                                val moveDelta = (pos - touchPos).getDistance()
+                                val pos2 = change2.position
+                                val moveDelta = (pos2 - touchPos).getDistance()
                                 if (moveDelta > viewCfg.touchSlop) {
-                                    // It's a drag, not a tap
-                                    change.consume()
-                                    
-                                    val currentTip = if (dragHandle == "start") startHandleTip!! else endHandleTip!!
-                                    val target = pos - continueDragOffset - Offset(0f, 12.dp.toPx())
+                                    change2.consume()
+                                    val target = pos2 - continueDragOffset - Offset(0f, 12.dp.toPx())
                                     
                                     val bestWordIndex = words.groupBy { 
                                         (boundsToPx(it.bounds!!, actualViewWidth, actualViewHeight).centerY() / 20).toInt()
@@ -345,15 +311,13 @@ fun SmartOkOverlay(
                         }
                     }
                     
-                    // STEP 3: Else if not near selection/handle, treat as tap
+                    // Else treat as tap
                     if (hitIndex != null) {
                         val word = words[hitIndex]
                         if (!isSmartOk) {
-                            // Smart Copy: tap selects word immediately
                             selection = SelectionState(hitIndex, hitIndex)
                             onWordTap(word)
                         } else {
-                            // Smart OK: tap selects word
                             selection = SelectionState(hitIndex, hitIndex)
                         }
                     }
