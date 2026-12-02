@@ -96,7 +96,7 @@ fun SmartSelectionOverlay(
         }
     }
     
-    Log.d("SMARTCAP", "mode=$mode ($if (isSmartOk) "OK" else "COPY"), words=${words.size}, view=${viewWidth.toInt()}x${viewHeight.toInt()}")
+    Log.d("SMARTCAP", "mode=$mode (${if (isSmartOk) "OK" else "COPY"}), words=${words.size}, view=${viewWidth.toInt()}x${viewHeight.toInt()}")
     
     Box(modifier = Modifier.fillMaxSize()) {
         val imageRectHolder = remember(bitmap) { mutableStateOf<ComposeRect?>(null) }
