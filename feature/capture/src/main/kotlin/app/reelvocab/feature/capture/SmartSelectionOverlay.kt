@@ -69,10 +69,7 @@ fun SmartSelectionOverlay(
     val words = remember(result, viewWidth, viewHeight) {
         val allWords = result.lines.flatMap { it.allWords.filter { it.bounds != null } }
         // Sort by bounding box center Y then X for proper reading order
-        allWords.sortedBy { word -> 
-            val bounds = word.bounds ?: return@sortedBy 0f
-            bounds.centerY() to bounds.centerX()
-        }
+        allWords.sortedWith(compareBy({ it.bounds?.centerY() ?: 0f }, { it.bounds?.centerX() ?: 0f }))
     }
     
     var selection by remember(words) { mutableStateOf(SelectionState()) }
