@@ -400,7 +400,7 @@ class CaptureViewModel @Inject constructor(
         const val PREVIEW_DEBOUNCE_MS = 500L
     }
 
-    private suspend fun enrichSafely(text: String, line: String): Enrichment? = try {
+    internal suspend fun enrichSafely(text: String, line: String): Enrichment? = try {
         enrichment.enrich(text, line)
     } catch (cancelled: CancellationException) {
         throw cancelled

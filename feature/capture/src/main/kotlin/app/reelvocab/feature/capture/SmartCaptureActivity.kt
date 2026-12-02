@@ -30,6 +30,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.reelvocab.core.designsystem.theme.ReelTheme
+import app.reelvocab.core.domain.model.Enrichment
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
 import java.text.SimpleDateFormat
@@ -104,6 +105,10 @@ class SmartCaptureActivity : ComponentActivity() {
                     val context = LocalContext.current
                     val viewModel: CaptureViewModel = hiltViewModel()
                     val state by viewModel.state.collectAsStateWithLifecycle()
+                    
+                    // Panel visibility for Smart Definition Panel
+                    var panelVisible by remember { mutableStateOf(false) }
+                    var selectedWords by remember { mutableStateOf<List<CaptureWord>>(emptyList()) }
 
                     // Debug toast on overlay open (only if SMARTCAP_DEBUG is true)
                     LaunchedEffect(ocrResult) {
@@ -143,13 +148,13 @@ class SmartCaptureActivity : ComponentActivity() {
                             CircularProgressIndicator(color = ReelTheme.colors.accent)
                         }
                     } else if (ocrResult != null) {
-                        // Draw the image as the background
-                        val image = remember(bitmap) {
-                            if (bitmap.isRecycled) return@remember null
-                            bitmap.asImageBitmap() 
-                        }
-                        
                         Box(modifier = Modifier.fillMaxSize()) {
+                            // Draw the image as the background
+                            val image = remember(bitmap) {
+                                if (bitmap.isRecycled) return@remember null
+                                bitmap.asImageBitmap() 
+                            }
+                            
                             image?.let { img ->
                                 Image(
                                     bitmap = img,
@@ -169,7 +174,6 @@ class SmartCaptureActivity : ComponentActivity() {
                                     viewHeight = displayHeight.toFloat(),
                                     onCancel = { finish() },
                                     onWordTap = { word ->
-                                        Log.d("SMARTCAP", "tap: ${word.text} mode=OK")
                                         if (SmartCapConfig.SMARTCAP_DEBUG) {
                                             Toast.makeText(this@SmartCaptureActivity, "tap: ${word.text}", Toast.LENGTH_SHORT).show()
                                         }
@@ -177,6 +181,8 @@ class SmartCaptureActivity : ComponentActivity() {
                                     onConfirm = { words ->
                                         Log.d("SMARTCAP", "confirming words: ${words.size}")
                                         if (words.isNotEmpty()) {
+                                            selectedWords = words
+                                            panelVisible = true
                                             viewModel.prepareSelection(words)
                                         }
                                     }
@@ -187,6 +193,8 @@ class SmartCaptureActivity : ComponentActivity() {
                                     result = ocrResult!!,
                                     onCancel = { finish() },
                                     onWordSelect = { word ->
+                                        selectedWords = listOf(word)
+                                        panelVisible = true
                                         viewModel.select(word)
                                     }
                                 )
@@ -194,47 +202,43 @@ class SmartCaptureActivity : ComponentActivity() {
                         }
                     }
                     
-                    if (state.selected != null) {
-                        Log.d("SMARTCAP", "panel: ${state.selected!!.text}")
-                        SaveWordSheet(
-                            word = state.selected!!,
-                            sourceTitle = "Smart Capture",
-                            timestampMs = System.currentTimeMillis(),
-                            preview = state.preview,
-                            previewLoading = state.previewLoading,
-                            saving = state.saving,
-                            saveError = state.saveError,
-                            translation = state.translation,
-                            translationLoading = state.translationLoading,
-                            translationError = state.translationError,
-                            onDismiss = viewModel::dismissSelection,
-                            onTextChange = { viewModel.previewEdited(it, state.selected!!.line) },
-                            onTranslate = viewModel::translate,
-                            onSave = { edited, definition ->
-                                viewModel.save(state.selected!!, edited, definition, "Smart Capture", System.currentTimeMillis()) {
-                                    finish()
+                    // Smart Definition Panel for Smart Copy and Smart OK
+                    if (panelVisible) {
+                        SmartDefinitionPanel(
+                            selectedWords = selectedWords,
+                            panelVisible = panelVisible,
+                            onDismiss = { 
+                                panelVisible = false
+                                if (!isSmartOk) {
+                                    viewModel.dismissSelection()
+                                } else {
+                                    viewModel.dismissMultiSelection()
                                 }
-                            }
-                        )
-                    }
-                    
-                    if (state.multiSelection != null) {
-                        SaveSelectionSheet(
-                            selection = state.multiSelection!!,
-                            multiLoading = state.multiLoading,
-                            saving = state.multiSaving,
-                            saveError = state.multiError,
-                            onDismiss = viewModel::dismissMultiSelection,
-                            onSave = { editedDefinitions ->
-                                viewModel.saveSelection(
-                                    selection = state.multiSelection!!,
-                                    sourceTitle = "Smart Capture",
-                                    timestampMs = System.currentTimeMillis(),
-                                    editedDefinitions = editedDefinitions
-                                ) {
-                                    finish()
+                            },
+                            onSave = { text, definition ->
+                                if (isSmartOk && selectedWords.size > 1) {
+                                    val phrase = selectedWords.joinToString(" ") { it.text }
+                                    viewModel.saveSelection(
+                                        selection = MultiSelection(
+                                            words = selectedWords.map { MultiSelectionWord(it, null) },
+                                            phrase = phrase,
+                                            phraseEnrichment = null,
+                                            line = selectedWords.firstOrNull()?.line ?: "",
+                                        ),
+                                        sourceTitle = "Smart Capture",
+                                        timestampMs = System.currentTimeMillis(),
+                                        editedDefinitions = listOf(definition)
+                                    ) {
+                                        finish()
+                                    }
+                                } else {
+                                    val word = selectedWords.firstOrNull() ?: return@SmartDefinitionPanel
+                                    viewModel.save(word, text, definition, "Smart Capture", System.currentTimeMillis()) {
+                                        finish()
+                                    }
                                 }
-                            }
+                            },
+                            lookupEnrichment = viewModel::enrichSafely
                         )
                     }
                 }

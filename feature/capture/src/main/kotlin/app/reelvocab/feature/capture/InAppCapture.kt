@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -788,7 +787,7 @@ private fun WordChip(
 }
 
 @Composable
-internal fun SaveWordSheet(
+private fun SaveWordSheet(
     word: CaptureWord,
     sourceTitle: String,
     timestampMs: Long,
@@ -1018,9 +1017,8 @@ internal fun SaveWordSheet(
 }
 
 @Composable
-internal fun SaveSelectionSheet(
+private fun SaveSelectionSheet(
     selection: MultiSelection,
-    multiLoading: Boolean = false,
     saving: Boolean,
     saveError: Boolean,
     onDismiss: () -> Unit,
@@ -1063,40 +1061,51 @@ internal fun SaveSelectionSheet(
                 .imePadding()
                 .verticalScroll(rememberScrollState()),
         ) {
-            // ONE definition section for phrase (if applicable)
-            if (selection.phrase.isNotBlank()) {
-                Spacer(Modifier.height(ReelTheme.spacing.xs))
-                
-                // Loading indicator for phrase meaning
-                if (multiLoading) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = colors.accent)
-                        Spacer(Modifier.width(ReelTheme.spacing.xs))
-                        Text(
-                            text = stringResource(R.string.capture_preview_loading),
-                            style = ReelTheme.type.bodyM,
-                            color = colors.textSecondary,
-                        )
-                    }
-                } else if (selection.phraseEnrichment?.definitions?.firstOrNull()?.definition?.isNotBlank() == true) {
-                    // AI phrase meaning
+            selection.words.forEachIndexed { index, selected ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = selection.phraseEnrichment!!.definitions!!.first().definition,
-                        style = ReelTheme.type.bodyM,
-                        color = colors.textSecondary,
+                        text = selected.word.text,
+                        style = ReelTheme.type.titleM,
+                        color = colors.textPrimary,
+                        modifier = Modifier.weight(1f),
                     )
-                } else {
-                    // AI unavailable for phrase
-                    Text(
-                        text = stringResource(R.string.capture_ai_unavailable_fallback),
-                        style = ReelTheme.type.bodyM,
-                        color = colors.error,
+                    ReelSpeakButton(
+                        text = selected.word.text,
+                        contentDescription = stringResource(R.string.capture_play),
                     )
                 }
-                
-                Spacer(Modifier.height(ReelTheme.spacing.s))
-                
-                // Editable phrase field for editing
+                Spacer(Modifier.height(ReelTheme.spacing.xs))
+                OutlinedTextField(
+                    value = definitions.getOrElse(index) { "" },
+                    onValueChange = { updateDefinition(index, it) },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 1,
+                    maxLines = Int.MAX_VALUE,
+                    label = { Text(stringResource(R.string.capture_preview_label)) },
+                )
+                Spacer(Modifier.height(ReelTheme.spacing.m))
+            }
+            if (selection.phrase.isNotBlank()) {
+                Spacer(Modifier.height(ReelTheme.spacing.xs))
+                Text(
+                    text = stringResource(R.string.capture_phrase_title),
+                    style = ReelTheme.type.label,
+                    color = colors.textTertiary,
+                )
+                Spacer(Modifier.height(ReelTheme.spacing.xxs))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = selection.phrase,
+                        style = ReelTheme.type.titleM,
+                        color = colors.accent,
+                        modifier = Modifier.weight(1f),
+                    )
+                    ReelSpeakButton(
+                        text = selection.phrase,
+                        contentDescription = stringResource(R.string.capture_play),
+                    )
+                }
+                Spacer(Modifier.height(ReelTheme.spacing.xs))
                 OutlinedTextField(
                     value = definitions.getOrElse(selection.words.size) { "" },
                     onValueChange = { updateDefinition(selection.words.size, it) },
@@ -1104,36 +1113,9 @@ internal fun SaveSelectionSheet(
                     minLines = 1,
                     maxLines = Int.MAX_VALUE,
                     label = { Text(stringResource(R.string.capture_preview_label)) },
-                    trailingIcon = {
-                        ReelSpeakButton(
-                            text = selection.phrase,
-                            contentDescription = stringResource(R.string.capture_play),
-                        )
-                    }
                 )
-                Spacer(Modifier.height(ReelTheme.spacing.m))
-            }
-
-            // Word-by-word definitions in the SAME section
-            selection.words.forEachIndexed { index, selected ->
-                OutlinedTextField(
-                    value = definitions.getOrElse(index) { "" },
-                    onValueChange = { updateDefinition(index, it) },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 1,
-                    maxLines = Int.MAX_VALUE,
-                    label = { Text(selected.word.text) },
-                    trailingIcon = {
-                        ReelSpeakButton(
-                            text = selected.word.text,
-                            contentDescription = stringResource(R.string.capture_play),
-                        )
-                    }
-                )
-                Spacer(Modifier.height(ReelTheme.spacing.s))
             }
         }
-        
         if (saveError) {
             Spacer(Modifier.height(ReelTheme.spacing.s))
             Text(
