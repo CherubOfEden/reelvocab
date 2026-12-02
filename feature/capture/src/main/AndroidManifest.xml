@@ -35,7 +35,7 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
-            android:name=".SmartCaptureActivity"
+            android:name="app.reelvocab.feature.capture.SmartCaptureActivity"
             android:exported="false"
             android:taskAffinity="app.reelvocab.smartcapture"
             android:excludeFromRecents="true"

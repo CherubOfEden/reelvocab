@@ -52,88 +52,96 @@ class SmartCaptureActivity : ComponentActivity() {
     ) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        try {
+            super.onCreate(savedInstanceState)
 
-        val imagePath = intent.getStringExtra(EXTRA_IMAGE_PATH)
-        val modeStr = intent.getStringExtra(EXTRA_MODE)
-        captureMode = WordCaptureMode.fromStorage(modeStr) ?: WordCaptureMode.SmartCopy
+            val imagePath = intent.getStringExtra(EXTRA_IMAGE_PATH) ?: run {
+                Log.e("SMARTCAP", "No image path")
+                finish()
+                return
+            }
+            val modeStr = intent.getStringExtra(EXTRA_MODE)
+            captureMode = WordCaptureMode.fromStorage(modeStr) ?: WordCaptureMode.SmartCopy
 
-        bitmap = BitmapFactory.decodeFile(imagePath) ?: run {
-            finish()
-            return
-        }
+            bitmap = BitmapFactory.decodeFile(imagePath) ?: run {
+                Log.e("SMARTCAP", "Failed to load bitmap")
+                finish()
+                return
+            }
 
-        Log.d("SMARTCAP", "mode=$captureMode bitmap size=${bitmap.width}x${bitmap.height}")
+            Log.d("SMARTCAP", "mode=$captureMode bitmap size=${bitmap.width}x${bitmap.height}")
 
-        checkBlackFrame()
+            checkBlackFrame()
 
-        setContent {
-            ReelTheme {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black)
-                ) {
-                    val context = LocalContext.current
-
-                    val image = remember(bitmap) { bitmap.asImageBitmap() }
-                    
-                    Image(
-                        bitmap = image,
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Fit
-                    )
-
-                    var ocrResult by remember { mutableStateOf<OcrResult?>(null) }
-                    var loading by remember { mutableStateOf(true) }
-
-                    LaunchedEffect(bitmap) {
-                        try {
-                            val result = ocrEngine.recognize(bitmap)
-                            loading = false
-                            if (result.isEmpty) {
-                                Toast.makeText(this@SmartCaptureActivity, "No text found", Toast.LENGTH_SHORT).show()
-                                finish()
-                            } else {
-                                ocrResult = result
-                                Log.d("SMARTCAP", "word count=${result.lines.sumOf { it.words.size }}")
-                            }
-                        } catch (e: Exception) {
-                            loading = false
-                            Log.e("SMARTCAP", "OCR error", e)
-                            Toast.makeText(this@SmartCaptureActivity, "OCR failed", Toast.LENGTH_SHORT).show()
-                            finish()
-                        }
-                    }
-
-                    if (loading) {
-                        Box(
+            setContent {
+                ReelTheme {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black)
+                    ) {
+                        val image = remember(bitmap) { bitmap.asImageBitmap() }
+                        
+                        Image(
+                            bitmap = image,
+                            contentDescription = null,
                             modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(color = ReelTheme.colors.accent)
-                        }
-                    } else if (ocrResult != null) {
-                        SmartSelectionOverlay(
-                            bitmap = bitmap,
-                            result = ocrResult!!,
-                            mode = captureMode,
-                            onCancel = { finish() },
-                            onWordTap = { word ->
-                                Log.d("SMARTCAP", "tap: $word mode=${if (captureMode == WordCaptureMode.SmartCopy) "COPY" else "OK"}")
-                            },
-                            onConfirm = { words ->
-                                Log.d("SMARTCAP", "confirm: ${words.joinToString(" ") { it.text }}")
-                            }
+                            contentScale = ContentScale.Fit
                         )
+
+                        var ocrResult by remember { mutableStateOf<OcrResult?>(null) }
+                        var loading by remember { mutableStateOf(true) }
+
+                        LaunchedEffect(bitmap) {
+                            try {
+                                val result = ocrEngine.recognize(bitmap)
+                                loading = false
+                                if (result.isEmpty) {
+                                    Toast.makeText(this@SmartCaptureActivity, "No text found", Toast.LENGTH_SHORT).show()
+                                    finish()
+                                } else {
+                                    ocrResult = result
+                                    Log.d("SMARTCAP", "word count=${result.lines.sumOf { it.words.size }}")
+                                }
+                            } catch (e: Exception) {
+                                loading = false
+                                Log.e("SMARTCAP", "OCR error", e)
+                                Toast.makeText(this@SmartCaptureActivity, "OCR failed", Toast.LENGTH_SHORT).show()
+                                finish()
+                            }
+                        }
+
+                        if (loading) {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(color = ReelTheme.colors.accent)
+                            }
+                        } else if (ocrResult != null) {
+                            SmartSelectionOverlay(
+                                bitmap = bitmap,
+                                result = ocrResult!!,
+                                mode = captureMode,
+                                onCancel = { finish() },
+                                onWordTap = { word ->
+                                    Log.d("SMARTCAP", "tap: $word mode=${if (captureMode == WordCaptureMode.SmartCopy) "COPY" else "OK"}")
+                                },
+                                onConfirm = { words ->
+                                    Log.d("SMARTCAP", "confirm: ${words.joinToString(" ") { it.text }}")
+                                }
+                            )
+                        }
                     }
                 }
             }
-        }
 
-        if (!bitmap.isRecycled) {
-            bitmap.recycle()
+            if (!bitmap.isRecycled) {
+                bitmap.recycle()
+            }
+        } catch (e: Throwable) {
+            Log.e("SMARTCAP", "Activity crash", e)
+            finish()
         }
     }
 
