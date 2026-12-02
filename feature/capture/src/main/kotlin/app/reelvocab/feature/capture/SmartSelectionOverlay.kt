@@ -244,7 +244,7 @@ fun SmartSelectionOverlay(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(
                     modifier = Modifier
-                        .background(Color(0xFF404040), RoundedCornerShape(16.dp))
+                        .background(colors.cancelPill, RoundedCornerShape(16.dp))
                         .border(1.dp, colors.accent, RoundedCornerShape(16.dp))
                         .padding(horizontal = 16.dp, vertical = 2.dp),
                     contentAlignment = Alignment.Center
