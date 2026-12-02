@@ -242,7 +242,7 @@ fun SmartOkOverlay(
                     }
                     
                     // STEP 3: Continuous drag candidate - near selection or handle
-                    if (hitIndex != null) {
+                    if (hitIndex != null && isSmartOk) {
                         val word = words[hitIndex]
                         val wordBounds = boundsToPx(word.bounds!!, actualViewWidth, actualViewHeight)
                         
@@ -264,21 +264,26 @@ fun SmartOkOverlay(
                         val nearEndHandle = endHandleTip?.let { tip -> (touchPos - tip).getDistance() < 64 * 3 } ?: false
                         
                         if (nearSelection || nearStartHandle || nearEndHandle) {
+                            // Determine which handle
                             val dragHandle = if (nearStartHandle && startHandleTip != null && 
                                 (touchPos.x - startHandleTip.x).absoluteValue < (endHandleTip?.let { touchPos.x - it.x }?.absoluteValue ?: Float.MAX_VALUE)) "start" else "end"
                             
-                            val continueDragOffset = touchPos - if (dragHandle == "start") startHandleTip!! else endHandleTip!!
+                            val continueDragOffset = touchPos - (if (dragHandle == "start") startHandleTip!! else endHandleTip!!)
                             
-                            // Wait for move or lift
+                            // Track move
+                            var moved = false
                             while (true) {
                                 val event2 = awaitPointerEvent()
                                 val change2 = event2.changes.firstOrNull { it.id == down.id } ?: break
                                 if (!change2.pressed) {
-                                    if (!isSmartOk) {
-                                        selection = SelectionState(hitIndex, hitIndex)
-                                        onWordTap(word)
-                                    } else {
-                                        selection = SelectionState(hitIndex, hitIndex)
+                                    if (!moved) {
+                                        // Tap - select word
+                                        if (!isSmartOk) {
+                                            selection = SelectionState(hitIndex, hitIndex)
+                                            onWordTap(word)
+                                        } else {
+                                            selection = SelectionState(hitIndex, hitIndex)
+                                        }
                                     }
                                     break
                                 }
@@ -287,6 +292,7 @@ fun SmartOkOverlay(
                                 val moveDelta = (pos2 - touchPos).getDistance()
                                 if (moveDelta > viewCfg.touchSlop) {
                                     change2.consume()
+                                    moved = true
                                     val target = pos2 - continueDragOffset - Offset(0f, 12.dp.toPx())
                                     
                                     val bestWordIndex = words.groupBy { 
