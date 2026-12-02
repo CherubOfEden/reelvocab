@@ -23,7 +23,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect as ComposeRect
 import androidx.compose.ui.geometry.Size as UiSize
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.ColorFilter
+import app.reelvocab.feature.capture.R
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -259,40 +262,38 @@ fun SmartOkOverlay(
                 }
             }
             
-            // 3. Draw Smart OK Teardrop Handles (Classic Android selection handle: circle + square corner quadrant)
+            // 3. Draw Smart OK Teardrop Handles (Real Teardrop SVG)
             if (isSmartOk && selection.isActive) {
-                val radius = 9.dp.toPx()
+                val handlePainter = painterResource(id = R.drawable.ic_selection_handle)
+                val handleSize = UiSize(24.dp.toPx(), 32.dp.toPx())
+                val handleColorFilter = ColorFilter.tint(colors.accent)
                 
-                // Start handle at bottom-left of first selected word, body below and to LEFT
+                // Start handle: tip at bottom-left of first word
                 words.getOrNull(selection.startIndex)?.bounds?.let { bounds ->
                     val rect = boundsToPx(bounds, actualViewWidth, actualViewHeight)
                     val tipX = rect.left.toFloat()
                     val tipY = rect.bottom.toFloat()
-                    val center = Offset(tipX - radius, tipY + radius)
-                    
-                    drawCircle(color = colors.accent, radius = radius, center = center)
-                    // Square filling the corner quadrant at the tip (top-right of handle shape)
-                    drawRect(
-                        color = colors.accent,
-                        topLeft = Offset(tipX, tipY),
-                        size = UiSize(radius, radius)
-                    )
+                    with(handlePainter) {
+                        draw(
+                            size = handleSize,
+                            topLeft = Offset(tipX - handleSize.width / 2f, tipY),
+                            colorFilter = handleColorFilter
+                        )
+                    }
                 }
                 
-                // End handle at bottom-right of last selected word, body below and to RIGHT
+                // End handle: tip at bottom-right of last word
                 words.getOrNull(selection.endIndex)?.bounds?.let { bounds ->
                     val rect = boundsToPx(bounds, actualViewWidth, actualViewHeight)
                     val tipX = rect.right.toFloat()
                     val tipY = rect.bottom.toFloat()
-                    val center = Offset(tipX + radius, tipY + radius)
-                    
-                    drawCircle(color = colors.accent, radius = radius, center = center)
-                    // Square filling the corner quadrant at the tip (top-left of handle shape)
-                    drawRect(
-                        color = colors.accent,
-                        topLeft = Offset(tipX - radius, tipY),
-                        size = UiSize(radius, radius)
-                    )
+                    with(handlePainter) {
+                        draw(
+                            size = handleSize,
+                            topLeft = Offset(tipX - handleSize.width / 2f, tipY),
+                            colorFilter = handleColorFilter
+                        )
+                    }
                 }
             }
             
