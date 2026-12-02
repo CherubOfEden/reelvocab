@@ -225,6 +225,7 @@ class SmartCaptureActivity : ComponentActivity() {
                     if (state.multiSelection != null) {
                         SaveSelectionSheet(
                             selection = state.multiSelection!!,
+                            multiLoading = state.multiLoading,
                             saving = state.multiSaving,
                             saveError = state.multiError,
                             onDismiss = viewModel::dismissMultiSelection,
