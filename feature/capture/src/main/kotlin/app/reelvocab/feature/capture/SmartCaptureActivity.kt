@@ -80,58 +80,106 @@ class SmartCaptureActivity : ComponentActivity() {
                             .fillMaxSize()
                             .background(Color.Black)
                     ) {
-                        val image = remember(bitmap) { bitmap.asImageBitmap() }
-                        
-                        Image(
-                            bitmap = image,
-                            contentDescription = null,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Fit
-                        )
+                    val viewModel: CaptureViewModel = hiltViewModel()
+                    val state by viewModel.state.collectAsStateWithLifecycle()
 
-                        var ocrResult by remember { mutableStateOf<OcrResult?>(null) }
-                        var loading by remember { mutableStateOf(true) }
+                    Image(
+                        bitmap = image,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Fit
+                    )
 
-                        LaunchedEffect(bitmap) {
-                            try {
-                                val result = ocrEngine.recognize(bitmap)
-                                loading = false
-                                if (result.isEmpty) {
-                                    Toast.makeText(this@SmartCaptureActivity, "No text found", Toast.LENGTH_SHORT).show()
-                                    finish()
-                                } else {
-                                    ocrResult = result
-                                    Log.d("SMARTCAP", "word count=${result.lines.sumOf { it.words.size }}")
-                                }
-                            } catch (e: Exception) {
-                                loading = false
-                                Log.e("SMARTCAP", "OCR error", e)
-                                Toast.makeText(this@SmartCaptureActivity, "OCR failed", Toast.LENGTH_SHORT).show()
+                    var ocrResult by remember { mutableStateOf<OcrResult?>(null) }
+                    var loading by remember { mutableStateOf(true) }
+
+                    LaunchedEffect(bitmap) {
+                        try {
+                            val result = ocrEngine.recognize(bitmap)
+                            loading = false
+                            if (result.isEmpty) {
+                                Toast.makeText(this@SmartCaptureActivity, "No text found", Toast.LENGTH_SHORT).show()
                                 finish()
+                            } else {
+                                ocrResult = result
                             }
+                        } catch (e: Exception) {
+                            loading = false
+                            Log.e("SMARTCAP", "OCR error", e)
+                            Toast.makeText(this@SmartCaptureActivity, "OCR failed", Toast.LENGTH_SHORT).show()
+                            finish()
                         }
+                    }
 
-                        if (loading) {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator(color = ReelTheme.colors.accent)
-                            }
-                        } else if (ocrResult != null) {
-                            SmartSelectionOverlay(
-                                bitmap = bitmap,
-                                result = ocrResult!!,
-                                mode = captureMode,
-                                onCancel = { finish() },
-                                onWordTap = { word ->
-                                    Log.d("SMARTCAP", "tap: $word mode=${if (captureMode == WordCaptureMode.SmartCopy) "COPY" else "OK"}")
-                                },
-                                onConfirm = { words ->
-                                    Log.d("SMARTCAP", "confirm: ${words.joinToString(" ") { it.text }}")
-                                }
-                            )
+                    if (loading) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(color = ReelTheme.colors.accent)
                         }
+                    } else if (ocrResult != null) {
+                        SmartSelectionOverlay(
+                            bitmap = bitmap,
+                            result = ocrResult!!,
+                            mode = captureMode,
+                            onCancel = { finish() },
+                            onWordTap = { word ->
+                                Log.d("SMARTCAP", "tap: $word mode=${if (captureMode == WordCaptureMode.SmartCopy) "COPY" else "OK"}")
+                                if (captureMode == WordCaptureMode.SmartCopy) {
+                                    viewModel.select(word)
+                                }
+                            },
+                            onConfirm = { words ->
+                                Log.d("SMARTCAP", "confirm: ${words.joinToString(" ") { it.text }}")
+                                if (captureMode == WordCaptureMode.SmartOk) {
+                                    viewModel.prepareSelection(words)
+                                }
+                            }
+                        )
+                    }
+                    
+                    if (state.selected != null) {
+                        SaveWordSheet(
+                            word = state.selected!!,
+                            sourceTitle = "Smart Capture",
+                            timestampMs = System.currentTimeMillis(),
+                            preview = state.preview,
+                            previewLoading = state.previewLoading,
+                            saving = state.saving,
+                            saveError = state.saveError,
+                            translation = state.translation,
+                            translationLoading = state.translationLoading,
+                            translationError = state.translationError,
+                            onDismiss = viewModel::dismissSelection,
+                            onTextChange = { viewModel.previewEdited(it, state.selected!!.line) },
+                            onTranslate = viewModel::translate,
+                            onSave = { edited, definition ->
+                                viewModel.save(state.selected!!, edited, definition, "Smart Capture", System.currentTimeMillis()) {
+                                    finish()
+                                }
+                            }
+                        )
+                    }
+                    
+                    if (state.multiSelection != null) {
+                        SaveSelectionSheet(
+                            selection = state.multiSelection!!,
+                            saving = state.multiSaving,
+                            saveError = state.multiError,
+                            onDismiss = viewModel::dismissMultiSelection,
+                            onSave = { editedDefinitions ->
+                                viewModel.saveSelection(
+                                    selection = state.multiSelection!!,
+                                    sourceTitle = "Smart Capture",
+                                    timestampMs = System.currentTimeMillis(),
+                                    editedDefinitions = editedDefinitions
+                                ) {
+                                    finish()
+                                }
+                            }
+                        )
+                    }
                     }
                 }
             }
