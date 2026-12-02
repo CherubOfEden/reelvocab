@@ -1087,6 +1087,12 @@ class CaptureSessionService : Service() {
             }
         }
 
+        fun restoreOverlays(context: Context) {
+            activeInstance?.handler?.post {
+                activeInstance?.restoreOverlays()
+            }
+        }
+
         fun cropOverlayCancelled(context: Context) {
             activeInstance?.handler?.post {
                 activeInstance?.isRecordingModeCrop = false
