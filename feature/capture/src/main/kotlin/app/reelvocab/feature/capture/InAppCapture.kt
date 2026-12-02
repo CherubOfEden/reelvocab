@@ -787,7 +787,7 @@ private fun WordChip(
 }
 
 @Composable
-private fun SaveWordSheet(
+internal fun SaveWordSheet(
     word: CaptureWord,
     sourceTitle: String,
     timestampMs: Long,
@@ -1017,7 +1017,7 @@ private fun SaveWordSheet(
 }
 
 @Composable
-private fun SaveSelectionSheet(
+internal fun SaveSelectionSheet(
     selection: MultiSelection,
     saving: Boolean,
     saveError: Boolean,
