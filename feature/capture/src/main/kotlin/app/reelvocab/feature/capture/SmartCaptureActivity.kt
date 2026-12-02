@@ -157,32 +157,38 @@ class SmartCaptureActivity : ComponentActivity() {
                                 )
                             }
                             
-                            SmartCaptureOverlay(
-                                bitmap = bitmap,
-                                result = ocrResult!!,
-                                mode = captureMode,
-                                isSmartOk = isSmartOk,
-                                viewWidth = displayWidth.toFloat(),
-                                viewHeight = displayHeight.toFloat(),
-                                onCancel = { finish() },
-                                onWordTap = { word ->
-                                    Log.d("SMARTCAP", "tap: ${word.text} mode=${if (captureMode == WordCaptureMode.SmartCopy) "COPY" else "OK"}")
-                                    Toast.makeText(this@SmartCaptureActivity, "tap: ${word.text}", Toast.LENGTH_SHORT).show()
-                                    if (!isSmartOk) {
-                                        // Smart Copy: tap opens the panel immediately
+                            if (isSmartOk) {
+                                SmartOkOverlay(
+                                    bitmap = bitmap,
+                                    result = ocrResult!!,
+                                    mode = captureMode,
+                                    isSmartOk = isSmartOk,
+                                    viewWidth = displayWidth.toFloat(),
+                                    viewHeight = displayHeight.toFloat(),
+                                    onCancel = { finish() },
+                                    onWordTap = { word ->
+                                        Log.d("SMARTCAP", "tap: ${word.text} mode=OK")
+                                        Toast.makeText(this@SmartCaptureActivity, "tap: ${word.text}", Toast.LENGTH_SHORT).show()
+                                    },
+                                    onConfirm = { words ->
+                                        val wordStr = words.joinToString(" ") { w -> w.text }
+                                        Log.d("SMARTCAP", "confirm: $wordStr")
+                                        Toast.makeText(this@SmartCaptureActivity, "sel: $wordStr", Toast.LENGTH_SHORT).show()
+                                        if (words.isNotEmpty()) {
+                                            viewModel.prepareSelection(words)
+                                        }
+                                    }
+                                )
+                            } else {
+                                SmartCopyOverlay(
+                                    bitmap = bitmap,
+                                    result = ocrResult!!,
+                                    onCancel = { finish() },
+                                    onWordSelect = { word ->
                                         viewModel.select(word)
                                     }
-                                },
-                                onConfirm = { words ->
-                                    val wordStr = words.joinToString(" ") { w -> w.text }
-                                    Log.d("SMARTCAP", "confirm: $wordStr")
-                                    Toast.makeText(this@SmartCaptureActivity, "sel: $wordStr", Toast.LENGTH_SHORT).show()
-                                    // Smart OK: OK button pressed
-                                    if (words.isNotEmpty()) {
-                                        viewModel.prepareSelection(words)
-                                    }
-                                }
-                            )
+                                )
+                            }
                         }
                     }
                     
