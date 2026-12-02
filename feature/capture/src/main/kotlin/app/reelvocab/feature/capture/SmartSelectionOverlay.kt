@@ -47,7 +47,7 @@ data class SelectionState(
 }
 
 @Composable
-fun SmartSelectionOverlay(
+fun SmartCaptureOverlay(
     bitmap: Bitmap,
     result: OcrResult,
     mode: WordCaptureMode,

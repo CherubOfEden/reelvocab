@@ -157,7 +157,7 @@ class SmartCaptureActivity : ComponentActivity() {
                                 )
                             }
                             
-                            SmartSelectionOverlay(
+                            SmartCaptureOverlay(
                                 bitmap = bitmap,
                                 result = ocrResult!!,
                                 mode = captureMode,
