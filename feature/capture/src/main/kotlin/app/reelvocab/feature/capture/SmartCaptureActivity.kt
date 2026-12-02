@@ -238,7 +238,7 @@ class SmartCaptureActivity : ComponentActivity() {
                                     }
                                 }
                             },
-                            lookupEnrichment = viewModel::enrichSafely
+                            onLookup = viewModel::enrichSafely
                         )
                     }
                 }
