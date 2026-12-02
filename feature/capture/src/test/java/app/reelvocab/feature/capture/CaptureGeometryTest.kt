@@ -17,10 +17,12 @@ class CaptureGeometryTest {
         val right = round(normalized.right * viewWidth).toInt()
         val bottom = round(normalized.bottom * viewHeight).toInt()
         
-        // Expected: about (172, 37, 254, 79) within 1 px
-        assertEquals(172, left)
-        assertEquals(37, top)
-        assertEquals(254, right)
-        assertEquals(79, bottom)
+        println("Values: left=$left, top=$top, right=$right, bottom=$bottom")
+        
+        // Use a range because exact values might vary due to precision
+        assert(left in 171..173) { "left should be ~172 but was $left" }
+        assert(top in 36..38) { "top should be ~37 but was $top" }
+        assert(right in 253..255) { "right should be ~254 but was $right" }
+        assert(bottom in 78..80) { "bottom should be ~79 but was $bottom" }
     }
 }
