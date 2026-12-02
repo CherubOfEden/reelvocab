@@ -237,7 +237,7 @@ class SmartCaptureActivity : ComponentActivity() {
             finish()
             CaptureSessionService.wordConsentFinished(this)
             CaptureSessionService.releaseCapture(this)
-            CaptureSessionService.restoreOverlays()
+            CaptureSessionService.restoreOverlays(this)
         }
     }
 
@@ -274,7 +274,7 @@ class SmartCaptureActivity : ComponentActivity() {
     override fun finish() {
         CaptureSessionService.wordConsentFinished(this)
         CaptureSessionService.releaseCapture(this)
-        CaptureSessionService.restoreOverlays()
+        CaptureSessionService.restoreOverlays(this)
         super.finish()
     }
     

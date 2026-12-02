@@ -54,6 +54,8 @@ fun SmartCaptureOverlay(
     result: OcrResult,
     mode: WordCaptureMode,
     isSmartOk: Boolean,
+    viewWidth: Float,
+    viewHeight: Float,
     onCancel: () -> Unit,
     onWordTap: (CaptureWord) -> Unit,
     onConfirm: (List<CaptureWord>) -> Unit,
