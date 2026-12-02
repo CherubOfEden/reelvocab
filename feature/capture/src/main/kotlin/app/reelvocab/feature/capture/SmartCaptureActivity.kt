@@ -3,14 +3,13 @@ package app.reelvocab.feature.capture
 import android.app.AlertDialog
 import android.content.ClipData
 import android.content.Context
-import android.content.pm.PackageManager
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.util.Log
 import android.widget.Toast
-import android.content.Intent
-import android.view.HapticFeedbackConstants
+import android.view.WindowInsetsControllerCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -27,6 +26,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.reelvocab.core.designsystem.theme.ReelTheme
@@ -74,6 +74,7 @@ class SmartCaptureActivity : ComponentActivity() {
             }
             val modeStr = intent.getStringExtra(EXTRA_MODE)
             captureMode = WordCaptureMode.fromStorage(modeStr) ?: WordCaptureMode.SmartCopy
+            val isSmartOk = captureMode == WordCaptureMode.SmartOk
 
             bitmap = BitmapFactory.decodeFile(imagePath) ?: run {
                 Log.e("SMARTCAP", "Failed to load bitmap")
@@ -81,7 +82,18 @@ class SmartCaptureActivity : ComponentActivity() {
                 return
             }
 
-            Log.d("SMARTCAP", "mode=$captureMode bitmap size=${bitmap.width}x${bitmap.height}")
+            // Get real display size
+            val displayWidth = resources.displayMetrics.widthPixels
+            val displayHeight = resources.displayMetrics.heightPixels
+
+            Log.d("SMARTCAP", "mode=$captureMode bitmap=${bitmap.width}x${bitmap.height}, view=${displayWidth}x${displayHeight}")
+
+            // Full-screen edge-to-edge setup
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+            val insetsController = WindowInsetsControllerCompat(window, window.decorView)
+            insetsController.isAppearanceLightStatusBars = false
+            insetsController.isAppearanceLightNavigationBars = false
+            window.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
 
             setContent {
                 ReelTheme {
@@ -110,12 +122,23 @@ class SmartCaptureActivity : ComponentActivity() {
                                 bitmap = image,
                                 contentDescription = null,
                                 modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Fit
+                                contentScale = ContentScale.FillBounds
                             )
                         }
 
                         var ocrResult by remember { mutableStateOf<OcrResult?>(null) }
                         var loading by remember { mutableStateOf(true) }
+
+                        // Debug toast on overlay open
+                        LaunchedEffect(ocrResult) {
+                            if (ocrResult != null) {
+                                Toast.makeText(
+                                    this@SmartCaptureActivity,
+                                    "mode=${if (isSmartOk) "OK" else "COPY"} words=${ocrResult!!.lines.sumOf { it.words.size }} view=${displayWidth}x${displayHeight} bitmap=${bitmap.width}x${bitmap.height}",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
 
                         LaunchedEffect(bitmap) {
                             try {
@@ -148,16 +171,23 @@ class SmartCaptureActivity : ComponentActivity() {
                                 bitmap = bitmap,
                                 result = ocrResult!!,
                                 mode = captureMode,
+                                isSmartOk = isSmartOk,
+                                viewWidth = displayWidth.toFloat(),
+                                viewHeight = displayHeight.toFloat(),
                                 onCancel = { finish() },
                                 onWordTap = { word ->
                                     Log.d("SMARTCAP", "tap: $word mode=${if (captureMode == WordCaptureMode.SmartCopy) "COPY" else "OK"}")
-                                    if (captureMode == WordCaptureMode.SmartCopy) {
+                                    Toast.makeText(this@SmartCaptureActivity, "tap: ${word.text}", Toast.LENGTH_SHORT).show()
+                                    if (!isSmartOk) {
+                                        // Smart Copy: tap opens the panel immediately
                                         viewModel.select(word)
                                     }
                                 },
                                 onConfirm = { words ->
                                     Log.d("SMARTCAP", "confirm: ${words.joinToString(" ") { it.text }}")
-                                    if (captureMode == WordCaptureMode.SmartOk) {
+                                    Toast.makeText(this@SmartCaptureActivity, "sel: ${words.joinToString(" ") { it.text }}", Toast.LENGTH_SHORT).show()
+                                    // Smart OK: OK button pressed
+                                    if (words.isNotEmpty()) {
                                         viewModel.prepareSelection(words)
                                     }
                                 }
@@ -165,6 +195,7 @@ class SmartCaptureActivity : ComponentActivity() {
                         }
                         
                         if (state.selected != null) {
+                            Log.d("SMARTCAP", "panel: ${state.selected!!.text}")
                             SaveWordSheet(
                                 word = state.selected!!,
                                 sourceTitle = "Smart Capture",
@@ -209,12 +240,10 @@ class SmartCaptureActivity : ComponentActivity() {
                 }
             }
 
-            // Removed premature recycle - bitmap will be recycled in onDestroy
         } catch (e: Throwable) {
             Log.e("SMARTCAP", "Activity crash", e)
             showCrashDialog(e)
             finish()
-            // Restore the bubble service
             CaptureSessionService.wordConsentFinished(this)
             CaptureSessionService.releaseCapture(this)
         }
@@ -231,7 +260,6 @@ class SmartCaptureActivity : ComponentActivity() {
             .putString("crash_file_name", crashFile.name)
             .apply()
             
-        // Show dialog on next launch or immediately if we can
         runOnUiThread {
             val crashLog = crashFile.readText()
             AlertDialog.Builder(this)
