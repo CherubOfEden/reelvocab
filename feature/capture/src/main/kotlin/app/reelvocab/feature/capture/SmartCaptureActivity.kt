@@ -84,6 +84,7 @@ class SmartCaptureActivity : ComponentActivity() {
                     ) {
                     val viewModel: CaptureViewModel = hiltViewModel()
                     val state by viewModel.state.collectAsStateWithLifecycle()
+                    val image = remember(bitmap) { bitmap.asImageBitmap() }
 
                     Image(
                         bitmap = image,
