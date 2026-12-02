@@ -34,9 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import app.reelvocab.core.designsystem.theme.ReelTheme
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.pow
+import kotlin.math.abs
 import kotlin.math.sqrt
 
 data class SelectionState(
@@ -74,25 +72,26 @@ fun SmartOkOverlay(
     var lastTouchPos by remember { mutableStateOf<Offset?>(null) }
     var lastTouchResult by remember { mutableStateOf("none") }
     
-    // Scale and positioning calculations based on actual viewSize and bitmap size
-    val viewWidth = if (viewSize.width > 0) viewSize.width.toFloat() else 1f
-    val viewHeight = if (viewSize.height > 0) viewSize.height.toFloat() else 1f
+    // Use view dimensions directly since bounds are normalized (0-1)
+    val actualViewWidth = if (viewSize.width > 0) viewSize.width.toFloat() else viewWidth
+    val actualViewHeight = if (viewSize.height > 0) viewSize.height.toFloat() else viewHeight
     
-    val scaleX = viewWidth / bitmap.width
-    val scaleY = viewHeight / bitmap.height
+    // Scale factors: viewWidth directly since bounds are normalized (0-1)
+    val scaleW = actualViewWidth
+    val scaleH = actualViewHeight
     
     // Auto-select center word initially
     LaunchedEffect(words, viewSize) {
         if (viewSize.width > 0 && words.isNotEmpty()) {
-            val centerX = viewWidth / 2f
-            val centerY = viewHeight / 2f
+            val centerX = actualViewWidth / 2f
+            val centerY = actualViewHeight / 2f
             var nearestIndex = 0
             var nearestDist = Float.MAX_VALUE
             
             for (i in words.indices) {
                 val bounds = words[i].bounds ?: continue
-                val wordCenterX = (bounds.left + bounds.right) / 2f * scaleX
-                val wordCenterY = (bounds.top + bounds.bottom) / 2f * scaleY
+                val wordCenterX = (bounds.left + bounds.right) / 2f * scaleW
+                val wordCenterY = (bounds.top + bounds.bottom) / 2f * scaleH
                 val dist = sqrt((wordCenterX - centerX).pow(2) + (wordCenterY - centerY).pow(2))
                 if (dist < nearestDist) {
                     nearestDist = dist
@@ -125,14 +124,13 @@ fun SmartOkOverlay(
         // Unified Canvas for selection highlight, debug overlays, and handles
         Canvas(modifier = Modifier
             .fillMaxSize()
-            .pointerInput(words, isSmartOk, viewWidth, viewHeight, scaleX, scaleY) {
+            .pointerInput(words, isSmartOk, actualViewWidth, actualViewHeight) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     val touchPos = down.position
                     lastTouchPos = touchPos
                     
-                    val imageRect = ComposeRect(0f, 0f, viewWidth, viewHeight)
-                    val hitIndex = findWordAt(touchPos, words, scaleX, scaleY, imageRect)
+                    val hitIndex = findWordAt(touchPos, words, scaleW, scaleH)
                     
                     lastTouchResult = if (hitIndex != null) words[hitIndex].text else "none"
                     Toast.makeText(context, "touch ${touchPos.x.toInt()},${touchPos.y.toInt()} -> $lastTouchResult", Toast.LENGTH_SHORT).show()
@@ -159,8 +157,7 @@ fun SmartOkOverlay(
                             change.consume()
                             
                             val shiftedPos = Offset(change.position.x, change.position.y - 24.dp.toPx())
-                            val imageRectCurrent = ComposeRect(0f, 0f, viewWidth, viewHeight)
-                            findWordAt(shiftedPos, words, scaleX, scaleY, imageRectCurrent)?.let { wordIndex ->
+                            findWordAt(shiftedPos, words, scaleW, scaleH)?.let { wordIndex ->
                                 val newStart = min(selection.startIndex, wordIndex)
                                 val newEnd = max(selection.endIndex, wordIndex)
                                 selection = selection.update(newStart, newEnd)
@@ -170,12 +167,10 @@ fun SmartOkOverlay(
                 }
             }
         ) {
-            val imageRect = ComposeRect(0f, 0f, size.width, size.height)
-            
             // 1. Draw Debug Red Outlines for every word's screen box
             for (word in words) {
                 word.bounds?.let { bounds ->
-                    val rect = boundsToPx(bounds, scaleX, scaleY, imageRect)
+                    val rect = boundsToPx(bounds, actualViewWidth, actualViewHeight)
                     drawRect(
                         color = Color.Red.copy(alpha = 0.5f),
                         topLeft = Offset(rect.left.toFloat(), rect.top.toFloat()),
@@ -190,7 +185,7 @@ fun SmartOkOverlay(
                 for (i in selection.startIndex..selection.endIndex) {
                     if (i in words.indices) {
                         words[i].bounds?.let { bounds ->
-                            val rect = boundsToPx(bounds, scaleX, scaleY, imageRect)
+                            val rect = boundsToPx(bounds, actualViewWidth, actualViewHeight)
                             drawRect(
                                 color = colors.accent.copy(alpha = 0.35f),
                                 topLeft = Offset(rect.left.toFloat(), rect.top.toFloat()),
@@ -211,11 +206,11 @@ fun SmartOkOverlay(
             if (isSmartOk && selection.isActive) {
                 val handleRadius = 10.dp.toPx()
                 words.getOrNull(selection.startIndex)?.bounds?.let { bounds ->
-                    val rect = boundsToPx(bounds, scaleX, scaleY, imageRect)
+                    val rect = boundsToPx(bounds, actualViewWidth, actualViewHeight)
                     drawCircle(color = colors.accent, radius = handleRadius, center = Offset(rect.left.toFloat(), rect.bottom.toFloat()))
                 }
                 words.getOrNull(selection.endIndex)?.bounds?.let { bounds ->
-                    val rect = boundsToPx(bounds, scaleX, scaleY, imageRect)
+                    val rect = boundsToPx(bounds, actualViewWidth, actualViewHeight)
                     drawCircle(color = colors.accent, radius = handleRadius, center = Offset(rect.right.toFloat(), rect.bottom.toFloat()))
                 }
             }
@@ -282,47 +277,47 @@ fun SmartOkOverlay(
     }
 }
 
-private fun boundsToPx(bounds: RectF, scaleX: Float, scaleY: Float, imageRect: ComposeRect): android.graphics.Rect {
+private fun boundsToPx(bounds: RectF, viewWidth: Float, viewHeight: Float): android.graphics.Rect {
     return android.graphics.Rect(
-        (imageRect.left + bounds.left * scaleX).toInt(),
-        (imageRect.top + bounds.top * scaleY).toInt(),
-        (imageRect.left + bounds.right * scaleX).toInt(),
-        (imageRect.top + bounds.bottom * scaleY).toInt(),
+        (bounds.left * viewWidth).toInt(),
+        (bounds.top * viewHeight).toInt(),
+        (bounds.right * viewWidth).toInt(),
+        (bounds.bottom * viewHeight).toInt(),
     )
 }
 
-private fun findWordAt(position: Offset, words: List<CaptureWord>, scaleX: Float, scaleY: Float, imageRect: ComposeRect): Int? {
-    // (a) Inflated box check (6dp inflation)
-    val inflationPx = 6 * 3 // approximate px
+private fun findWordAt(position: Offset, words: List<CaptureWord>, viewWidth: Float, viewHeight: Float): Int? {
+    // (a) Inflated box check (8dp inflation for Smart Copy, 6dp for OK - using 8dp for consistency)
+    val dilationPx = 8 * 3
     for (i in words.indices) {
         val word = words[i]
         val bounds = word.bounds ?: continue
-        val rect = boundsToPx(bounds, scaleX, scaleY, imageRect)
+        val rect = boundsToPx(bounds, viewWidth, viewHeight)
         val inflated = android.graphics.Rect(
-            rect.left - inflationPx,
-            rect.top - inflationPx,
-            rect.right + inflationPx,
-            rect.bottom + inflationPx
+            rect.left - dilationPx,
+            rect.top - dilationPx,
+            rect.right + dilationPx,
+            rect.bottom + dilationPx
         )
         if (inflated.contains(position.x.toInt(), position.y.toInt())) {
             return i
         }
     }
     
-    // (b) Nearest word center within 28dp (vertical weight double)
+    // (b) Nearest word center within 36dp (vertical weight double)
     var closestIndex: Int? = null
     var minScore = Float.MAX_VALUE
-    val thresholdPx = 28 * 3
+    val thresholdPx = 36 * 3
     
     for (i in words.indices) {
         val word = words[i]
         val bounds = word.bounds ?: continue
-        val rect = boundsToPx(bounds, scaleX, scaleY, imageRect)
+        val rect = boundsToPx(bounds, viewWidth, viewHeight)
         val centerX = rect.centerX().toFloat()
         val centerY = rect.centerY().toFloat()
         
-        val dx = kotlin.math.abs(position.x - centerX)
-        val dy = kotlin.math.abs(position.y - centerY) * 2f // vertical weight double
+        val dx = abs(position.x - centerX)
+        val dy = abs(position.y - centerY) * 2f // vertical weight double
         val score = sqrt(dx * dx + dy * dy)
         
         if (score < thresholdPx && score < minScore) {

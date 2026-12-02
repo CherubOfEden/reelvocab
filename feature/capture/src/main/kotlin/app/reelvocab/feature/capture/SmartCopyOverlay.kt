@@ -62,8 +62,9 @@ fun SmartCopyOverlay(
     val viewWidth = if (viewSize.width > 0) viewSize.width.toFloat() else 1f
     val viewHeight = if (viewSize.height > 0) viewSize.height.toFloat() else 1f
     
-    val scaleX = viewWidth / bitmap.width
-    val scaleY = viewHeight / bitmap.height
+    // Use view dimensions directly since bounds are normalized (0-1)
+    val scaleX = viewWidth 
+    val scaleY = viewHeight
     
     // Auto-select nearest word to screen center initially as indicator
     LaunchedEffect(words, viewSize) {
@@ -101,7 +102,10 @@ fun SmartCopyOverlay(
             .onSizeChanged { viewSize = it }
     ) {
         // Debug diagnostic text at top
-        val firstBoxStr = words.firstOrNull()?.bounds?.let { "[${it.left},${it.top},${it.right},${it.bottom}] -> [${(it.left * scaleX).toInt()},${(it.top * scaleY).toInt()},${(it.right * scaleX).toInt()},${(it.bottom * scaleY).toInt()}]" } ?: "none"
+        val firstBoxStr = words.firstOrNull()?.bounds?.let { 
+            val r = boundsToPx(it, viewWidth, viewHeight)
+            "[${it.left},${it.top},${it.right},${it.bottom}] -> [${r.left},${r.top},${r.right},${r.bottom}]"
+        } ?: "none"
         
         Column(modifier = Modifier.padding(top = 40.dp, start = 16.dp).zIndex(2f)) {
             Text(
@@ -119,8 +123,7 @@ fun SmartCopyOverlay(
                     detectTapGestures(
                         onTap = { offset ->
                             lastTouchPos = offset
-                            val imageRect = ComposeRect(0f, 0f, viewWidth, viewHeight)
-                            val hitIndex = findSmartCopyWordAt(offset, words, scaleX, scaleY, imageRect)
+                            val hitIndex = findSmartCopyWordAt(offset, words, scaleX, scaleY)
                             
                             lastTouchResult = if (hitIndex != null) words[hitIndex].text else "none"
                             Toast.makeText(context, "tap ${offset.x.toInt()},${offset.y.toInt()} -> $lastTouchResult", Toast.LENGTH_SHORT).show()
@@ -138,12 +141,10 @@ fun SmartCopyOverlay(
                 }
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val imageRect = ComposeRect(0f, 0f, size.width, size.height)
-                
                 // 1. Draw Red Outline for every word's screen box
                 for (word in words) {
                     word.bounds?.let { bounds ->
-                        val rect = boundsToPx(bounds, scaleX, scaleY, imageRect)
+                        val rect = boundsToPx(bounds, size.width, size.height)
                         drawRect(
                             color = Color.Red.copy(alpha = 0.6f),
                             topLeft = Offset(rect.left.toFloat(), rect.top.toFloat()),
@@ -156,7 +157,7 @@ fun SmartCopyOverlay(
                 // 2. Draw Selection Highlight (Bronze ~35% alpha, rounded corners)
                 selectedIndex?.let { idx ->
                     words.getOrNull(idx)?.bounds?.let { bounds ->
-                        val rect = boundsToPx(bounds, scaleX, scaleY, imageRect)
+                        val rect = boundsToPx(bounds, size.width, size.height)
                         drawRoundRect(
                             color = colors.accent.copy(alpha = 0.35f),
                             topLeft = Offset(rect.left.toFloat(), rect.top.toFloat()),
@@ -209,27 +210,27 @@ fun SmartCopyOverlay(
     }
 }
 
-private fun boundsToPx(bounds: RectF, scaleX: Float, scaleY: Float, imageRect: ComposeRect): android.graphics.Rect {
+private fun boundsToPx(bounds: RectF, viewWidth: Float, viewHeight: Float): android.graphics.Rect {
     return android.graphics.Rect(
-        (imageRect.left + bounds.left * scaleX).toInt(),
-        (imageRect.top + bounds.top * scaleY).toInt(),
-        (imageRect.left + bounds.right * scaleX).toInt(),
-        (imageRect.top + bounds.bottom * scaleY).toInt(),
+        (bounds.left * viewWidth).toInt(),
+        (bounds.top * viewHeight).toInt(),
+        (bounds.right * viewWidth).toInt(),
+        (bounds.bottom * viewHeight).toInt(),
     )
 }
 
-private fun findSmartCopyWordAt(position: Offset, words: List<CaptureWord>, scaleX: Float, scaleY: Float, imageRect: ComposeRect): Int? {
+private fun findSmartCopyWordAt(position: Offset, words: List<CaptureWord>, viewWidth: Float, viewHeight: Float): Int? {
     // (a) Inflated box check (8dp inflation)
-    val inflationPx = 8 * 3
+    val dilationPx = 8 * 3
     for (i in words.indices) {
         val word = words[i]
         val bounds = word.bounds ?: continue
-        val rect = boundsToPx(bounds, scaleX, scaleY, imageRect)
+        val rect = boundsToPx(bounds, viewWidth, viewHeight)
         val inflated = android.graphics.Rect(
-            rect.left - inflationPx,
-            rect.top - inflationPx,
-            rect.right + inflationPx,
-            rect.bottom + inflationPx
+            rect.left - dilationPx,
+            rect.top - dilationPx,
+            rect.right + dilationPx,
+            rect.bottom + dilationPx
         )
         if (inflated.contains(position.x.toInt(), position.y.toInt())) {
             return i
@@ -244,7 +245,7 @@ private fun findSmartCopyWordAt(position: Offset, words: List<CaptureWord>, scal
     for (i in words.indices) {
         val word = words[i]
         val bounds = word.bounds ?: continue
-        val rect = boundsToPx(bounds, scaleX, scaleY, imageRect)
+        val rect = boundsToPx(bounds, viewWidth, viewHeight)
         val centerX = rect.centerX().toFloat()
         val centerY = rect.centerY().toFloat()
         
