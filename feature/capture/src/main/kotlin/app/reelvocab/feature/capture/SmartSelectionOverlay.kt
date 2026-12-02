@@ -1,7 +1,6 @@
 package app.reelvocab.feature.capture
 
 import android.graphics.Bitmap
-import android.graphics.HapticFeedbackConstants
 import android.graphics.Rect
 import android.graphics.RectF
 import android.os.VibrationEffect
@@ -31,18 +30,14 @@ import kotlin.math.min
 
 data class SelectionState(
     val startIndex: Int = 0,
-    val endIndex: Int = 0,
-    val isDragging: Boolean = false,
-    val draggingFromStart: Boolean = false
+    val endIndex: Int = 0
 ) {
     init {
         Log.d("SMARTCAP", "SelectionState(startIndex=$startIndex, endIndex=$endIndex)")
     }
 
-    val isActive: Boolean get() = startIndex <= endIndex && startIndex >= 0 && endIndex >= startIndex
+    val isActive: Boolean get() = startIndex <= endIndex && startIndex >= 0
     fun update(start: Int, end: Int): SelectionState = copy(startIndex = start.coerceAtLeast(0), endIndex = end.coerceAtLeast(start))
-    fun updateStart(newStart: Int): SelectionState = copy(startIndex = min(newStart, endIndex), endIndex = endIndex)
-    fun updateEnd(newEnd: Int): SelectionState = copy(startIndex = startIndex, endIndex = max(newEnd, startIndex))
 }
 
 @Composable
@@ -59,23 +54,16 @@ fun SmartSelectionOverlay(
     val vibrator = context.getSystemService(android.content.Context.VIBRATOR_SERVICE) as Vibrator
     
     val words = remember(result) { result.lines.flatMap { it.allWords.filter { it.bounds != null } } }
-    var selection by remember(words) { mutableStateOf(SelectionState()) }
-    var showStartHandle by remember(words) { mutableStateOf(false) }
-    var showEndHandle by remember(words) { mutableStateOf(false) }
+    var selection by remember(words) { mutableStateOf(SelectionState(0, 0)) }
     var longPressDetected by remember { mutableStateOf(false) }
     
-    // Auto-select word nearest screen center on open
     LaunchedEffect(words) {
-        // Find nearest word to screen center - will be set when canvas size is known
-        // For now, start with first word selected
         if (words.isNotEmpty()) {
-            selection = selection.update(0, 0)
-            showStartHandle = true
-            showEndHandle = true
+            selection = SelectionState(0, 0)
         }
     }
     
-    Log.d("SMARTCAP", "Overlay with ${words.size} words, mode=$mode, initial selection: ${selection.startIndex}-${selection.endIndex}")
+    Log.d("SMARTCAP", "Overlay with ${words.size} words, mode=$mode")
     
     Box(modifier = Modifier.fillMaxSize()) {
         val imageRectHolder = remember(bitmap) { mutableStateOf<ComposeRect?>(null) }
@@ -90,32 +78,21 @@ fun SmartSelectionOverlay(
                     imageRectHolder.value?.let { imageRect ->
                         findWordAt(down.position, words, imageRect)?.let { wordIndex ->
                             val word = words[wordIndex]
-                            
-                            // Check if long-press for haptic and start dragging
                             val pressDuration = System.currentTimeMillis() - tapStartTime
                             
                             if (pressDuration >= 500L) {
-                                // Long-press: haptic, select word, start draggable selection
                                 vibrator.vibrate(VibrationEffect.createOneShot(20, VibrationEffect.DEFAULT_AMPLITUDE))
-                                
-                                // Set selection to just this word and enable dragging
-                                selection = selection.update(wordIndex, wordIndex)
-                                showStartHandle = true
-                                showEndHandle = true
+                                selection = SelectionState(wordIndex, wordIndex)
                                 longPressDetected = true
                             }
                             
-                            // Simple tap (< 300ms, no long press)
                             if (pressDuration < 300 && !longPressDetected) {
                                 onWordTap(word)
-                                selection = selection.update(wordIndex, wordIndex)
-                                showStartHandle = true
-                                showEndHandle = true
+                                selection = SelectionState(wordIndex, wordIndex)
                             }
                         }
                     }
                     
-                    // Handle drag for extending selection
                     while (true) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
@@ -125,15 +102,13 @@ fun SmartSelectionOverlay(
                         }
                         change.consume()
                         
-                        // Hit-test at finger position shifted UP by 24dp
                         val shiftedPosition = Offset(down.position.x, down.position.y - 24.dp.toPx())
-                        
                         imageRectHolder.value?.let { imageRect ->
                             findWordAt(shiftedPosition, words, imageRect)?.let { wordIndex ->
                                 if (longPressDetected) {
                                     val newStart = min(selection.startIndex, wordIndex)
                                     val newEnd = max(selection.endIndex, wordIndex)
-                                    selection = selection.update(newStart, newEnd)
+                                    selection = SelectionState(newStart, newEnd)
                                 }
                             }
                         }
@@ -141,30 +116,27 @@ fun SmartSelectionOverlay(
                 }
             }
         ) {
-            // Size in Canvas is IntSize, we need to convert to Size
-            val canvasSize = Size(size.width, size.height)
-            imageRectHolder.value = calculateImageRect(canvasSize, bitmap.width, bitmap.height)
-            val imageRect = imageRectHolder.value!!
+            val canvasSize = UiSize(size.width, size.height)
+            val imageRect = calculateImageRect(canvasSize, bitmap.width, bitmap.height)
+            imageRectHolder.value = imageRect
             
-            // Calculate handle positions
-            var startHandlePos by remember { mutableStateOf<Offset?>(null) }
-            var endHandlePos by remember { mutableStateOf<Offset?>(null) }
+            var startHandlePos: Offset? = null
+            var endHandlePos: Offset? = null
             
             if (selection.isActive && words.isNotEmpty()) {
                 val startWord = words.getOrNull(selection.startIndex)
                 val endWord = words.getOrNull(selection.endIndex)
                 
-                startWord.bounds?.let { bounds ->
+                startWord?.bounds?.let { bounds ->
                     val rect = boundsToPx(bounds, imageRect)
                     startHandlePos = Offset(rect.left.toFloat(), rect.bottom.toFloat())
                 }
-                endWord.bounds?.let { bounds ->
+                endWord?.bounds?.let { bounds ->
                     val rect = boundsToPx(bounds, imageRect)
                     endHandlePos = Offset(rect.right.toFloat(), rect.bottom.toFloat())
                 }
             }
             
-            // Draw selection highlight
             if (selection.isActive) {
                 for (i in selection.startIndex..selection.endIndex) {
                     if (i in words.indices) {
@@ -186,22 +158,12 @@ fun SmartSelectionOverlay(
                 }
             }
             
-            // Draw teardrop handles (brown/bronze colored circles)
             val handleRadius = 10.dp.toPx()
-            
             startHandlePos?.let { pos ->
-                drawCircle(
-                    color = colors.accent,
-                    radius = handleRadius,
-                    center = pos
-                )
+                drawCircle(color = colors.accent, radius = handleRadius, center = pos)
             }
             endHandlePos?.let { pos ->
-                drawCircle(
-                    color = colors.accent,
-                    radius = handleRadius,
-                    center = pos
-                )
+                drawCircle(color = colors.accent, radius = handleRadius, center = pos)
             }
         }
         
@@ -230,8 +192,8 @@ private fun calculateImageRect(container: UiSize, imageWidth: Int, imageHeight: 
     return ComposeRect(offsetX, offsetY, offsetX + w, offsetY + h)
 }
 
-private fun boundsToPx(bounds: RectF, imageRect: ComposeRect): android.graphics.Rect {
-    return android.graphics.Rect(
+private fun boundsToPx(bounds: RectF, imageRect: ComposeRect): Rect {
+    return Rect(
         (imageRect.left + bounds.left * imageRect.width).toInt(),
         (imageRect.top + bounds.top * imageRect.height).toInt(),
         (imageRect.left + bounds.right * imageRect.width).toInt(),
