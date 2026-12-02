@@ -282,6 +282,8 @@ class SmartCaptureActivity : ComponentActivity() {
         CaptureSessionService.releaseCapture(this)
         CaptureSessionService.restoreOverlays(this)
         super.finish()
+        finishAndRemoveTask()
+        overridePendingTransition(0, 0)
     }
     
     override fun onDestroy() {
