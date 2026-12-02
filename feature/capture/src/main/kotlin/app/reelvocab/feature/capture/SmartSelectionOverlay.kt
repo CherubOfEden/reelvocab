@@ -1,7 +1,6 @@
 package app.reelvocab.feature.capture
 
 import android.graphics.Bitmap
-import android.graphics.HapticFeedbackConstants
 import android.graphics.Rect
 import android.graphics.RectF
 import android.os.VibrationEffect
@@ -71,7 +70,7 @@ fun SmartSelectionOverlay(
         val allWords = result.lines.flatMap { it.allWords.filter { it.bounds != null } }
         // Sort by bounding box center Y then X for proper reading order
         allWords.sortedBy { word -> 
-            val bounds = word.bounds ?: return@sorted 0f
+            val bounds = word.bounds ?: return@sortedBy 0f
             bounds.centerY() to bounds.centerX()
         }
     }
@@ -245,7 +244,7 @@ fun SmartSelectionOverlay(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(
                     modifier = Modifier
-                        .background(Color(copy(0xFF404040.toInt())), RoundedCornerShape(16.dp))
+                        .background(Color(0xFF404040), RoundedCornerShape(16.dp))
                         .border(1.dp, colors.accent, RoundedCornerShape(16.dp))
                         .padding(horizontal = 16.dp, vertical = 2.dp),
                     contentAlignment = Alignment.Center
