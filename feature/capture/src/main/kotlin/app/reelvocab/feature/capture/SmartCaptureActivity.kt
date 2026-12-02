@@ -174,8 +174,9 @@ class SmartCaptureActivity : ComponentActivity() {
                                     }
                                 },
                                 onConfirm = { words ->
-                                    Log.d("SMARTCAP", "confirm: ${words.joinToString(" ") { w -> w.text }}")
-                                    Toast.makeText(this@SmartCaptureActivity, "sel: ${words.joinToString(" ") { w -> w.text }}", Toast.LENGTH_SHORT).show()
+                                    val wordStr = words.joinToString(" ") { w -> w.text }
+                                    Log.d("SMARTCAP", "confirm: $wordStr")
+                                    Toast.makeText(this@SmartCaptureActivity, "sel: $wordStr", Toast.LENGTH_SHORT).show()
                                     // Smart OK: OK button pressed
                                     if (words.isNotEmpty()) {
                                         viewModel.prepareSelection(words)
