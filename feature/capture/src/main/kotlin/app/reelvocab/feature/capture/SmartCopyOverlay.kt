@@ -212,10 +212,10 @@ fun SmartCopyOverlay(
 
 private fun boundsToPx(bounds: RectF, viewWidth: Float, viewHeight: Float): android.graphics.Rect {
     return android.graphics.Rect(
-        (bounds.left * viewWidth).toInt(),
-        (bounds.top * viewHeight).toInt(),
-        (bounds.right * viewWidth).toInt(),
-        (bounds.bottom * viewHeight).toInt(),
+        kotlin.math.round(bounds.left * viewWidth).toInt(),
+        kotlin.math.round(bounds.top * viewHeight).toInt(),
+        kotlin.math.round(bounds.right * viewWidth).toInt(),
+        kotlin.math.round(bounds.bottom * viewHeight).toInt(),
     )
 }
 
