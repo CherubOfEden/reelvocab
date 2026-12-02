@@ -25,6 +25,7 @@ import androidx.compose.ui.geometry.Size as UiSize
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.awaitPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -37,7 +38,6 @@ import app.reelvocab.core.designsystem.theme.ReelTheme
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.pow
 import kotlin.math.sqrt
 
 data class SelectionState(
@@ -95,7 +95,7 @@ fun SmartOkOverlay(
                 val bounds = words[i].bounds ?: continue
                 val wordCenterX = (bounds.left + bounds.right) / 2f * scaleW
                 val wordCenterY = (bounds.top + bounds.bottom) / 2f * scaleH
-                val dist = sqrt((wordCenterX - centerX).pow(2) + (wordCenterY - centerY).pow(2))
+                val dist = kotlin.math.sqrt((wordCenterX - centerX).pow(2) + (wordCenterY - centerY).pow(2))
                 if (dist < nearestDist) {
                     nearestDist = dist
                     nearestIndex = i
@@ -136,7 +136,9 @@ fun SmartOkOverlay(
                     val hitIndex = findWordAt(touchPos, words, scaleW, scaleH)
                     
                     lastTouchResult = if (hitIndex != null) words[hitIndex].text else "none"
-                    Toast.makeText(context, "touch ${touchPos.x.toInt()},${touchPos.y.toInt()} -> $lastTouchResult", Toast.LENGTH_SHORT).show()
+                    if (SmartCapConfig.SMARTCAP_DEBUG) {
+                        Toast.makeText(context, "touch ${touchPos.x.toInt()},${touchPos.y.toInt()} -> $lastTouchResult", Toast.LENGTH_SHORT).show()
+                    }
                     Log.d("SMARTCAP", "touch ${touchPos.x},${touchPos.y} -> $lastTouchResult")
                     
                     if (hitIndex != null) {
@@ -152,7 +154,7 @@ fun SmartOkOverlay(
                     }
                     
                     if (isSmartOk) {
-                        // Drag handling for Smart OK
+                        // Drag handling for Smart OK (TODO: replace with handle-only drag in future round)
                         while (true) {
                             val event = awaitPointerEvent()
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
@@ -170,16 +172,18 @@ fun SmartOkOverlay(
                 }
             }
         ) {
-            // 1. Draw Debug Red Outlines for every word's screen box
-            for (word in words) {
-                word.bounds?.let { bounds ->
-                    val rect = boundsToPx(bounds, actualViewWidth, actualViewHeight)
-                    drawRect(
-                        color = Color.Red.copy(alpha = 0.5f),
-                        topLeft = Offset(rect.left.toFloat(), rect.top.toFloat()),
-                        size = UiSize(rect.width().toFloat(), rect.height().toFloat()),
-                        style = Stroke(width = 1.dp.toPx())
-                    )
+            // Debug Red Outlines (only if SMARTCAP_DEBUG is true)
+            if (SmartCapConfig.SMARTCAP_DEBUG) {
+                for (word in words) {
+                    word.bounds?.let { bounds ->
+                        val rect = boundsToPx(bounds, actualViewWidth, actualViewHeight)
+                        drawRect(
+                            color = Color.Red.copy(alpha = 0.5f),
+                            topLeft = Offset(rect.left.toFloat(), rect.top.toFloat()),
+                            size = UiSize(rect.width().toFloat(), rect.height().toFloat()),
+                            style = Stroke(width = 1.dp.toPx())
+                        )
+                    }
                 }
             }
             
@@ -218,9 +222,11 @@ fun SmartOkOverlay(
                 }
             }
             
-            // 4. Draw Green Dot at last touch position
-            lastTouchPos?.let { pos ->
-                drawCircle(color = Color.Green, radius = 6.dp.toPx(), center = pos)
+            // 4. Draw Green Dot at last touch position (only if SMARTCAP_DEBUG is true)
+            if (SmartCapConfig.SMARTCAP_DEBUG) {
+                lastTouchPos?.let { pos ->
+                    drawCircle(color = Color.Green, radius = 6.dp.toPx(), center = pos)
+                }
             }
         }
         

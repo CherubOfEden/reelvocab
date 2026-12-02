@@ -103,9 +103,9 @@ class SmartCaptureActivity : ComponentActivity() {
                     val viewModel: CaptureViewModel = hiltViewModel()
                     val state by viewModel.state.collectAsStateWithLifecycle()
 
-                    // Debug toast on overlay open
+                    // Debug toast on overlay open (only if SMARTCAP_DEBUG is true)
                     LaunchedEffect(ocrResult) {
-                        if (ocrResult != null) {
+                        if (ocrResult != null && SmartCapConfig.SMARTCAP_DEBUG) {
                             Toast.makeText(
                                 this@SmartCaptureActivity,
                                 "mode=${if (isSmartOk) "OK" else "COPY"} words=${ocrResult!!.lines.sumOf { it.words.size }} view=${displayWidth}x${displayHeight} bitmap=${bitmap.width}x${bitmap.height}",
@@ -168,12 +168,16 @@ class SmartCaptureActivity : ComponentActivity() {
                                     onCancel = { finish() },
                                     onWordTap = { word ->
                                         Log.d("SMARTCAP", "tap: ${word.text} mode=OK")
-                                        Toast.makeText(this@SmartCaptureActivity, "tap: ${word.text}", Toast.LENGTH_SHORT).show()
+                                        if (SmartCapConfig.SMARTCAP_DEBUG) {
+                                            Toast.makeText(this@SmartCaptureActivity, "tap: ${word.text}", Toast.LENGTH_SHORT).show()
+                                        }
                                     },
                                     onConfirm = { words ->
                                         val wordStr = words.joinToString(" ") { w -> w.text }
                                         Log.d("SMARTCAP", "confirm: $wordStr")
-                                        Toast.makeText(this@SmartCaptureActivity, "sel: $wordStr", Toast.LENGTH_SHORT).show()
+                                        if (SmartCapConfig.SMARTCAP_DEBUG) {
+                                            Toast.makeText(this@SmartCaptureActivity, "sel: $wordStr", Toast.LENGTH_SHORT).show()
+                                        }
                                         if (words.isNotEmpty()) {
                                             viewModel.prepareSelection(words)
                                         }

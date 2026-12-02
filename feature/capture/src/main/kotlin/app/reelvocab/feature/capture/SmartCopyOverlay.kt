@@ -47,7 +47,6 @@ fun SmartCopyOverlay(
         val allWords = result.lines.flatMap { it.allWords.filter { it.bounds != null } }
         val sorted = allWords.sortedWith(compareBy({ it.bounds?.centerY() ?: 0f }, { it.bounds?.centerX() ?: 0f }))
         
-        // Log first 5 words with bitmap-space and screen-space boxes
         sorted.take(5).forEachIndexed { index, word ->
             val b = word.bounds
             Log.d("SMARTCAP", "Word $index [${word.text}]: bitmap-space bounds = [${b?.left}, ${b?.top}, ${b?.right}, ${b?.bottom}]")
@@ -62,7 +61,6 @@ fun SmartCopyOverlay(
     val viewWidth = if (viewSize.width > 0) viewSize.width.toFloat() else 1f
     val viewHeight = if (viewSize.height > 0) viewSize.height.toFloat() else 1f
     
-    // Use view dimensions directly since bounds are normalized (0-1)
     val scaleX = viewWidth 
     val scaleY = viewHeight
     
@@ -89,9 +87,9 @@ fun SmartCopyOverlay(
         }
     }
     
-    // Toast on open
+    // Toast on open (only if SMARTCAP_DEBUG is true)
     LaunchedEffect(viewSize) {
-        if (viewSize.width > 0) {
+        if (viewSize.width > 0 && SmartCapConfig.SMARTCAP_DEBUG) {
             Toast.makeText(context, "words=${words.size} view=${viewSize.width}x${viewSize.height} bitmap=${bitmap.width}x${bitmap.height}", Toast.LENGTH_SHORT).show()
         }
     }
@@ -101,18 +99,20 @@ fun SmartCopyOverlay(
             .fillMaxSize()
             .onSizeChanged { viewSize = it }
     ) {
-        // Debug diagnostic text at top
-        val firstBoxStr = words.firstOrNull()?.bounds?.let { 
-            val r = boundsToPx(it, viewWidth, viewHeight)
-            "[${it.left},${it.top},${it.right},${it.bottom}] -> [${r.left},${r.top},${r.right},${r.bottom}]"
-        } ?: "none"
-        
-        Column(modifier = Modifier.padding(top = 40.dp, start = 16.dp).zIndex(2f)) {
-            Text(
-                text = "words=${words.size} view=${viewSize.width}x${viewSize.height} bitmap=${bitmap.width}x${bitmap.height} firstBox=$firstBoxStr",
-                color = Color.Yellow,
-                fontSize = 11.sp
-            )
+        // Debug diagnostic text at top (only if SMARTCAP_DEBUG is true)
+        if (SmartCapConfig.SMARTCAP_DEBUG) {
+            val firstBoxStr = words.firstOrNull()?.bounds?.let { 
+                val r = boundsToPx(it, viewWidth, viewHeight)
+                "[${it.left},${it.top},${it.right},${it.bottom}] -> [${r.left},${r.top},${r.right},${r.bottom}]"
+            } ?: "none"
+            
+            Column(modifier = Modifier.padding(top = 40.dp, start = 16.dp).zIndex(2f)) {
+                Text(
+                    text = "words=${words.size} view=${viewSize.width}x${viewSize.height} bitmap=${bitmap.width}x${bitmap.height} firstBox=$firstBoxStr",
+                    color = Color.Yellow,
+                    fontSize = 11.sp
+                )
+            }
         }
         
         // Gesture layer and Canvas for highlighting and outlines
@@ -126,13 +126,17 @@ fun SmartCopyOverlay(
                             val hitIndex = findSmartCopyWordAt(offset, words, scaleX, scaleY)
                             
                             lastTouchResult = if (hitIndex != null) words[hitIndex].text else "none"
-                            Toast.makeText(context, "tap ${offset.x.toInt()},${offset.y.toInt()} -> $lastTouchResult", Toast.LENGTH_SHORT).show()
+                            if (SmartCapConfig.SMARTCAP_DEBUG) {
+                                Toast.makeText(context, "tap ${offset.x.toInt()},${offset.y.toInt()} -> $lastTouchResult", Toast.LENGTH_SHORT).show()
+                            }
                             Log.d("SMARTCAP", "tap ${offset.x},${offset.y} -> $lastTouchResult")
                             
                             if (hitIndex != null) {
                                 selectedIndex = hitIndex
                                 val word = words[hitIndex]
-                                Toast.makeText(context, "panel: ${word.text}", Toast.LENGTH_SHORT).show()
+                                if (SmartCapConfig.SMARTCAP_DEBUG) {
+                                    Toast.makeText(context, "panel: ${word.text}", Toast.LENGTH_SHORT).show()
+                                }
                                 Log.d("SMARTCAP", "panel: ${word.text}")
                                 onWordSelect(word)
                             }
@@ -141,16 +145,18 @@ fun SmartCopyOverlay(
                 }
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                // 1. Draw Red Outline for every word's screen box
-                for (word in words) {
-                    word.bounds?.let { bounds ->
-                        val rect = boundsToPx(bounds, size.width, size.height)
-                        drawRect(
-                            color = Color.Red.copy(alpha = 0.6f),
-                            topLeft = Offset(rect.left.toFloat(), rect.top.toFloat()),
-                            size = UiSize(rect.width().toFloat(), rect.height().toFloat()),
-                            style = Stroke(width = 1.dp.toPx())
-                        )
+                // 1. Draw Red Outline for every word's screen box (only if SMARTCAP_DEBUG is true)
+                if (SmartCapConfig.SMARTCAP_DEBUG) {
+                    for (word in words) {
+                        word.bounds?.let { bounds ->
+                            val rect = boundsToPx(bounds, size.width, size.height)
+                            drawRect(
+                                color = Color.Red.copy(alpha = 0.6f),
+                                topLeft = Offset(rect.left.toFloat(), rect.top.toFloat()),
+                                size = UiSize(rect.width().toFloat(), rect.height().toFloat()),
+                                style = Stroke(width = 1.dp.toPx())
+                            )
+                        }
                     }
                 }
                 
@@ -174,9 +180,11 @@ fun SmartCopyOverlay(
                     }
                 }
                 
-                // 3. Draw Green Dot at touch position
-                lastTouchPos?.let { pos ->
-                    drawCircle(color = Color.Green, radius = 6.dp.toPx(), center = pos)
+                // 3. Draw Green Dot at touch position (only if SMARTCAP_DEBUG is true)
+                if (SmartCapConfig.SMARTCAP_DEBUG) {
+                    lastTouchPos?.let { pos ->
+                        drawCircle(color = Color.Green, radius = 6.dp.toPx(), center = pos)
+                    }
                 }
             }
         }
