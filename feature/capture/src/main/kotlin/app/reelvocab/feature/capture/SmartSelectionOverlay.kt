@@ -23,11 +23,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect as ComposeRect
 import androidx.compose.ui.geometry.Size as UiSize
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.ColorFilter
 import app.reelvocab.feature.capture.R
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -262,22 +264,19 @@ fun SmartOkOverlay(
                 }
             }
             
-            // 3. Draw Smart OK Teardrop Handles (Real Teardrop SVG)
-            if (isSmartOk && selection.isActive) {
-                val handlePainter = painterResource(id = R.drawable.ic_selection_handle)
-                val handleSize = UiSize(24.dp.toPx(), 32.dp.toPx())
-                val handleColorFilter = ColorFilter.tint(colors.accent)
+                        if (isSmartOk && selection.isActive) {
+                val handlePainter = rememberVectorPainter(image = vectorResource(id = R.drawable.ic_selection_handle))
                 
                 // Start handle: tip at bottom-left of first word
                 words.getOrNull(selection.startIndex)?.bounds?.let { bounds ->
                     val rect = boundsToPx(bounds, actualViewWidth, actualViewHeight)
                     val tipX = rect.left.toFloat()
                     val tipY = rect.bottom.toFloat()
-                    with(handlePainter) {
-                        draw(
-                            size = handleSize,
-                            topLeft = Offset(tipX - handleSize.width / 2f, tipY),
-                            colorFilter = handleColorFilter
+                    
+                    translate(left = tipX - 12.dp.toPx(), top = tipY) {
+                        handlePainter.draw(
+                            size = androidx.compose.ui.geometry.Size(24.dp.toPx(), 32.dp.toPx()),
+                            colorFilter = ColorFilter.tint(colors.accent)
                         )
                     }
                 }
@@ -287,11 +286,11 @@ fun SmartOkOverlay(
                     val rect = boundsToPx(bounds, actualViewWidth, actualViewHeight)
                     val tipX = rect.right.toFloat()
                     val tipY = rect.bottom.toFloat()
-                    with(handlePainter) {
-                        draw(
-                            size = handleSize,
-                            topLeft = Offset(tipX - handleSize.width / 2f, tipY),
-                            colorFilter = handleColorFilter
+                    
+                    translate(left = tipX - 12.dp.toPx(), top = tipY) {
+                        handlePainter.draw(
+                            size = androidx.compose.ui.geometry.Size(24.dp.toPx(), 32.dp.toPx()),
+                            colorFilter = ColorFilter.tint(colors.accent)
                         )
                     }
                 }
