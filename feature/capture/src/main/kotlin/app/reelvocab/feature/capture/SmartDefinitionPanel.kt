@@ -1,5 +1,6 @@
 package app.reelvocab.feature.capture
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -40,6 +41,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * Checks if there's network connectivity
  */
+@SuppressLint("MissingPermission")
 private fun hasNetwork(context: Context): Boolean {
     val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     val network = cm.activeNetwork ?: return false
