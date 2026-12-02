@@ -22,7 +22,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -30,14 +30,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.reelvocab.core.designsystem.component.ReelButton
-import app.reelvocab.core.designsystem.component.ReelSpeakButton
+import app.reelvocab.core.designsystem.component.ReelButtonStyle
 import app.reelvocab.core.designsystem.component.ReelSheet
 import app.reelvocab.core.designsystem.theme.ReelTheme
+import app.reelvocab.core.domain.model.Enrichment
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
-
-// Import for drawBehind on Modifier
-import androidx.compose.ui.draw.drawBehind
 
 /**
  * Checks if there's network connectivity
@@ -116,7 +114,7 @@ fun SmartDefinitionPanel(
         }
     }
     
-    ReelSheet(onDismiss = onDismiss, title = stringResource(R.string.capture_selection_title), dragHandle = null) {
+    ReelSheet(onDismiss = onDismiss, title = stringResource(R.string.capture_selection_title)) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -138,7 +136,7 @@ fun SmartDefinitionPanel(
                             color = colors.strokeSubtle,
                             start = Offset(0f, size.height - strokeWidth / 2),
                             end = Offset(size.width, size.height - strokeWidth / 2),
-                            thickness = strokeWidth,
+                            strokeWidth = strokeWidth,
                         )
                     },
                 textStyle = TextStyle(
