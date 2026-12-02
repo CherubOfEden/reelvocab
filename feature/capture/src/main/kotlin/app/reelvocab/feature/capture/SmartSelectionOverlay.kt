@@ -8,10 +8,9 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.util.Log
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -20,7 +19,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size as UiSize
 import androidx.compose.ui.geometry.Rect as ComposeRect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -28,7 +26,6 @@ import androidx.compose.ui.unit.dp
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.component.ReelButtonStyle
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -44,8 +41,8 @@ data class SelectionState(
 
     val isActive: Boolean get() = startIndex <= endIndex && startIndex >= 0 && endIndex >= startIndex
     fun update(start: Int, end: Int): SelectionState = copy(startIndex = start.coerceAtLeast(0), endIndex = end.coerceAtLeast(start))
-    fun updateStart(newStart: Int): SelectionState = copy(startIndex = newStart.coerceAtLeast(startIndex), endIndex = endIndex)
-    fun updateEnd(newEnd: Int): SelectionState = copy(startIndex = startIndex, endIndex = newEnd.coerceAtMost(endIndex))
+    fun updateStart(newStart: Int): SelectionState = copy(startIndex = min(newStart, endIndex), endIndex = endIndex)
+    fun updateEnd(newEnd: Int): SelectionState = copy(startIndex = startIndex, endIndex = max(newEnd, startIndex))
 }
 
 @Composable
@@ -63,23 +60,22 @@ fun SmartSelectionOverlay(
     
     val words = remember(result) { result.lines.flatMap { it.allWords.filter { it.bounds != null } } }
     var selection by remember(words) { mutableStateOf(SelectionState()) }
-    var draggingStart by remember { mutableStateOf(false) }
-    var draggingEnd by remember { mutableStateOf(false) }
     var showStartHandle by remember(words) { mutableStateOf(false) }
     var showEndHandle by remember(words) { mutableStateOf(false) }
+    var longPressDetected by remember { mutableStateOf(false) }
     
     // Auto-select word nearest screen center on open
-    val centerX = UiSize.DpSize(0.dp, 0.dp).coerceAtLeast(UiSize.DpSize(0.dp, 0.dp))
     LaunchedEffect(words) {
-        // Find nearest word to screen center
-        words.forEachIndexed { index, word ->
-            word.bounds?.let { bounds ->
-                // This will be computed when we have actual screen size
-            }
+        // Find nearest word to screen center - will be set when canvas size is known
+        // For now, start with first word selected
+        if (words.isNotEmpty()) {
+            selection = selection.update(0, 0)
+            showStartHandle = true
+            showEndHandle = true
         }
     }
     
-    Log.d("SMARTCAP", "Overlay with ${words.size} words, mode=$mode")
+    Log.d("SMARTCAP", "Overlay with ${words.size} words, mode=$mode, initial selection: ${selection.startIndex}-${selection.endIndex}")
     
     Box(modifier = Modifier.fillMaxSize()) {
         val imageRectHolder = remember(bitmap) { mutableStateOf<ComposeRect?>(null) }
@@ -96,23 +92,21 @@ fun SmartSelectionOverlay(
                             val word = words[wordIndex]
                             
                             // Check if long-press for haptic and start dragging
-                            val longPressThreshold = 500L
                             val pressDuration = System.currentTimeMillis() - tapStartTime
                             
-                            if (pressDuration >= longPressThreshold) {
+                            if (pressDuration >= 500L) {
                                 // Long-press: haptic, select word, start draggable selection
                                 vibrator.vibrate(VibrationEffect.createOneShot(20, VibrationEffect.DEFAULT_AMPLITUDE))
                                 
                                 // Set selection to just this word and enable dragging
                                 selection = selection.update(wordIndex, wordIndex)
-                                draggingStart = true
-                                draggingEnd = true
                                 showStartHandle = true
                                 showEndHandle = true
+                                longPressDetected = true
                             }
                             
-                            // Simple tap
-                            if (pressDuration < 300 && !draggingStart) {
+                            // Simple tap (< 300ms, no long press)
+                            if (pressDuration < 300 && !longPressDetected) {
                                 onWordTap(word)
                                 selection = selection.update(wordIndex, wordIndex)
                                 showStartHandle = true
@@ -126,28 +120,20 @@ fun SmartSelectionOverlay(
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         if (!change.pressed) {
-                            if (System.currentTimeMillis() - tapStartTime < 300) {
-                                // Already handled tap above
-                            }
-                            draggingStart = false
-                            draggingEnd = false
+                            longPressDetected = false
                             break
                         }
                         change.consume()
                         
                         // Hit-test at finger position shifted UP by 24dp
                         val shiftedPosition = Offset(down.position.x, down.position.y - 24.dp.toPx())
-                        val shiftedY = shiftedPosition.y + 24.dp.toPx()
                         
                         imageRectHolder.value?.let { imageRect ->
                             findWordAt(shiftedPosition, words, imageRect)?.let { wordIndex ->
-                                if (draggingStart) {
-                                    val newStart = minOf(selection.startIndex, wordIndex)
-                                    selection = selection.updateStart(newStart)
-                                }
-                                if (draggingEnd) {
-                                    val newEnd = maxOf(selection.endIndex, wordIndex)
-                                    selection = selection.updateEnd(newEnd)
+                                if (longPressDetected) {
+                                    val newStart = min(selection.startIndex, wordIndex)
+                                    val newEnd = max(selection.endIndex, wordIndex)
+                                    selection = selection.update(newStart, newEnd)
                                 }
                             }
                         }
@@ -179,56 +165,44 @@ fun SmartSelectionOverlay(
             }
             
             // Draw selection highlight
-            selection.apply {
-                if (isActive) {
-                    for (i in startIndex..endIndex) {
-                        if (i in words.indices) {
-                            words[i].bounds?.let { bounds ->
-                                val rect = boundsToPx(bounds, imageRect)
-                                drawRect(
-                                    color = colors.accent.copy(alpha = 0.35f),
-                                    topLeft = Offset(rect.left.toFloat(), rect.top.toFloat()),
-                                    size = UiSize(rect.width().toFloat(), rect.height().toFloat())
-                                )
-                                drawRect(
-                                    color = colors.accent,
-                                    topLeft = Offset(rect.left.toFloat(), rect.top.toFloat()),
-                                    size = UiSize(rect.width().toFloat(), rect.height().toFloat()),
-                                    style = Stroke(width = 2.dp.toPx())
-                                )
-                            }
+            if (selection.isActive) {
+                for (i in selection.startIndex..selection.endIndex) {
+                    if (i in words.indices) {
+                        words[i].bounds?.let { bounds ->
+                            val rect = boundsToPx(bounds, imageRect)
+                            drawRect(
+                                color = colors.accent.copy(alpha = 0.35f),
+                                topLeft = Offset(rect.left.toFloat(), rect.top.toFloat()),
+                                size = UiSize(rect.width().toFloat(), rect.height().toFloat())
+                            )
+                            drawRect(
+                                color = colors.accent,
+                                topLeft = Offset(rect.left.toFloat(), rect.top.toFloat()),
+                                size = UiSize(rect.width().toFloat(), rect.height().toFloat()),
+                                style = Stroke(width = 2.dp.toPx())
+                            )
                         }
                     }
                 }
             }
             
-            // Draw teardrop handles (brown/bronze colored circles with pointed bottom)
+            // Draw teardrop handles (brown/bronze colored circles)
             val handleRadius = 10.dp.toPx()
-            val handleColor = colors.accent
             
             startHandlePos?.let { pos ->
-                // Teardrop shape: circle with pointed bottom
                 drawCircle(
-                    color = handleColor,
+                    color = colors.accent,
                     radius = handleRadius,
                     center = pos
                 )
             }
             endHandlePos?.let { pos ->
                 drawCircle(
-                    color = handleColor,
+                    color = colors.accent,
                     radius = handleRadius,
                     center = pos
                 )
             }
-            
-            // Debug: draw image rect
-            drawRect(
-                color = Color.Transparent,
-                topLeft = Offset(imageRect.left, imageRect.top),
-                size = UiSize(imageRect.width, imageRect.height),
-                style = Stroke(width = 1f, color = Color.Green)
-            )
         }
         
         Box(modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp)) {
