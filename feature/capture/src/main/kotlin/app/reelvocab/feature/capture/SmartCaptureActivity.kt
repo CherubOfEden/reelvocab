@@ -257,10 +257,4 @@ class SmartCaptureActivity : ComponentActivity() {
             bitmap.recycle()
         }
     }
-    
-    override fun onBackPressed() {
-        // Handle back press - the Cancel button in overlay handles normal cancellation
-        // This is for system back button
-        finish()
-    }
 }
