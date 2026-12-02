@@ -37,6 +37,7 @@
         <activity
             android:name="app.reelvocab.feature.capture.SmartCaptureActivity"
             android:exported="false"
+            android:noHistory="true"
             android:taskAffinity="app.reelvocab.smartcapture"
             android:excludeFromRecents="true"
             android:theme="@style/Theme.ReelVocab.Capture"

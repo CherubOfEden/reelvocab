@@ -58,6 +58,7 @@ class SmartCaptureActivity : ComponentActivity() {
 
     private lateinit var bitmap: Bitmap
     private var captureMode = WordCaptureMode.SmartCopy
+    private var imagePath: String? = null
 
     private val overlayPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -72,6 +73,7 @@ class SmartCaptureActivity : ComponentActivity() {
                 finish()
                 return
             }
+            this.imagePath = imagePath
             val modeStr = intent.getStringExtra(EXTRA_MODE)
             captureMode = WordCaptureMode.fromStorage(modeStr) ?: WordCaptureMode.SmartCopy
             val isSmartOk = captureMode == WordCaptureMode.SmartOk
@@ -292,7 +294,8 @@ class SmartCaptureActivity : ComponentActivity() {
     
     override fun onDestroy() {
         super.onDestroy()
-        if (!bitmap.isRecycled) {
+        imagePath?.let { File(it).delete() }
+        if (::bitmap.isInitialized && !bitmap.isRecycled) {
             bitmap.recycle()
         }
     }
