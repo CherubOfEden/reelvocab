@@ -3,14 +3,14 @@ package app.reelvocab.core.data.enrichment
 import android.util.Log
 import app.reelvocab.core.common.AppDispatchers
 import app.reelvocab.core.domain.model.DictionaryAiException
+import app.reelvocab.core.data.translation.TargetLang
+import app.reelvocab.core.data.translation.TranslationClient
+import app.reelvocab.core.data.translation.NotUnderstoodException
+import app.reelvocab.core.data.translation.TranslationResult
+import app.reelvocab.core.data.translation.buildTranslateJson
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
-import app.reelvocab.core.data.translation.NotUnderstoodException
-import app.reelvocab.core.data.translation.TargetLang
-import app.reelvocab.core.data.translation.TranslationClient
-import app.reelvocab.core.data.translation.TranslationResult
-import app.reelvocab.core.data.translation.buildTranslateJson
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -48,6 +48,31 @@ class CloudEnrichmentClient @Inject constructor(
             throw cancelled
         } catch (error: Exception) {
             throw DictionaryAiException(cause = error)
+        }
+    }
+
+    suspend fun translatePhrase(
+        phrase: String,
+        serverUrl: String,
+        sourceLanguage: String,
+        targetLanguage: String,
+    ): AiTranslation? = withContext(dispatchers.io) {
+        val term = phrase.trim()
+        if (term.isEmpty() || !config.enabled) return@withContext null
+        try {
+            val body = post(
+                payload = JSONObject()
+                    .put("query", term)
+                    .put("type", TYPE_TRANSLATE)
+                    .put("sourceLang", sourceLanguage)
+                    .put("targetLang", targetLanguage),
+                serverUrl = serverUrl,
+            )
+            parseTranslation(body)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            null
         }
     }
 
