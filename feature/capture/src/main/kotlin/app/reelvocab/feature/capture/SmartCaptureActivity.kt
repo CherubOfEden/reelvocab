@@ -240,11 +240,7 @@ onSave = { text, definition, source ->
                             }
                         },
                             onLookup = { text, line -> viewModel.enrichSafely(text, line ?: "") },
-                            onTranslate = { text, from, to -> viewModel.translateCustom(text, from, to) },
-                            onClosePanel = { 
-                                panelVisible = false
-                                // Reset panel state by clearing any saved state
-                            }
+                            onTranslate = { text, from, to -> viewModel.translateCustom(text, from, to) }
                         )
                     }
                 }

@@ -49,13 +49,17 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.reelvocab.core.data.translation.TargetLang
 import app.reelvocab.core.data.translation.TranslationClient
+import app.reelvocab.core.data.translation.TranslationResult
 import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.component.ReelButtonStyle
 import app.reelvocab.core.designsystem.component.ReelSheet
 import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.domain.model.Enrichment
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.platform.LocalFocusManager
@@ -124,6 +128,27 @@ data class DefinitionUiState(
 )
 
 /**
+ * Adapter that wraps a translate lambda as a TranslationClient
+ */
+class TranslationClientAdapter(
+    private val translateLambda: suspend (String, String, String) -> String?,
+    private val targetName: String = "English"
+) : TranslationClient {
+    override suspend fun translate(query: String, target: TargetLang): Result<TranslationResult> {
+        return try {
+            val result = translateLambda(query, "", targetName)
+            if (result != null) {
+                Result.success(TranslationResult(result, "", targetName))
+            } else {
+                Result.failure(Exception("Translation failed"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+}
+
+/**
  * The definition panel used by Smart Copy and Smart OK.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -134,16 +159,15 @@ fun SmartDefinitionPanel(
     onDismiss: () -> Unit,
     onSave: (String, String?, String?) -> Unit,
     onLookup: suspend (String, String) -> Enrichment?,
-    translationClient: TranslationClient,
-    onClosePanel: () -> Unit,
-    onSaveComplete: () -> Unit = {},
+    onTranslate: suspend (String, String, String) -> String?,
 ) {
     if (!panelVisible) return
     
     val colors = ReelTheme.colors
     val context = LocalContext.current
-    val scope = remember { launch { } }
-    val controller = remember(translationClient) { TranslationController(scope, translationClient) }
+    val scope = remember { CoroutineScope(Dispatchers.Main + SupervisorJob()) }
+    val client = remember { TranslationClientAdapter(onTranslate) }
+    val controller = remember(client) { TranslationController(scope, client) }
     val transState by controller.state.collectAsState()
     
     var text by remember(selectedWords) { 
@@ -550,7 +574,7 @@ fun SmartDefinitionPanel(
                 onClick = {
                     val combinedDefinition = lookupUiState.definitions.joinToString("\n") { "${it.number}. ${it.definition}" }
                     onSave(text, combinedDefinition.ifBlank { null }, transState.translation.ifBlank { null })
-                    onClosePanel()
+                    onDismiss()
                     controller.reset()
                 },
                 enabled = text.isNotBlank(),
@@ -562,7 +586,7 @@ fun SmartDefinitionPanel(
             ReelButton(
                 text = stringResource(R.string.capture_close),
                 onClick = {
-                    onClosePanel()
+                    onDismiss()
                     controller.reset()
                 },
                 style = ReelButtonStyle.Ghost,
