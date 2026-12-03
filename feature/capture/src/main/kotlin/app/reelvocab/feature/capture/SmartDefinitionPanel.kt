@@ -12,18 +12,12 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -47,7 +41,6 @@ import app.reelvocab.core.designsystem.component.ReelButtonStyle
 import app.reelvocab.core.designsystem.component.ReelSheet
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.domain.model.Enrichment
-import app.reelvocab.feature.capture.R
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -90,7 +83,7 @@ fun SmartDefinitionPanel(
     selectedWords: List<CaptureWord>,
     panelVisible: Boolean,
     onDismiss: () -> Unit,
-    onSave: (String, List<String?>) -> Unit,
+    onSave: (String, String?) -> Unit,
     onLookup: suspend (String, String) -> Enrichment?,
 ) {
     if (!panelVisible) return
@@ -139,9 +132,11 @@ fun SmartDefinitionPanel(
                 val isPhraseResult = enrichment.headword.contains(" ")
                 if (isPhraseResult || isPhrase) {
                     // Phrase handling: ONE group meaning
+                    val firstDef = enrichment.definitions.firstOrNull()?.definition ?: ""
+                    val firstExamples = enrichment.definitions.firstOrNull()?.allExamples ?: emptyList()
                     uiState = DefinitionUiState(
-                        definitions = listOf(DefinitionItem(1, enrichment.definitions.firstOrNull()?.definition ?: "")),
-                        examples = mapOf(1 to enrichment.definitions.firstOrNull()?.allExamples ?: emptyList()),
+                        definitions = listOf(DefinitionItem(1, firstDef)),
+                        examples = mapOf(1 to firstExamples),
                         synonyms = enrichment.thesaurus.synonyms,
                         antonyms = enrichment.thesaurus.antonyms,
                         text = enrichment.headword,
@@ -152,9 +147,9 @@ fun SmartDefinitionPanel(
                     val definitions = enrichment.definitions.mapIndexed { index, sense ->
                         DefinitionItem(index + 1, sense.definition)
                     }
-                    val examplesMap = enrichment.definitions.mapIndexed { index, sense ->
+                    val examplesMap = enrichment.definitions.withIndex().associate { (index, sense) ->
                         index to sense.allExamples
-                    }.toMap()
+                    }
                     uiState = DefinitionUiState(
                         definitions = definitions,
                         examples = examplesMap,
@@ -361,8 +356,9 @@ fun SmartDefinitionPanel(
             ReelButton(
                 text = stringResource(R.string.capture_save_selection),
                 onClick = {
-                    val editedDefinitions = uiState.definitions.map { it.definition }
-                    onSave(text, editedDefinitions.takeIf { it.isNotEmpty() })
+                    // Combine all definitions for save
+                    val combinedDefinition = uiState.definitions.joinToString("\n") { "${it.number}. ${it.definition}" }
+                    onSave(text, combinedDefinition.ifBlank { null })
                 },
                 enabled = text.isNotBlank(),
             )
