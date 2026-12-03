@@ -2,6 +2,7 @@ package app.reelvocab.core.data.enrichment
 
 import android.util.Log
 import app.reelvocab.core.common.AppDispatchers
+import app.reelvocab.core.common.DEFAULT_SERVER_URL
 import app.reelvocab.core.domain.model.DictionaryAiException
 import app.reelvocab.core.data.translation.TargetLang
 import app.reelvocab.core.data.translation.TranslationClient
@@ -84,7 +85,7 @@ class CloudEnrichmentClient @Inject constructor(
         try {
             val jsonString = buildTranslateJson(term, target)
             Log.d("TRANSLATION", "Request JSON: $jsonString")
-            val body = post(JSONObject(jsonString), config.serverUrl)
+            val body = post(JSONObject(jsonString), DEFAULT_SERVER_URL)
             val root = JSONObject(body)
             val translation = firstNonBlank(
                 root.optString("translation"),
