@@ -445,6 +445,7 @@ fun InAppCapture(
                     },
                     onLookup = { text, line -> viewModel.enrichSafely(text, line) },
                     onTranslate = { text, from, to -> viewModel.translateCustom(text, from, to) },
+                    onClosePanel = viewModel::dismissSelection,
                 )
             }
             else -> {
