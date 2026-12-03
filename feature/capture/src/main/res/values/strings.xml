@@ -104,6 +104,6 @@
     <string name="capture_from">From</string>
     <string name="capture_to">To</string>
     <string name="capture_translate_button">Translate</string>
-    <string name="capture_save_close">Save & Close</string>
+    <string name="capture_save_close">Save &amp; Close</string>
     <string name="capture_close">Close</string>
 </resources>
