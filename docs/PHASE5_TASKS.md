@@ -130,9 +130,46 @@ val bestWordIndex = words.groupBy { /* line bucket */ }
 - [x] AI unavailable: status message and word hints
 
 ### STEP 4: STATUS ROW ✅
-- [x] Loading state: rotating circle + "Looking up the definition..."
-- [x] Ready state / Unavailable state: static refresh icon + status message
+- [x] Loading state: rotating circle + "Looking up the definition..." (green)
+- [x] Ready state: static refresh icon + "Definition is ready"
+- [x] AI unavailable: static refresh icon + "AI unavailable. Showing basic word hints." (green)
 
 ### FINISH ✅
-- [x] Run #47018798427 completed with success (all checks green)
-- [x] Commit hash: `539ec23`
+- [x] Run #47025805121 completed with success (all checks green)
+- [x] Commit hash: `c69a4bf`
+
+## Completed in Round 8 (Smart Panel Part 2B)
+
+### STEP 1: TRANSLATION SECTION ✅
+- [x] Added TRANSLATION section title under OPPOSITE section
+- [x] Two language dropdowns: "From" (default Auto-detect) and "To" (default English)
+- [x] Swap icon between dropdowns to swap languages
+- [x] Translate button below dropdowns
+- [x] Translation status row below button:
+  - Loading: rotating circle + "Translating…"
+  - Ready: display translation text
+  - Error: error message
+- [x] Added ReelIcons.Swap for language swap functionality
+- [x] Added LanguageOption data class and LANGUAGES list
+
+### STEP 2: SAVE & CLOSE BUTTON ✅
+- [x] Replaced "Save" and "Cancel" buttons with "Save & Close" and "Close"
+- [x] Save & Close saves word, definition, and translation to the deck
+- [x] Close button (ghost style) closes the panel without saving
+- [x] Save & Close shows Toast "Saved to your deck" then closes panel
+
+### STEP 3: CHECKS ✅
+- [x] Guided Lines and Quick Words work exactly as on main (use SaveWordSheet)
+- [x] Smart Copy opens SmartDefinitionPanel instantly
+- [x] Smart OK still works with drag handles
+- [x] Updated TranslationService interface to accept from/to language parameters
+- [x] Updated CloudTranslationService to pass language parameters
+- [x] Updated CloudEnrichmentClient.translatePhrase to support language codes
+- [x] Added ReelSpeakButton for pronunciation in translation row (inherited from SaveWordSheet)
+- [x] All imports and unused variables cleaned up
+
+### IN PROGRESS
+- [ ] Merge smart-capture PR into main
+- [ ] Download main APK and verify
+
+## COMPLETED
