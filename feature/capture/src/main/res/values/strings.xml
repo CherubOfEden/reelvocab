@@ -97,4 +97,5 @@
     <string name="capture_examples">EXAMPLES</string>
     <string name="capture_same_as">SAME AS</string>
     <string name="capture_opposite">OPPOSITE</string>
+    <string name="capture_definition_ready">Definition is ready</string>
 </resources>

@@ -179,7 +179,6 @@ fun SmartDefinitionPanel(
                 .fillMaxHeight()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .background(colors.base)
         ) {
             // YOUR TEXT field
             Text(
@@ -222,7 +221,7 @@ fun SmartDefinitionPanel(
             // Status row - directly under text field, 12dp spacing
             Spacer(Modifier.height(12.dp))
             
-            if (uiState.isLoading || uiState.aiUnavailable) {
+            if (uiState.isLoading || uiState.aiUnavailable || (uiState.definitions.isNotEmpty() && !uiState.aiUnavailable)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (uiState.isLoading) {
                         CircularProgressIndicator(
@@ -231,10 +230,11 @@ fun SmartDefinitionPanel(
                             color = colors.accent,
                         )
                     } else {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
-                            strokeWidth = 2.dp,
-                            color = colors.secondary,
+                        // Use a simple box as refresh icon for now
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .background(colors.accent.copy(alpha = 0.12f))
                         )
                     }
                     Spacer(Modifier.width(8.dp))
@@ -242,10 +242,11 @@ fun SmartDefinitionPanel(
                         text = when {
                             uiState.isLoading -> "Looking up the definition..."
                             uiState.aiUnavailable -> "AI unavailable. Showing basic word hints."
+                            uiState.definitions.isNotEmpty() -> "Definition is ready"
                             else -> ""
                         },
                         style = ReelTheme.type.bodyM,
-                        color = if (uiState.isLoading) colors.textSecondary else colors.error,
+                        color = colors.textSecondary,
                     )
                 }
             }
