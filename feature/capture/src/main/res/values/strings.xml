@@ -105,5 +105,7 @@
     <string name="capture_to">To</string>
     <string name="capture_translate_button">Translate</string>
     <string name="capture_save_close">Save &amp; Close</string>
-    <string name="capture_close">Close</string>
+    
+    <!-- Additional strings for Part 2B -->
+    <string name="capture_translation_unavailable">Translation unavailable</string>
 </resources>
