@@ -123,6 +123,13 @@ data class ReelType(
         lineHeight = 17.sp,
         letterSpacing = 0.14f.em,
     ),
+    val sectionTitle: TextStyle = TextStyle(
+        fontFamily = Jost,
+        fontWeight = FontWeight.Medium,
+        fontSize = 12.sp,
+        lineHeight = 19.sp,
+        letterSpacing = 0.8f.em,
+    ),
     val caption: TextStyle = TextStyle(
         fontFamily = Jost,
         fontWeight = FontWeight.Normal,

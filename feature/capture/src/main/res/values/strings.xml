@@ -92,4 +92,9 @@
     <string name="capture_translation">Translation</string>
     <string name="capture_translation_error">Could not translate. Check your connection and try again.</string>
     <string name="capture_ai_unavailable_fallback">AI unavailable. Showing basic word hints.</string>
+    <string name="capture_your_text">YOUR TEXT</string>
+    <string name="capture_definition">DEFINITION</string>
+    <string name="capture_examples">EXAMPLES</string>
+    <string name="capture_same_as">SAME AS</string>
+    <string name="capture_opposite">OPPOSITE</string>
 </resources>
