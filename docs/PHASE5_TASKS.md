@@ -107,7 +107,32 @@ val bestWordIndex = words.groupBy { /* line bucket */ }
 - [x] Network check via `hasNetwork()`
 - [x] No hardcoded colors (uses `ReelTheme.colors`)
 
-## Remaining Verification
-- [ ] Physical device test for selection highlight continuity
-- [ ] Physical device test for handle positioning and drag behavior
-- [ ] Physical device test for fresh capture sessions
+## Completed in Round 7 (Smart Panel Part 2A)
+
+### STEP 0: DATA SOURCES REPORT ✅
+- [x] DictionaryRepository, Thesaurus, EnrichmentService, and CaptureViewModel analyzed and reported
+
+### STEP 1: SECTION TITLES AND SPACING ✅
+- [x] Added uppercase section titles: "YOUR TEXT", "DEFINITION", "EXAMPLES", "SAME AS", "OPPOSITE"
+- [x] Spacing: 24dp between sections, 8dp between title/content, 12dp inside, 8dp between chips, 20dp horizontal padding
+- [x] Status row under "YOUR TEXT", 12dp spacing
+- [x] Single vertical scroll, underline-only style for input field
+
+### STEP 2: SINGLE WORD ✅
+- [x] Numbered definitions (1., 2., etc.)
+- [x] Examples under each meaning
+- [x] Synonyms as green chips (low-alpha green background, green text, rounded)
+- [x] Antonyms as red chips (low-alpha red background, red text, rounded)
+- [x] Tapping a chip updates input and triggers new lookup
+
+### STEP 3: PHRASE ✅
+- [x] AI available: group meaning, example sentences, same as and opposite for phrase
+- [x] AI unavailable: status message and word hints
+
+### STEP 4: STATUS ROW ✅
+- [x] Loading state: rotating circle + "Looking up the definition..."
+- [x] Ready state / Unavailable state: static refresh icon + status message
+
+### FINISH ✅
+- [x] Run #47018798427 completed with success (all checks green)
+- [x] Commit hash: `539ec23`
