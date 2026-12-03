@@ -6,6 +6,7 @@ import app.reelvocab.core.data.translation.TranslationClient
 import app.reelvocab.core.data.translation.TranslationResult
 import app.reelvocab.core.data.translation.buildTranslateJson
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.*
 import org.junit.Assert.*
 import org.junit.Test
