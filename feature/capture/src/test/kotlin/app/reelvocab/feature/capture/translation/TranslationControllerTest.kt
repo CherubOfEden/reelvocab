@@ -41,9 +41,9 @@ class TranslationControllerTest {
         controller.onTextChanged("a")
         advanceTimeBy(50)
         controller.onTextChanged("ab")
-        advanceTimeBy(150) // trigger
-        
+        advanceTimeBy(150)
         runCurrent()
+        
         assertEquals(2, client.callCount) // 1 from translateNow, 1 from debounce
     }
 
@@ -52,6 +52,7 @@ class TranslationControllerTest {
         val client = FakeClient()
         val controller = TranslationController(backgroundScope, client)
         controller.translateNow()
+        runCurrent()
         controller.translateNow()
         runCurrent()
         assertEquals(2, client.callCount)
@@ -66,12 +67,14 @@ class TranslationControllerTest {
         controller.onTextChanged("fast")
         advanceTimeBy(50)
         controller.onTextChanged("fastest")
+        runCurrent()
         
         // This is tricky without exposing requestIdCounter, 
         // but let's test if we can observe the state.
         // Actually, logic is internal.
         assertEquals(0, client.callCount)
         advanceTimeBy(200)
+        runCurrent()
         assertEquals(1, client.callCount)
     }
 

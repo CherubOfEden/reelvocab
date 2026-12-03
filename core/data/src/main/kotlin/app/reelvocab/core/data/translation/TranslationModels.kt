@@ -38,7 +38,7 @@ private fun escapeJsonString(str: String): String {
             '\r' -> sb.append("\\r")
             '\t' -> sb.append("\\t")
             else -> {
-                if (c.code < 32 || c.code > 126) {
+                if (c.code < 32) {
                     sb.append(String.format("\\u%04x", c.code))
                 } else {
                     sb.append(c)
