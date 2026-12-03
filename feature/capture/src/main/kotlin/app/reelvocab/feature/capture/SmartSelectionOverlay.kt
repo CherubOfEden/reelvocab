@@ -20,11 +20,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect as ComposeRect
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size as UiSize
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -374,23 +375,15 @@ fun SmartOkOverlay(
                 }
             }
             
-            // 3. Draw Smart OK Teardrop Handles (SVG-based)
+            // 3. Draw Smart OK Teardrop Handles (Path-based teardrop)
             if (isSmartOk && selection.isActive) {
-                val radius = 9.dp.toPx()
-                
                 // Start handle at bottom-left of first selected word
                 words.getOrNull(selection.startIndex)?.bounds?.let { bounds ->
                     val rect = boundsToPx(bounds, actualViewWidth, actualViewHeight)
                     val tipX = rect.left.toFloat()
                     val tipY = rect.bottom.toFloat()
-                    val center = Offset(tipX - radius, tipY + radius)
                     
-                    drawCircle(color = colors.accent, radius = radius, center = center)
-                    drawRect(
-                        color = colors.accent,
-                        topLeft = Offset(tipX, tipY),
-                        size = UiSize(radius, radius)
-                    )
+                    drawHandle(tipX, tipY, colors.accent)
                 }
                 
                 // End handle at bottom-right of last selected word
@@ -398,15 +391,14 @@ fun SmartOkOverlay(
                     val rect = boundsToPx(bounds, actualViewWidth, actualViewHeight)
                     val tipX = rect.right.toFloat()
                     val tipY = rect.bottom.toFloat()
-                    val center = Offset(tipX + radius, tipY + radius)
                     
-                    drawCircle(color = colors.accent, radius = radius, center = center)
-                    drawRect(
-                        color = colors.accent,
-                        topLeft = Offset(tipX - radius, tipY),
-                        size = UiSize(radius, radius)
-                    )
+                    drawHandle(tipX, tipY, colors.accent)
                 }
+            }
+            
+            // Debug-only 4x size handle preview in top-left corner
+            if (SmartCapConfig.SMARTCAP_DEBUG) {
+                drawHandle(48f, 48f, colors.accent.copy(alpha = 0.7f))
             }
             
             // 4. Draw Green Dot at last touch position (only if SMARTCAP_DEBUG is true)
@@ -470,6 +462,31 @@ fun SmartOkOverlay(
                 }
             }
         }
+    }
+}
+
+/**
+ * Teardrop handle shape: pointed top (tip), straight sides, round bottom.
+ * Defined in a 24 x 32 box: tip at (12,0), straight sides, round bottom of radius 10 centered at (12,20).
+ */
+private val teardropPath = Path().apply {
+    moveTo(12f, 0f)                                   // tip
+    lineTo(20.66f, 15f)                               // right tangent point
+    arcTo(Rect(2f, 10f, 22f, 30f), -30f, 240f, false) // round bottom: 240 degrees clockwise
+    close()                                           // straight line back up to the tip
+}
+
+/**
+ * Draw a teardrop handle with its tip at the specified position.
+ * The handle is 24dp x 32dp, oriented upright (tip points up, round part down).
+ */
+fun DrawScope.drawHandle(tipX: Float, tipY: Float, color: Color) {
+    val d = density // 1dp in px
+    withTransform({
+        translate(left = tipX - 12f * d, top = tipY)  // put the tip (12,0) on the target point
+        scale(d, d, pivot = Offset.Zero)              // path units are dp
+    }) {
+        drawPath(teardropPath, color)                 // solid fill, no stroke, no outline
     }
 }
 
