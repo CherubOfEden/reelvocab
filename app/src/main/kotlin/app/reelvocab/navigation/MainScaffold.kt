@@ -170,6 +170,9 @@ fun MainScaffold(
     var cropStyle by remember {
         mutableStateOf(CapturePreferences.cropStyle(context))
     }
+    var cropMaskEnabled by remember {
+        mutableStateOf(CapturePreferences.cropMaskEnabled(context))
+    }
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { }
@@ -455,6 +458,12 @@ fun MainScaffold(
                     onCropStyleChange = { style ->
                         CapturePreferences.setCropStyle(context, style)
                         cropStyle = style
+                    },
+                    cropMaskEnabled = cropMaskEnabled,
+                    onToggleCropMask = {
+                        val enabled = !cropMaskEnabled
+                        CapturePreferences.setCropMaskEnabled(context, enabled)
+                        cropMaskEnabled = enabled
                     },
                     overlayAvailable = Settings.canDrawOverlays(context),
                     onOpenOverlaySettings = {

@@ -83,6 +83,8 @@ fun SettingsScreen(
     onToggleCropOverlay: (() -> Unit)? = null,
     cropStyle: String = "swipe",
     onCropStyleChange: ((String) -> Unit)? = null,
+    cropMaskEnabled: Boolean = false,
+    onToggleCropMask: (() -> Unit)? = null,
     overlayAvailable: Boolean = true,
     onOpenOverlaySettings: (() -> Unit)? = null,
     themeMode: ThemeMode = ThemeMode.System,
@@ -255,6 +257,30 @@ fun SettingsScreen(
                     { change(if (cropStyle == "drag") "swipe" else "drag") }
                 },
             )
+        }
+        item {
+            SettingsRow(
+                label = stringResource(R.string.settings_crop_mask_label),
+                value = stringResource(
+                    if (cropMaskEnabled) {
+                        R.string.settings_crop_overlay_on
+                    } else {
+                        R.string.settings_crop_overlay_off
+                    },
+                ),
+                onClick = onToggleCropMask,
+            )
+        }
+        if (cropMaskEnabled) {
+            item {
+                CardSurface {
+                    Text(
+                        text = stringResource(R.string.settings_crop_mask_help),
+                        style = ReelTheme.type.bodyM,
+                        color = colors.textSecondary,
+                    )
+                }
+            }
         }
 
         item {
