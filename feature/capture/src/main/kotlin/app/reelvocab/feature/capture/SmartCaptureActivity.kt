@@ -215,31 +215,36 @@ class SmartCaptureActivity : ComponentActivity() {
                                     viewModel.dismissMultiSelection()
                                 }
                             },
-                            onSave = { text, definition, source ->
-                                if (isSmartOk && selectedWords.size > 1) {
-                                    val phrase = selectedWords.joinToString(" ") { it.text }
-                                    viewModel.saveSelection(
-                                        selection = MultiSelection(
-                                            words = selectedWords.map { MultiSelectionWord(it, null) },
-                                            phrase = phrase,
-                                            phraseEnrichment = null,
-                                            line = selectedWords.firstOrNull()?.line ?: "",
-                                        ),
-                                        sourceTitle = source ?: "Smart Capture",
-                                        timestampMs = System.currentTimeMillis(),
-                                        editedDefinitions = listOf(definition)
-                                    ) {
-                                        finish()
-                                    }
-                                } else {
-                                    val word = selectedWords.firstOrNull() ?: return@SmartDefinitionPanel
-                                    viewModel.save(word, text, definition, source ?: "Smart Capture", System.currentTimeMillis()) {
-                                        finish()
-                                    }
+onSave = { text, definition, source ->
+                            if (isSmartOk) {
+                                val phrase = selectedWords.joinToString(" ") { it.text }
+                                val word = selectedWords.firstOrNull() ?: return@SmartDefinitionPanel
+                                viewModel.saveSelection(
+                                    selection = MultiSelection(
+                                        words = selectedWords.map { MultiSelectionWord(it, null) },
+                                        phrase = phrase,
+                                        phraseEnrichment = null,
+                                        line = word.line,
+                                    ),
+                                    sourceTitle = source ?: "Smart Capture",
+                                    timestampMs = System.currentTimeMillis(),
+                                    editedDefinitions = listOf(definition),
+                                ) {
+                                    // Don't finish - panel will handle closing
                                 }
-                            },
+                            } else {
+                                val word = selectedWords.firstOrNull() ?: return@SmartDefinitionPanel
+                                viewModel.save(word, text, definition, source ?: "Smart Capture", System.currentTimeMillis()) {
+                                    // Don't finish - panel will handle closing
+                                }
+                            }
+                        },
                             onLookup = { text, line -> viewModel.enrichSafely(text, line ?: "") },
-                            onTranslate = { text, from, to -> viewModel.translateCustom(text, from, to) }
+                            onTranslate = { text, from, to -> viewModel.translateCustom(text, from, to) },
+                            onClosePanel = { 
+                                panelVisible = false
+                                // Reset panel state by clearing any saved state
+                            }
                         )
                     }
                 }

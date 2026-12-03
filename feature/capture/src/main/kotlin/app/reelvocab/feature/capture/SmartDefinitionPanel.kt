@@ -122,6 +122,8 @@ fun SmartDefinitionPanel(
     onSave: (String, String?, String?) -> Unit,
     onLookup: suspend (String, String) -> Enrichment?,
     onTranslate: suspend (String, String, String) -> String?,
+    onClosePanel: () -> Unit,
+    onSaveComplete: () -> Unit = {},
 ) {
     if (!panelVisible) return
     
@@ -578,7 +580,9 @@ fun SmartDefinitionPanel(
                     val combinedDefinition = uiState.definitions.joinToString("\n") { "${it.number}. ${it.definition}" }
                     val translation = uiState.translationText
                     onSave(text, combinedDefinition.ifBlank { null }, translation)
-                    onDismiss()
+                    onClosePanel()
+                    // Reset panel state for next word
+                    uiState = DefinitionUiState()
                 },
                 enabled = text.isNotBlank(),
             )
@@ -588,7 +592,11 @@ fun SmartDefinitionPanel(
             // Close button
             ReelButton(
                 text = stringResource(R.string.capture_close),
-                onClick = onDismiss,
+                onClick = {
+                    onClosePanel()
+                    // Reset panel state for next word
+                    uiState = DefinitionUiState()
+                },
                 style = ReelButtonStyle.Ghost,
             )
         }
