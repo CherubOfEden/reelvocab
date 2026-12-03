@@ -1,5 +1,6 @@
 package app.reelvocab.core.data.enrichment
 
+import android.util.Log
 import app.reelvocab.core.common.AppDispatchers
 import app.reelvocab.core.domain.model.DictionaryAiException
 import java.io.IOException
@@ -82,14 +83,13 @@ class CloudEnrichmentClient @Inject constructor(
         fromLanguage: String = "",
         toLanguage: String = "",
     ): AiTranslation {
+        Log.d("TRANSLATION", "Request JSON: {\"query\": \"$query\", \"type\": \"translate\", \"targetLang\": \"$toLanguage\"}")
         var payload = JSONObject()
             .put("query", query)
             .put("type", TYPE_TRANSLATE)
+            .put("targetLang", toLanguage)
         if (fromLanguage.isNotBlank()) {
-            payload = payload.put("from", fromLanguage)
-        }
-        if (toLanguage.isNotBlank()) {
-            payload = payload.put("to", toLanguage)
+            payload = payload.put("sourceLang", fromLanguage)
         }
         val body = post(payload, serverUrl)
         return parseTranslation(body)
