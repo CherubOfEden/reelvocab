@@ -52,6 +52,8 @@ dependencies {
     implementation(libs.hilt.navigation.compose)
 
     implementation(libs.mlkit.text.recognition)
+    implementation(libs.mlkit.language.id)
+    implementation(libs.mlkit.translation)
     implementation(libs.androidx.media3.transformer)
     implementation(libs.androidx.media3.effect)
 
