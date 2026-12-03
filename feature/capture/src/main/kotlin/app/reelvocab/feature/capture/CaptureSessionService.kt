@@ -895,12 +895,18 @@ class CaptureSessionService : Service() {
             val mode = pendingWordMode
                 ?: CapturePreferences.wordCaptureMode(this).takeUnless { it == WordCaptureMode.Ask }
                 ?: WordCaptureMode.GuidedLines
-            val imageIntent = CaptureActivity.imageIntent(this, file.absolutePath, mode)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (postCrop) {
-                imageIntent.putExtra(CaptureActivity.EXTRA_CROP_AFTER_CAPTURE, true)
+            
+            if (mode.isSmart) {
+                startActivity(SmartCaptureActivity.intent(this, file.absolutePath, mode.storage)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } else {
+                val imageIntent = CaptureActivity.imageIntent(this, file.absolutePath, mode)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (postCrop) {
+                    imageIntent.putExtra(CaptureActivity.EXTRA_CROP_AFTER_CAPTURE, true)
+                }
+                startActivity(imageIntent)
             }
-            startActivity(imageIntent)
         } catch (error: Exception) {
             if (postCrop) restoreOverlays()
             scheduleCaptureRetry(crop, generation)
@@ -1078,6 +1084,12 @@ class CaptureSessionService : Service() {
                     activeInstance?.pill?.visibility = View.GONE
                 }
                 activeInstance?.modeMenu?.visibility = View.GONE
+            }
+        }
+
+        fun restoreOverlays(context: Context) {
+            activeInstance?.handler?.post {
+                activeInstance?.restoreOverlays()
             }
         }
 

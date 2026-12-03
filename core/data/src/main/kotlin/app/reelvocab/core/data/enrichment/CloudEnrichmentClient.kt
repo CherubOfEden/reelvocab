@@ -48,11 +48,13 @@ class CloudEnrichmentClient @Inject constructor(
     suspend fun translatePhrase(
         phrase: String,
         serverUrl: String,
+        fromLanguage: String = "",
+        toLanguage: String = "",
     ): AiTranslation? = withContext(dispatchers.io) {
         val term = phrase.trim()
         if (term.isEmpty() || !config.enabled) return@withContext null
         try {
-            requestTranslation(term, serverUrl)
+            requestTranslation(term, serverUrl, fromLanguage, toLanguage)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -77,13 +79,19 @@ class CloudEnrichmentClient @Inject constructor(
     private fun requestTranslation(
         query: String,
         serverUrl: String,
+        fromLanguage: String = "",
+        toLanguage: String = "",
     ): AiTranslation {
-        val body = post(
-            payload = JSONObject()
-                .put("query", query)
-                .put("type", TYPE_TRANSLATE),
-            serverUrl = serverUrl,
-        )
+        var payload = JSONObject()
+            .put("query", query)
+            .put("type", TYPE_TRANSLATE)
+        if (fromLanguage.isNotBlank()) {
+            payload = payload.put("from", fromLanguage)
+        }
+        if (toLanguage.isNotBlank()) {
+            payload = payload.put("to", toLanguage)
+        }
+        val body = post(payload, serverUrl)
         return parseTranslation(body)
             ?: throw IOException("AI server response did not contain a translation")
     }

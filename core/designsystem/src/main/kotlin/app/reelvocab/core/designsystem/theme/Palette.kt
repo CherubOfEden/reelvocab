@@ -17,6 +17,7 @@ internal object ReelArgb {
     const val DarkRose: Long = 0xFFC87173
     const val DarkGreen: Long = 0xFF7F9B78
     const val DarkOnAccent: Long = 0xFF16120C
+    const val DarkCancelPill: Long = 0xFF404040
 
     const val LightBase: Long = 0xFFF5F0E7
     const val LightSurface: Long = 0xFFFBF7F0
@@ -31,6 +32,7 @@ internal object ReelArgb {
     const val LightRose: Long = 0xFFA34B50
     const val LightGreen: Long = 0xFF4E7455
     const val LightOnAccent: Long = 0xFFFFFDF8
+    const val LightCancelPill: Long = 0xFFE0E0E0
 
     const val DarkScrim: Long = 0x99000000
     const val LightScrim: Long = 0x99000000
@@ -54,6 +56,7 @@ data class ReelColors(
     val scrim: Color,
     val cropScrim: Color,
     val onAccent: Color,
+    val cancelPill: Color,
     val isDark: Boolean,
 ) {
     val accent: Color get() = gold
@@ -80,6 +83,7 @@ val ReelDarkColors = ReelColors(
     scrim = Color(ReelArgb.DarkScrim),
     cropScrim = Color(ReelArgb.CropScrim),
     onAccent = Color(ReelArgb.DarkOnAccent),
+    cancelPill = Color(ReelArgb.DarkCancelPill),
     isDark = true,
 )
 
@@ -99,5 +103,6 @@ val ReelLightColors = ReelColors(
     scrim = Color(ReelArgb.LightScrim),
     cropScrim = Color(ReelArgb.CropScrim),
     onAccent = Color(ReelArgb.LightOnAccent),
+    cancelPill = Color(ReelArgb.LightCancelPill),
     isDark = false,
 )

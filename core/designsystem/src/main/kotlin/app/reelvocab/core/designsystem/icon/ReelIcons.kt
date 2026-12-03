@@ -333,6 +333,14 @@ object ReelIcons {
             "M3 19a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z",
         )
     }
+    val Swap: ImageVector by lazy {
+        lucide("Swap", autoMirror = true,
+            "M16 3h4v4",
+            "M20 3 9 14",
+            "M8 21H4v-4",
+            "M4 21l11-11",
+        )
+    }
 }
 
 @Composable

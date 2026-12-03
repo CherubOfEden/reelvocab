@@ -33,6 +33,15 @@
             android:taskAffinity="app.reelvocab.capture"
             android:theme="@style/Theme.ReelVocab.Capture"
             android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name="app.reelvocab.feature.capture.SmartCaptureActivity"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity="app.reelvocab.smartcapture"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.ReelVocab.Capture"
+            android:windowSoftInputMode="adjustResize" />
     </application>
 
 </manifest>

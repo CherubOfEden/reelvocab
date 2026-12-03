@@ -91,4 +91,21 @@
     <string name="capture_translating">Translating…</string>
     <string name="capture_translation">Translation</string>
     <string name="capture_translation_error">Could not translate. Check your connection and try again.</string>
+    <string name="capture_ai_unavailable_fallback">AI unavailable. Showing basic word hints.</string>
+    <string name="capture_your_text">YOUR TEXT</string>
+    <string name="capture_definition">DEFINITION</string>
+    <string name="capture_examples">EXAMPLES</string>
+    <string name="capture_same_as">SAME AS</string>
+    <string name="capture_opposite">OPPOSITE</string>
+    <string name="capture_definition_ready">Definition is ready</string>
+    <string name="capture_translation_ready">Translation ready</string>
+    <string name="capture_translator_unavailable">Translation unavailable</string>
+    <string name="capture_downloading_language">Downloading language…</string>
+    <string name="capture_from">From</string>
+    <string name="capture_to">To</string>
+    <string name="capture_translate_button">Translate</string>
+    <string name="capture_save_close">Save &amp; Close</string>
+    
+    <!-- Additional strings for Part 2B -->
+    <string name="capture_translation_unavailable">Translation unavailable</string>
 </resources>

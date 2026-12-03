@@ -11,10 +11,10 @@ class CloudTranslationService @Inject constructor(
     private val cloud: CloudEnrichmentClient,
 ) : TranslationService {
 
-    override suspend fun translate(text: String): TranslationResult? {
+    override suspend fun translate(text: String, from: String, to: String): TranslationResult? {
         val term = text.trim()
         if (term.isEmpty()) return null
-        val result = cloud.translatePhrase(term, DEFAULT_SERVER_URL) ?: return null
+        val result = cloud.translatePhrase(term, DEFAULT_SERVER_URL, from, to) ?: return null
         return TranslationResult(
             translation = result.translation,
             sourceLanguage = result.sourceLanguage,
