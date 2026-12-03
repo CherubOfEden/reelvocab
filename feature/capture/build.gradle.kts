@@ -57,4 +57,5 @@ dependencies {
     implementation(libs.androidx.media3.effect)
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }
