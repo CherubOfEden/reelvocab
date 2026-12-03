@@ -40,6 +40,7 @@ object CapturePreferences {
     private const val KEY_AUDIO_SOURCE = "audio_source"
     private const val KEY_CROP_OVERLAY = "crop_overlay"
     private const val KEY_CROP_STYLE = "crop_style"
+    private const val KEY_CROP_MASK = "crop_mask"
     private const val KEY_CROP_HINT_SHOWN = "crop_hint_shown"
     private const val KEY_GHOST_OPACITY = "ghost_opacity"
     private const val KEY_RESUME_DELAY = "resume_delay"
@@ -104,6 +105,17 @@ object CapturePreferences {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_CROP_STYLE, style)
+            .apply()
+    }
+
+    fun cropMaskEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_CROP_MASK, false)
+
+    fun setCropMaskEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_CROP_MASK, enabled)
             .apply()
     }
 
