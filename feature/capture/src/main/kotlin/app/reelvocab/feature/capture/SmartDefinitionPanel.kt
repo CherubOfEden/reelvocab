@@ -20,37 +20,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
-import app.reelvocab.core.designsystem.component.ReelButton
-import app.reelvocab.core.designsystem.component.ReelButtonStyle
-import app.reelvocab.core.designsystem.component.ReelSheet
-import app.reelvocab.core.designsystem.icon.ReelIcons
-import app.reelvocab.core.designsystem.theme.ReelTheme
-import app.reelvocab.core.domain.model.Enrichment
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
+import app.reelvocab.feature.capture.translation.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 private const val SMARTCAP_DEBUG = false
 
@@ -64,19 +46,18 @@ data class LanguageOption(
     val isAuto: Boolean,
 )
 
-private val LANGUAGES = listOf(
-    LanguageOption("Auto-detect", "", "", true),
-    LanguageOption("English", "English", "en", false),
-    LanguageOption("French", "Français", "fr", false),
-    LanguageOption("German", "Deutsch", "de", false),
-    LanguageOption("Italian", "Italiano", "it", false),
-    LanguageOption("Portuguese", "Português", "pt", false),
-    LanguageOption("Russian", "Русский", "ru", false),
-    LanguageOption("Spanish", "Español", "es", false),
-    LanguageOption("Turkish", "Türkçe", "tr", false),
-    LanguageOption("Japanese", "日本語", "ja", false),
-    LanguageOption("Korean", "한국어", "ko", false),
-    LanguageOption("Chinese", "中文", "zh", false),
+private val TRANSLATION_LANGUAGES = listOf(
+    "English",
+    "Chinese",
+    "French",
+    "German",
+    "Italian",
+    "Japanese",
+    "Korean",
+    "Portuguese",
+    "Russian",
+    "Spanish",
+    "Turkish"
 )
 
 /**
@@ -124,7 +105,7 @@ fun SmartDefinitionPanel(
     onDismiss: () -> Unit,
     onSave: (String, String?, String?) -> Unit,
     onLookup: suspend (String, String) -> Enrichment?,
-    onTranslate: suspend (String, String, String) -> String?,
+    translationClient: TranslationClient,
     onClosePanel: () -> Unit,
     onSaveComplete: () -> Unit = {},
 ) {
@@ -132,33 +113,34 @@ fun SmartDefinitionPanel(
     
     val colors = ReelTheme.colors
     val context = LocalContext.current
+    val scope = remember { CoroutineScope(Dispatchers.Main + SupervisorJob()) }
+    val controller = remember(translationClient) { TranslationController(scope, translationClient) }
+    val transState by controller.state.collectAsState()
     
     var text by remember(selectedWords) { 
         mutableStateOf(selectedWords.joinToString(" ") { it.text }) 
     }
-    var uiState by remember { mutableStateOf(DefinitionUiState()) }
+    var lookupUiState by remember { mutableStateOf(DefinitionUiState()) }
     var lookupJob by remember { mutableStateOf<Job?>(null) }
-    var translationJob by remember { mutableStateOf<Job?>(null) }
-    
-    // Language selection state
-    var fromLanguage by remember { mutableStateOf(LANGUAGES.first()) }
-    var toLanguage by remember { mutableStateOf(LANGUAGES.find { it.code == "en" } ?: LANGUAGES[1]) }
-    var fromMenuExpanded by remember { mutableStateOf(false) }
-    var toMenuExpanded by remember { mutableStateOf(false) }
     
     // Determine if single word or phrase
     val isPhrase = text.split(" ").size > 1
     
+    LaunchedEffect(Unit) {
+        controller.onTextChanged(text)
+    }
+
     // Cancel previous lookup job when text changes
     LaunchedEffect(text) {
+        controller.onTextChanged(text)
         lookupJob?.cancel()
         val trimmed = text.trim()
         if (trimmed.isEmpty()) {
-            uiState = DefinitionUiState()
+            lookupUiState = DefinitionUiState()
             return@LaunchedEffect
         }
         
-        uiState = uiState.copy(isLoading = true, aiUnavailable = false, text = trimmed)
+        lookupUiState = lookupUiState.copy(isLoading = true, aiUnavailable = false, text = trimmed)
         
         val hasNet = hasNetwork(context)
         val enrichment = if (hasNet) {
@@ -173,7 +155,7 @@ fun SmartDefinitionPanel(
             null
         }
         
-        uiState = uiState.copy(isLoading = false)
+        lookupUiState = lookupUiState.copy(isLoading = false)
         
         when {
             // AI available and has results
@@ -183,7 +165,7 @@ fun SmartDefinitionPanel(
                     // Phrase handling: ONE group meaning
                     val firstDef = enrichment.definitions.firstOrNull()?.definition ?: ""
                     val firstExamples = enrichment.definitions.firstOrNull()?.allExamples ?: emptyList()
-                    uiState = DefinitionUiState(
+                    lookupUiState = DefinitionUiState(
                         definitions = listOf(DefinitionItem(1, firstDef)),
                         examples = mapOf(1 to firstExamples),
                         synonyms = enrichment.thesaurus.synonyms,
@@ -199,7 +181,7 @@ fun SmartDefinitionPanel(
                     val examplesMap = enrichment.definitions.withIndex().associate { (index, sense) ->
                         index to sense.allExamples
                     }
-                    uiState = DefinitionUiState(
+                    lookupUiState = DefinitionUiState(
                         definitions = definitions,
                         examples = examplesMap,
                         synonyms = enrichment.thesaurus.synonyms,
@@ -211,38 +193,13 @@ fun SmartDefinitionPanel(
             }
             // No network - use local dictionary fallback per word
             !hasNet && !isPhrase -> {
-                uiState = uiState.copy(aiUnavailable = true)
+                lookupUiState = lookupUiState.copy(aiUnavailable = true)
             }
             // No results
             else -> {
-                uiState = uiState.copy(aiUnavailable = true)
+                lookupUiState = lookupUiState.copy(aiUnavailable = true)
             }
         }
-    }
-    
-    // Translation logic - runs when text changes or languages change
-    LaunchedEffect(uiState.text, fromLanguage, toLanguage) {
-        translationJob?.cancel()
-        val currentText = uiState.text
-        if (currentText.isBlank()) return@LaunchedEffect
-        if (toLanguage.isAuto) return@LaunchedEffect
-        if (toLanguage.name.isEmpty()) return@LaunchedEffect
-        
-        uiState = uiState.copy(translationText = null, translationLoading = true, translationError = false)
-        
-        val result = try {
-            withTimeoutOrNull(8_000) {
-                onTranslate(currentText, fromLanguage.name, toLanguage.name)
-            }
-        } catch (e: Exception) {
-            null
-        }
-        
-        uiState = uiState.copy(
-            translationText = result,
-            translationLoading = false,
-            translationError = result == null,
-        )
     }
     
     ReelSheet(onDismiss = onDismiss, title = stringResource(R.string.capture_selection_title)) {
@@ -294,9 +251,9 @@ fun SmartDefinitionPanel(
             // Status row - directly under text field, 12dp spacing
             Spacer(Modifier.height(12.dp))
             
-            if (uiState.isLoading || uiState.aiUnavailable || (uiState.definitions.isNotEmpty() && !uiState.aiUnavailable)) {
+            if (lookupUiState.isLoading || lookupUiState.aiUnavailable || (lookupUiState.definitions.isNotEmpty() && !lookupUiState.aiUnavailable)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (uiState.isLoading) {
+                    if (lookupUiState.isLoading) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(24.dp),
                             strokeWidth = 2.dp,
@@ -313,9 +270,9 @@ fun SmartDefinitionPanel(
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = when {
-                            uiState.isLoading -> "Looking up the definition..."
-                            uiState.aiUnavailable -> "AI unavailable. Showing basic word hints."
-                            uiState.definitions.isNotEmpty() -> "Definition is ready"
+                            lookupUiState.isLoading -> "Looking up the definition..."
+                            lookupUiState.aiUnavailable -> "AI unavailable. Showing basic word hints."
+                            lookupUiState.definitions.isNotEmpty() -> "Definition is ready"
                             else -> ""
                         },
                         style = ReelTheme.type.bodyM,
@@ -328,7 +285,7 @@ fun SmartDefinitionPanel(
             Spacer(Modifier.height(24.dp))
             
             // DEFINITION section
-            if (uiState.definitions.isNotEmpty()) {
+            if (lookupUiState.definitions.isNotEmpty()) {
                 Text(
                     text = stringResource(R.string.capture_definition),
                     style = ReelTheme.type.sectionTitle.copy(
@@ -339,7 +296,7 @@ fun SmartDefinitionPanel(
                 )
                 Spacer(Modifier.height(8.dp))
                 
-                uiState.definitions.forEach { item ->
+                lookupUiState.definitions.forEach { item ->
                     Text(
                         text = "${item.number}. ${item.definition}",
                         style = ReelTheme.type.bodyM,
@@ -350,7 +307,7 @@ fun SmartDefinitionPanel(
             }
             
             // EXAMPLES section
-            if (uiState.examples.isNotEmpty() && uiState.examples.values.any { it.isNotEmpty() }) {
+            if (lookupUiState.examples.isNotEmpty() && lookupUiState.examples.values.any { it.isNotEmpty() }) {
                 Spacer(Modifier.height(24.dp))
                 Text(
                     text = stringResource(R.string.capture_examples),
@@ -362,7 +319,7 @@ fun SmartDefinitionPanel(
                 )
                 Spacer(Modifier.height(8.dp))
                 
-                uiState.examples.forEach { (index, examples) ->
+                lookupUiState.examples.forEach { (index, examples) ->
                     examples.forEach { example ->
                         Text(
                             text = example,
@@ -376,7 +333,7 @@ fun SmartDefinitionPanel(
             }
             
             // SAME AS section (synonyms)
-            if (uiState.synonyms.isNotEmpty()) {
+            if (lookupUiState.synonyms.isNotEmpty()) {
                 Spacer(Modifier.height(24.dp))
                 Text(
                     text = stringResource(R.string.capture_same_as),
@@ -393,17 +350,16 @@ fun SmartDefinitionPanel(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    uiState.synonyms.forEach { word ->
+                    lookupUiState.synonyms.forEach { word ->
                         SynonymChip(word = word, onClick = {
                             text = word
-                            uiState = uiState.copy(text = word)
                         })
                     }
                 }
             }
             
             // OPPOSITE section (antonyms)
-            if (uiState.antonyms.isNotEmpty()) {
+            if (lookupUiState.antonyms.isNotEmpty()) {
                 Spacer(Modifier.height(24.dp))
                 Text(
                     text = stringResource(R.string.capture_opposite),
@@ -420,10 +376,9 @@ fun SmartDefinitionPanel(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    uiState.antonyms.forEach { word ->
+                    lookupUiState.antonyms.forEach { word ->
                         AntonymChip(word = word, onClick = {
                             text = word
-                            uiState = uiState.copy(text = word)
                         })
                     }
                 }
@@ -441,67 +396,48 @@ fun SmartDefinitionPanel(
             )
             Spacer(Modifier.height(8.dp))
             
-            // Language dropdowns
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Box(modifier = Modifier.weight(1f)) {
-                    OutlinedTextFieldDropdown(
-                        modifier = Modifier.fillMaxWidth(),
-                        value = fromLanguage.name,
-                        onValueChange = { fromMenuExpanded = true },
-                        readOnly = true,
-                        label = { Text(stringResource(R.string.capture_from)) },
-                        trailingIcon = {
-                            IconButton(onClick = { fromMenuExpanded = true }) {
-                                Icon(
-                                    imageVector = ReelIcons.ChevronRight,
-                                    contentDescription = null,
-                                    tint = colors.textSecondary,
-                                )
-                            }
-                        },
-                    )
-                    DropdownMenu(
-                        expanded = fromMenuExpanded,
-                        onDismissRequest = { fromMenuExpanded = false },
-                    ) {
-                        LANGUAGES.forEach { lang ->
-                            DropdownMenuItem(
-                                text = { Text(lang.name) },
-                                onClick = {
-                                    fromLanguage = lang
-                                    fromMenuExpanded = false
-                                },
-                            )
+            // Translation UI
+            var isOther by remember { mutableStateOf(false) }
+            val focusManager = LocalFocusManager.current
+
+            if (isOther) {
+                OutlinedTextField(
+                    value = transState.targetShown ?: "",
+                    onValueChange = { controller.onTargetChanged(TargetLang.Custom(it)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Language, country or people") },
+                    trailingIcon = {
+                        IconButton(onClick = { isOther = false }) {
+                            Icon(Icons.Default.Close, contentDescription = null)
                         }
-                    }
-                }
-                
-                IconButton(
-                    onClick = {
-                        val temp = fromLanguage
-                        fromLanguage = toLanguage
-                        toLanguage = temp
                     },
-                ) {
-                    Icon(
-                        imageVector = ReelIcons.Swap,
-                        contentDescription = "Swap languages",
-                        tint = colors.accent,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = {
+                        controller.onTargetChanged(TargetLang.Custom(transState.targetShown ?: ""), submitNow = true)
+                        focusManager.clearFocus()
+                    }),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(ReelTheme.radius.input),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = colors.textPrimary,
+                        unfocusedTextColor = colors.textPrimary,
+                        focusedContainerColor = colors.surface,
+                        unfocusedContainerColor = colors.surface,
+                        focusedBorderColor = colors.accent,
+                        unfocusedBorderColor = colors.strokeSubtle,
+                        cursorColor = colors.accent,
                     )
-                }
-                
-                Box(modifier = Modifier.weight(1f)) {
+                )
+            } else {
+                Box {
+                    var expanded by remember { mutableStateOf(false) }
                     OutlinedTextFieldDropdown(
                         modifier = Modifier.fillMaxWidth(),
-                        value = toLanguage.name,
-                        onValueChange = { toMenuExpanded = true },
+                        value = transState.targetShown ?: "",
+                        onValueChange = { expanded = true },
                         readOnly = true,
-                        label = { Text(stringResource(R.string.capture_to)) },
+                        label = { Text("To") },
                         trailingIcon = {
-                            IconButton(onClick = { toMenuExpanded = true }) {
+                            IconButton(onClick = { expanded = true }) {
                                 Icon(
                                     imageVector = ReelIcons.ChevronRight,
                                     contentDescription = null,
@@ -511,37 +447,41 @@ fun SmartDefinitionPanel(
                         },
                     )
                     DropdownMenu(
-                        expanded = toMenuExpanded,
-                        onDismissRequest = { toMenuExpanded = false },
+                        expanded = expanded,
+                        onDismissRequest = { expanded = false },
                     ) {
-                        LANGUAGES.forEach { lang ->
+                        TRANSLATION_LANGUAGES.forEach { name ->
                             DropdownMenuItem(
-                                text = { Text(lang.name) },
+                                text = { Text(name) },
                                 onClick = {
-                                    toLanguage = lang
-                                    toMenuExpanded = false
+                                    controller.onTargetChanged(TargetLang.Listed(name))
+                                    expanded = false
                                 },
                             )
                         }
+                        DropdownMenuItem(
+                            text = { Text("Other...") },
+                            onClick = {
+                                isOther = true
+                                expanded = false
+                            },
+                        )
                     }
                 }
             }
             
             // Translate button
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(12.dp))
             ReelButton(
-                text = stringResource(R.string.capture_translate_button),
-                onClick = {
-                    // Translation is handled automatically by LaunchedEffect when languages change
-                },
+                text = "Translate",
+                onClick = { controller.translateNow() },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !uiState.translationLoading && toLanguage.name.isNotEmpty() && !toLanguage.isAuto,
             )
             
             // Translation result
-            Spacer(Modifier.height(12.dp))
-            when {
-                uiState.translationLoading -> {
+            Spacer(Modifier.height(16.dp))
+            when (transState.status) {
+                TranslationStatus.Loading -> {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(20.dp),
@@ -549,28 +489,27 @@ fun SmartDefinitionPanel(
                             color = colors.accent,
                         )
                         Spacer(Modifier.width(8.dp))
+                        Text("Translating...", style = ReelTheme.type.bodyM, color = colors.textSecondary)
+                    }
+                }
+                TranslationStatus.Ready -> {
+                    Text(transState.translation, style = ReelTheme.type.bodyM, color = colors.textPrimary)
+                    if (transState.sourceLanguage != null) {
+                        Spacer(Modifier.height(8.dp))
                         Text(
-                            text = stringResource(R.string.capture_translating),
-                            style = ReelTheme.type.bodyM,
-                            color = colors.textSecondary,
+                            text = if (transState.alreadyInTarget) "Already in ${transState.sourceLanguage}" else "Translated from ${transState.sourceLanguage}",
+                            style = ReelTheme.type.label,
+                            color = colors.textTertiary
                         )
                     }
                 }
-                uiState.translationError -> {
-                    Text(
-                        text = stringResource(R.string.capture_translation_error),
-                        style = ReelTheme.type.bodyM,
-                        color = colors.error,
-                    )
+                TranslationStatus.Error -> {
+                    Text("Translation unavailable. Tap Translate to retry.", style = ReelTheme.type.bodyM, color = colors.error)
                 }
-                uiState.translationText != null -> {
-                    Text(
-                        text = uiState.translationText!!,
-                        style = ReelTheme.type.bodyM,
-                        color = colors.textPrimary,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                TranslationStatus.NotUnderstood -> {
+                    Text("I couldn't tell which language that is. Try a language name, a country or a people.", style = ReelTheme.type.bodyM, color = colors.error)
                 }
+                else -> {}
             }
             
             Spacer(Modifier.height(32.dp))
@@ -579,12 +518,10 @@ fun SmartDefinitionPanel(
             ReelButton(
                 text = stringResource(R.string.capture_save_close),
                 onClick = {
-                    val combinedDefinition = uiState.definitions.joinToString("\n") { "${it.number}. ${it.definition}" }
-                    val translation = uiState.translationText
-                    onSave(text, combinedDefinition.ifBlank { null }, translation)
+                    val combinedDefinition = lookupUiState.definitions.joinToString("\n") { "${it.number}. ${it.definition}" }
+                    onSave(text, combinedDefinition.ifBlank { null }, transState.translation.ifBlank { null })
                     onClosePanel()
-                    // Reset panel state for next word
-                    uiState = DefinitionUiState()
+                    controller.reset()
                 },
                 enabled = text.isNotBlank(),
             )
@@ -596,11 +533,12 @@ fun SmartDefinitionPanel(
                 text = stringResource(R.string.capture_close),
                 onClick = {
                     onClosePanel()
-                    // Reset panel state for next word
-                    uiState = DefinitionUiState()
+                    controller.reset()
                 },
                 style = ReelButtonStyle.Ghost,
             )
+        }
+    }
         }
     }
 }
