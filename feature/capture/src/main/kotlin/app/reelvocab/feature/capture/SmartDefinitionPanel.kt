@@ -48,15 +48,8 @@ import app.reelvocab.core.designsystem.component.ReelSheet
 import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.domain.model.Enrichment
-import com.google.mlkit.common.model.DownloadConditions
-import com.google.mlkit.language.id.LanguageIdentification
-import com.google.mlkit.language.id.LanguageIdentificationModel
-import com.google.mlkit.translate.TranslateLanguage
-import com.google.mlkit.translate.Translator
-import com.google.mlkit.translate.TranslatorOptions
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
 
 private const val SMARTCAP_DEBUG = false
@@ -95,89 +88,6 @@ private fun hasNetwork(context: Context): Boolean {
     val network = cm.activeNetwork ?: return false
     val capabilities = cm.getNetworkCapabilities(network) ?: return false
     return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-}
-
-/**
- * Language identifier using ML Kit
- */
-class LanguageIdentifier private constructor() {
-    private val client = LanguageIdentification.getClient()
-    
-    suspend fun identifyLanguage(text: String): String {
-        return try {
-            val result = withTimeoutOrNull(5_000) {
-                client.identifyLanguage(text).await()
-            }
-            if (result != "" && result != "und") result else "und"
-        } catch (e: Exception) {
-            "und"
-        }
-    }
-    
-    companion object {
-        @Volatile private var INSTANCE: LanguageIdentifier? = null
-        fun getInstance() = INSTANCE ?: synchronized(this) {
-            INSTANCE ?: LanguageIdentifier().also { INSTANCE = it }
-        }
-    }
-}
-
-/**
- * Translates text with safety checks
- */
-suspend fun translateWithSafety(
-    context: Context,
-    text: String,
-    fromCode: String,
-    toCode: String,
-    onTranslate: suspend (String, String, String) -> String?,
-): String? {
-    if (!hasNetwork(context)) {
-        // No network - use ML Kit translation
-        return null // Will be handled by UI showing "Translation unavailable"
-    }
-    
-    // Try AI translation first
-    val aiResult = try {
-        withTimeoutOrNull(8_000) {
-            onTranslate(text, fromCode, toCode)
-        }
-    } catch (e: Exception) {
-        null
-    }
-    
-    if (aiResult == null) {
-        return null
-    }
-    
-    // Verify with ML Kit language ID
-    val identifier = LanguageIdentifier.getInstance()
-    val detectedLang = identifier.identifyLanguage(aiResult)
-    
-    if (detectedLang == toCode) {
-        // Translation is correct language
-        return aiResult
-    }
-    
-    // Try retry with stricter prompt (handled by calling onTranslate again with more context)
-    val retryResult = try {
-        withTimeoutOrNull(8_000) {
-            onTranslate("Translate ONLY to $toCode: $text", fromCode, toCode)
-        }
-    } catch (e: Exception) {
-        null
-    }
-    
-    if (retryResult != null) {
-        val retriedLang = identifier.identifyLanguage(retryResult)
-        if (retriedLang == toCode) {
-            return retryResult
-        }
-    }
-    
-    // Fall back to ML Kit translation (not available in this version)
-    // For now, return null to show "Translation unavailable"
-    return null
 }
 
 /**
