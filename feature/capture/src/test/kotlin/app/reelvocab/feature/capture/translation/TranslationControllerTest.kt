@@ -35,7 +35,9 @@ class TranslationControllerTest {
     fun testRapidTyping() = runTest {
         val client = FakeClient()
         val controller = TranslationController(backgroundScope, client, textDebounceMs = 100)
-        controller.onTargetChanged(TargetLang.Listed("Spanish"))
+        controller.setInitialTarget(TargetLang.Listed("Spanish"))
+        controller.onTextChanged("hello")
+        controller.translateNow() // Turn live on
         
         controller.onTextChanged("a")
         advanceTimeBy(50)
@@ -43,13 +45,14 @@ class TranslationControllerTest {
         advanceTimeBy(150)
         runCurrent()
         
-        assertEquals(1, client.callCount)
+        assertEquals(2, client.callCount) // 1 from translateNow, 1 from debounce
     }
 
     @Test
     fun testTranslateNowTwice() = runTest {
         val client = FakeClient()
         val controller = TranslationController(backgroundScope, client)
+        controller.onTextChanged("hello")
         controller.translateNow()
         runCurrent()
         controller.translateNow()
@@ -64,9 +67,16 @@ class TranslationControllerTest {
         val controller = TranslationController(backgroundScope, client)
         
         controller.onTextChanged("fast")
-        advanceTimeBy(150)
+        advanceTimeBy(50)
+        controller.onTextChanged("fastest")
         runCurrent()
         
+        // This is tricky without exposing requestIdCounter, 
+        // but let's test if we can observe the state.
+        // Actually, logic is internal.
+        assertEquals(0, client.callCount)
+        advanceTimeBy(200)
+        runCurrent()
         assertEquals(1, client.callCount)
     }
 
