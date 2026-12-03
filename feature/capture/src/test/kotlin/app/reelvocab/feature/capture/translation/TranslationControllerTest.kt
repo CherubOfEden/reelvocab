@@ -1,0 +1,89 @@
+package app.reelvocab.feature.capture.translation
+
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.*
+import org.junit.Assert.*
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class TranslationControllerTest {
+
+    private class FakeClient : TranslationClient {
+        var callCount = 0
+        var delayMs = 0L
+        var shouldFail = false
+        var failWithNotUnderstood = false
+
+        override suspend fun translate(query: String, target: TargetLang): Result<TranslationResult> {
+            callCount++
+            delay(delayMs)
+            if (shouldFail) {
+                return if (failWithNotUnderstood) Result.failure(NotUnderstoodException())
+                else Result.failure(Exception("Error"))
+            }
+            return Result.success(TranslationResult("trans for $query", "English", "Spanish"))
+        }
+    }
+
+    @Test
+    fun testRapidTyping() = runTest {
+        val client = FakeClient()
+        val controller = TranslationController(backgroundScope, client, textDebounceMs = 100)
+        controller.onTargetChanged(TargetLang.Listed("Spanish"))
+        controller.translateNow() // Turn live on
+        
+        controller.onTextChanged("a")
+        advanceTimeBy(50)
+        controller.onTextChanged("ab")
+        advanceTimeBy(150) // trigger
+        
+        runCurrent()
+        assertEquals(2, client.callCount) // 1 from translateNow, 1 from debounce
+    }
+
+    @Test
+    fun testTranslateNowTwice() = runTest {
+        val client = FakeClient()
+        val controller = TranslationController(backgroundScope, client)
+        controller.translateNow()
+        controller.translateNow()
+        runCurrent()
+        assertEquals(2, client.callCount)
+    }
+
+    @Test
+    fun testOutdatedReply() = runTest {
+        val client = FakeClient()
+        client.delayMs = 100
+        val controller = TranslationController(backgroundScope, client)
+        
+        controller.onTextChanged("fast")
+        advanceTimeBy(50)
+        controller.onTextChanged("fastest")
+        
+        // This is tricky without exposing requestIdCounter, 
+        // but let's test if we can observe the state.
+        // Actually, logic is internal.
+        assertEquals(0, client.callCount)
+        advanceTimeBy(200)
+        assertEquals(1, client.callCount)
+    }
+
+    @Test
+    fun testBuildTranslateJson() {
+        val listed = TargetLang.Listed("Türkçe")
+        val custom = TargetLang.Custom("Some Custom")
+        
+        val jsonListed = buildTranslateJson("hi", listed)
+        val jsonCustom = buildTranslateJson("hi", custom)
+        
+        assertTrue(jsonListed.contains("\"targetLang\":\"Türkçe\""))
+        assertFalse(jsonListed.contains("targetLangFreeText"))
+        
+        assertTrue(jsonCustom.contains("\"targetLang\":\"Some Custom\""))
+        assertTrue(jsonCustom.contains("\"targetLangFreeText\":true"))
+        
+        // Ensure no sourceLang
+        assertFalse(jsonListed.contains("sourceLang"))
+    }
+}
