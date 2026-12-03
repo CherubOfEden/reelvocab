@@ -1,5 +1,6 @@
 package app.reelvocab.feature.capture
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -49,6 +50,7 @@ private const val SMARTCAP_DEBUG = false
 /**
  * Checks if there's network connectivity
  */
+@SuppressLint("MissingPermission")
 private fun hasNetwork(context: Context): Boolean {
     val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     val network = cm.activeNetwork ?: return false
