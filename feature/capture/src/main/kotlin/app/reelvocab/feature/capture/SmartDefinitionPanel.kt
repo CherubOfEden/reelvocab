@@ -46,11 +46,10 @@ import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.component.ReelButtonStyle
 import app.reelvocab.core.designsystem.component.ReelSheet
 import app.reelvocab.core.designsystem.theme.ReelTheme
+import app.reelvocab.core.domain.model.Enrichment
 import app.reelvocab.feature.capture.R
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
-
 
 private const val SMARTCAP_DEBUG = false
 
@@ -70,13 +69,20 @@ private fun hasNetwork(context: Context): Boolean {
 data class DefinitionItem(val number: Int, val definition: String)
 
 /**
+ * State for the Smart Definition Panel
+ */
+data class DefinitionUiState(
+    val definitions: List<DefinitionItem> = emptyList(),
+    val examples: Map<Int, List<String>> = emptyMap(),
+    val synonyms: List<String> = emptyList(),
+    val antonyms: List<String> = emptyList(),
+    val isLoading: Boolean = false,
+    val aiUnavailable: Boolean = false,
+    val text: String = "",
+)
+
+/**
  * The definition panel used by Smart Copy and Smart OK.
- * Features:
- * - Editable input field at top with underline-only style
- * - Status row below showing loading/AI unavailable state
- * - Sectioned definitions with titles
- * - Chips for synonyms and antonyms
- * - Save and Cancel buttons
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -160,29 +166,21 @@ fun SmartDefinitionPanel(
             }
             // No network - use local dictionary fallback per word
             !hasNet && !isPhrase -> {
-                // For single words without network, we'd look up locally
-                // But since we don't have local lookup here, show unavailable
                 uiState = uiState.copy(aiUnavailable = true)
             }
             // No results
             else -> {
-                if (!hasNet) {
-                    uiState = uiState.copy(aiUnavailable = true)
-                } else {
-                    uiState = uiState.copy(aiUnavailable = true)
-                }
+                uiState = uiState.copy(aiUnavailable = true)
             }
         }
     }
     
     ReelSheet(onDismiss = onDismiss, title = stringResource(R.string.capture_selection_title)) {
-        val navBarHeight = WindowInsets.systemBars
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight()
                 .verticalScroll(rememberScrollState())
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
                 .padding(horizontal = 20.dp)
                 .background(colors.base)
         ) {
@@ -201,7 +199,6 @@ fun SmartDefinitionPanel(
                 onValueChange = { 
                     text = it
                     uiState = uiState.copy(text = it)
-                    // Trigger re-lookup via LaunchedEffect on text
                 },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -359,7 +356,6 @@ fun SmartDefinitionPanel(
                 }
             }
             
-            // 16dp padding at bottom handled above, bottom padding 32dp plus navigation bar inset is handled via windowInsetsPadding
             Spacer(Modifier.height(32.dp))
             
             ReelButton(
@@ -413,23 +409,5 @@ private fun AntonymChip(word: String, onClick: () -> Unit) {
             style = ReelTheme.type.label.copy(color = colors.error),
             maxLines = 1,
         )
-    }
-}
-
-@Composable
-private fun FlowRow(
-    modifier: Modifier = Modifier,
-    horizontalArrangement: Arrangement.Horizontal = Arrangement.spacedBy(0.dp),
-    verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(0.dp),
-    content: @Composable () -> Unit,
-) {
-    // Simple FlowRow implementation wrapping rows
-    val scrollState = rememberScrollState()
-    
-    Column(
-        modifier = modifier
-            .verticalScroll(scrollState)
-    ) {
-        content()
     }
 }
