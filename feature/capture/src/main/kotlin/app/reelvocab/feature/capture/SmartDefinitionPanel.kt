@@ -47,6 +47,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import app.reelvocab.core.data.translation.TargetLang
+import app.reelvocab.core.data.translation.TranslationClient
 import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.component.ReelButtonStyle
 import app.reelvocab.core.designsystem.component.ReelSheet
@@ -54,13 +56,12 @@ import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.domain.model.Enrichment
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
-import app.reelvocab.feature.capture.translation.*
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
+import app.reelvocab.feature.capture.translation.TranslationController
+import app.reelvocab.feature.capture.translation.TranslationStatus
 
 private const val SMARTCAP_DEBUG = false
 
@@ -141,7 +142,7 @@ fun SmartDefinitionPanel(
     
     val colors = ReelTheme.colors
     val context = LocalContext.current
-    val scope = remember { CoroutineScope(Dispatchers.Main + SupervisorJob()) }
+    val scope = remember { launch { } }
     val controller = remember(translationClient) { TranslationController(scope, translationClient) }
     val transState by controller.state.collectAsState()
     
@@ -154,13 +155,15 @@ fun SmartDefinitionPanel(
     // Determine if single word or phrase
     val isPhrase = text.split(" ").size > 1
     
-    LaunchedEffect(Unit) {
-        controller.onTextChanged(text)
+    // Initialize controller target when panel becomes visible
+    LaunchedEffect(panelVisible) {
+        if (panelVisible) {
+            controller.setInitialTarget(TargetLang.Listed("English"))
+        }
     }
-
+    
     // Cancel previous lookup job when text changes
     LaunchedEffect(text) {
-        controller.onTextChanged(text)
         lookupJob?.cancel()
         val trimmed = text.trim()
         if (trimmed.isEmpty()) {
@@ -252,7 +255,6 @@ fun SmartDefinitionPanel(
                 value = text,
                 onValueChange = { 
                     text = it
-                    uiState = uiState.copy(text = it)
                 },
                 modifier = Modifier
                     .fillMaxWidth()

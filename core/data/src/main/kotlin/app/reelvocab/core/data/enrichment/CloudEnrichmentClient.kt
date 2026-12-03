@@ -6,11 +6,11 @@ import app.reelvocab.core.domain.model.DictionaryAiException
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
-import app.reelvocab.feature.capture.translation.NotUnderstoodException
-import app.reelvocab.feature.capture.translation.TargetLang
-import app.reelvocab.feature.capture.translation.TranslationClient
-import app.reelvocab.feature.capture.translation.TranslationResult
-import app.reelvocab.feature.capture.translation.buildTranslateJson
+import app.reelvocab.core.data.translation.NotUnderstoodException
+import app.reelvocab.core.data.translation.TargetLang
+import app.reelvocab.core.data.translation.TranslationClient
+import app.reelvocab.core.data.translation.TranslationResult
+import app.reelvocab.core.data.translation.buildTranslateJson
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import org.json.JSONObject

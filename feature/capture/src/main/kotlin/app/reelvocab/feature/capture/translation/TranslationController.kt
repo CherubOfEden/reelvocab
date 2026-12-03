@@ -1,5 +1,9 @@
 package app.reelvocab.feature.capture.translation
 
+import app.reelvocab.core.data.translation.NotUnderstoodException
+import app.reelvocab.core.data.translation.TargetLang
+import app.reelvocab.core.data.translation.TranslationClient
+import app.reelvocab.core.data.translation.TranslationResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
