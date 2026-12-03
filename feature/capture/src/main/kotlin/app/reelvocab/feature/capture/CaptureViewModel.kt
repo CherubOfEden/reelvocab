@@ -183,6 +183,14 @@ class CaptureViewModel @Inject constructor(
         }
     }
 
+    suspend fun translateCustom(text: String, from: String, to: String): String? {
+        return try {
+            translationService.translate(text, from, to)?.translation
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     fun clear() {
         previewJob?.cancel()
         selectionJob?.cancel()

@@ -426,26 +426,50 @@ fun InAppCapture(
 
     val selected = state.selected
     if (selected != null) {
-        SaveWordSheet(
-            word = selected,
-            sourceTitle = sourceTitle,
-            timestampMs = timestampMs,
-            preview = state.preview,
-            previewLoading = state.previewLoading,
-            saving = state.saving,
-            saveError = state.saveError,
-            translation = state.translation,
-            translationLoading = state.translationLoading,
-            translationError = state.translationError,
-            onDismiss = viewModel::dismissSelection,
-            onTextChange = { viewModel.previewEdited(it, selected.line) },
-            onTranslate = viewModel::translate,
-            onSave = { edited, definition ->
-                viewModel.save(selected, edited, definition, sourceTitle, timestampMs) {
-                    Toast.makeText(context, R.string.capture_saved, Toast.LENGTH_SHORT).show()
-                }
-            },
-        )
+        when {
+            captureMode.isSmart -> {
+                SmartDefinitionPanel(
+                    selectedWords = listOf(selected),
+                    panelVisible = true,
+                    onDismiss = viewModel::dismissSelection,
+                    onSave = { edited, definition, translation ->
+                        viewModel.save(
+                            word = selected,
+                            editedText = edited,
+                            editedDefinition = definition,
+                            sourceTitle = sourceTitle,
+                            timestampMs = timestampMs,
+                        ) {
+                            Toast.makeText(context, R.string.capture_saved, Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onLookup = { text, line -> viewModel.enrichSafely(text, line) },
+                    onTranslate = { text, from, to -> viewModel.translateCustom(text, from, to) },
+                )
+            }
+            else -> {
+                SaveWordSheet(
+                    word = selected,
+                    sourceTitle = sourceTitle,
+                    timestampMs = timestampMs,
+                    preview = state.preview,
+                    previewLoading = state.previewLoading,
+                    saving = state.saving,
+                    saveError = state.saveError,
+                    translation = state.translation,
+                    translationLoading = state.translationLoading,
+                    translationError = state.translationError,
+                    onDismiss = viewModel::dismissSelection,
+                    onTextChange = { viewModel.previewEdited(it, selected.line) },
+                    onTranslate = viewModel::translate,
+                    onSave = { edited, definition ->
+                        viewModel.save(selected, edited, definition, sourceTitle, timestampMs) {
+                            Toast.makeText(context, R.string.capture_saved, Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                )
+            }
+        }
     }
 
     val multiSelection = state.multiSelection

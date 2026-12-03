@@ -6,5 +6,5 @@ data class TranslationResult(
 )
 
 interface TranslationService {
-    suspend fun translate(text: String): TranslationResult?
+    suspend fun translate(text: String, from: String = "", to: String = ""): TranslationResult?
 }

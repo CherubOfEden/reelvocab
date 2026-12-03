@@ -23,7 +23,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalSeparator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,12 +45,36 @@ import androidx.compose.ui.unit.sp
 import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.component.ReelButtonStyle
 import app.reelvocab.core.designsystem.component.ReelSheet
+import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.domain.model.Enrichment
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 private const val SMARTCAP_DEBUG = false
+
+/**
+ * Language options for translation
+ */
+private val LANGUAGES = listOf(
+    LanguageOption("Auto-detect", "", true),
+    LanguageOption("English", "en", false),
+    LanguageOption("Spanish", "es", false),
+    LanguageOption("French", "fr", false),
+    LanguageOption("German", "de", false),
+    LanguageOption("Italian", "it", false),
+    LanguageOption("Portuguese", "pt", false),
+    LanguageOption("Japanese", "ja", false),
+    LanguageOption("Korean", "ko", false),
+    LanguageOption("Chinese", "zh", false),
+)
+
+data class LanguageOption(
+    val name: String,
+    val code: String,
+    val isAuto: Boolean,
+)
 
 /**
  * Checks if there's network connectivity
@@ -73,6 +102,11 @@ data class DefinitionUiState(
     val antonyms: List<String> = emptyList(),
     val isLoading: Boolean = false,
     val aiUnavailable: Boolean = false,
+    val translationText: String? = null,
+    val translationLoading: Boolean = false,
+    val translationError: Boolean = false,
+    val downloadLanguage: Boolean = false,
+    val downloadLanguageError: Boolean = false,
     val text: String = "",
 )
 
@@ -85,8 +119,9 @@ fun SmartDefinitionPanel(
     selectedWords: List<CaptureWord>,
     panelVisible: Boolean,
     onDismiss: () -> Unit,
-    onSave: (String, String?) -> Unit,
+    onSave: (String, String?, String?) -> Unit,
     onLookup: suspend (String, String) -> Enrichment?,
+    onTranslate: suspend (String, String, String) -> String?,
 ) {
     if (!panelVisible) return
     
@@ -98,6 +133,13 @@ fun SmartDefinitionPanel(
     }
     var uiState by remember { mutableStateOf(DefinitionUiState()) }
     var lookupJob by remember { mutableStateOf<Job?>(null) }
+    var translationJob by remember { mutableStateOf<Job?>(null) }
+    
+    // Language selection state
+    var fromLanguage by remember { mutableStateOf(LANGUAGES.first()) }
+    var toLanguage by remember { mutableStateOf(LANGUAGES.find { it.code == "en" } ?: LANGUAGES[1]) }
+    var fromMenuExpanded by remember { mutableStateOf(false) }
+    var toMenuExpanded by remember { mutableStateOf(false) }
     
     // Determine if single word or phrase
     val isPhrase = text.split(" ").size > 1
@@ -158,6 +200,7 @@ fun SmartDefinitionPanel(
                         synonyms = enrichment.thesaurus.synonyms,
                         antonyms = enrichment.thesaurus.antonyms,
                         text = enrichment.headword,
+                        aiUnavailable = false,
                     )
                 }
             }
@@ -170,6 +213,32 @@ fun SmartDefinitionPanel(
                 uiState = uiState.copy(aiUnavailable = true)
             }
         }
+    }
+    
+    // Translation logic - runs when text changes or languages change
+    LaunchedEffect(uiState.text, fromLanguage, toLanguage) {
+        translationJob?.cancel()
+        val currentText = uiState.text
+        if (currentText.isBlank()) return@LaunchedEffect
+        if (toLanguage.isAuto) return@LaunchedEffect
+        val targetCode = toLanguage.code
+        if (targetCode.isEmpty()) return@LaunchedEffect
+        
+        uiState = uiState.copy(translationText = null, translationLoading = true, translationError = false)
+        
+        val result = try {
+            withTimeoutOrNull(8_000) {
+                onTranslate(currentText, fromLanguage.code, targetCode)
+            }
+        } catch (e: Exception) {
+            null
+        }
+        
+        uiState = uiState.copy(
+            translationText = result,
+            translationLoading = false,
+            translationError = result == null,
+        )
     }
     
     ReelSheet(onDismiss = onDismiss, title = stringResource(R.string.capture_selection_title)) {
@@ -292,7 +361,7 @@ fun SmartDefinitionPanel(
                 uiState.examples.forEach { (index, examples) ->
                     examples.forEach { example ->
                         Text(
-                            text = "“$example”",
+                            text = ""$example"",
                             style = ReelTheme.type.bodyM,
                             color = colors.textSecondary,
                             modifier = Modifier.fillMaxWidth(),
@@ -323,6 +392,7 @@ fun SmartDefinitionPanel(
                     uiState.synonyms.forEach { word ->
                         SynonymChip(word = word, onClick = {
                             text = word
+                            uiState = uiState.copy(text = word)
                         })
                     }
                 }
@@ -349,32 +419,209 @@ fun SmartDefinitionPanel(
                     uiState.antonyms.forEach { word ->
                         AntonymChip(word = word, onClick = {
                             text = word
+                            uiState = uiState.copy(text = word)
                         })
                     }
                 }
             }
             
+            // TRANSLATION section
+            Spacer(Modifier.height(24.dp))
+            Text(
+                text = stringResource(R.string.capture_translation),
+                style = ReelTheme.type.sectionTitle.copy(
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 0.8f.em,
+                ),
+                color = colors.textTertiary,
+            )
+            Spacer(Modifier.height(8.dp))
+            
+            // Language dropdowns
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box {
+                    OutlinedTextFieldDropdown(
+                        value = fromLanguage.name,
+                        onValueChange = { fromMenuExpanded = true },
+                        readOnly = true,
+                        label = { Text(stringResource(R.string.capture_from)) },
+                        trailingIcon = {
+                            IconButton(onClick = { fromMenuExpanded = true }) {
+                                Icon(
+                                    imageVector = ReelIcons.ChevronRight,
+                                    contentDescription = null,
+                                    tint = colors.textSecondary,
+                                )
+                            }
+                        },
+                    )
+                    DropdownMenu(
+                        expanded = fromMenuExpanded,
+                        onDismissRequest = { fromMenuExpanded = false },
+                    ) {
+                        LANGUAGES.forEach { lang ->
+                            DropdownMenuItem(
+                                text = { Text(lang.name) },
+                                onClick = {
+                                    fromLanguage = lang
+                                    fromMenuExpanded = false
+                                },
+                            )
+                        }
+                    }
+                }
+                
+                IconButton(
+                    onClick = {
+                        val temp = fromLanguage
+                        fromLanguage = toLanguage
+                        toLanguage = temp
+                    },
+                ) {
+                    Icon(
+                        imageVector = ReelIcons.Swap,
+                        contentDescription = "Swap languages",
+                        tint = colors.accent,
+                    )
+                }
+                
+                Box {
+                    OutlinedTextFieldDropdown(
+                        value = toLanguage.name,
+                        onValueChange = { toMenuExpanded = true },
+                        readOnly = true,
+                        label = { Text(stringResource(R.string.capture_to)) },
+                        trailingIcon = {
+                            IconButton(onClick = { toMenuExpanded = true }) {
+                                Icon(
+                                    imageVector = ReelIcons.ChevronRight,
+                                    contentDescription = null,
+                                    tint = colors.textSecondary,
+                                )
+                            }
+                        },
+                    )
+                    DropdownMenu(
+                        expanded = toMenuExpanded,
+                        onDismissRequest = { toMenuExpanded = false },
+                    ) {
+                        LANGUAGES.forEach { lang ->
+                            DropdownMenuItem(
+                                text = { Text(lang.name) },
+                                onClick = {
+                                    toLanguage = lang
+                                    toMenuExpanded = false
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+            
+            // Translate button
+            Spacer(Modifier.height(8.dp))
+            ReelButton(
+                text = stringResource(R.string.capture_translate_button),
+                onClick = {
+                    // Translation is handled automatically by LaunchedEffect when languages change
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !uiState.translationLoading && toLanguage.code.isNotEmpty() && !toLanguage.isAuto,
+            )
+            
+            // Translation result
+            Spacer(Modifier.height(12.dp))
+            when {
+                uiState.translationLoading -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                            color = colors.accent,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.capture_translating),
+                            style = ReelTheme.type.bodyM,
+                            color = colors.textSecondary,
+                        )
+                    }
+                }
+                uiState.translationError -> {
+                    Text(
+                        text = stringResource(R.string.capture_translation_error),
+                        style = ReelTheme.type.bodyM,
+                        color = colors.error,
+                    )
+                }
+                uiState.translationText != null -> {
+                    Text(
+                        text = uiState.translationText!!,
+                        style = ReelTheme.type.bodyM,
+                        color = colors.textPrimary,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+            
             Spacer(Modifier.height(32.dp))
             
+            // Save & Close button
             ReelButton(
-                text = stringResource(R.string.capture_save_selection),
+                text = stringResource(R.string.capture_save_close),
                 onClick = {
-                    // Combine all definitions for save
                     val combinedDefinition = uiState.definitions.joinToString("\n") { "${it.number}. ${it.definition}" }
-                    onSave(text, combinedDefinition.ifBlank { null })
+                    val translation = uiState.translationText
+                    onSave(text, combinedDefinition.ifBlank { null }, translation)
+                    onDismiss()
                 },
                 enabled = text.isNotBlank(),
             )
             
             Spacer(Modifier.height(8.dp))
             
+            // Close button
             ReelButton(
-                text = stringResource(R.string.capture_cancel),
+                text = stringResource(R.string.capture_close),
                 onClick = onDismiss,
                 style = ReelButtonStyle.Ghost,
             )
         }
     }
+}
+
+@Composable
+private fun OutlinedTextFieldDropdown(
+    value: String,
+    onValueChange: () -> Unit,
+    readOnly: Boolean = true,
+    label: @Composable () -> Unit,
+    trailingIcon: @Composable () -> Unit = {},
+) {
+    val colors = ReelTheme.colors
+    androidx.compose.material3.OutlinedTextField(
+        value = value,
+        onValueChange = { },
+        modifier = Modifier.weight(1f),
+        readOnly = readOnly,
+        label = label,
+        trailingIcon = trailingIcon,
+        singleLine = true,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(ReelTheme.radius.input),
+        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+            focusedTextColor = colors.textPrimary,
+            unfocusedTextColor = colors.textPrimary,
+            focusedContainerColor = colors.surface,
+            unfocusedContainerColor = colors.surface,
+            focusedBorderColor = colors.accent,
+            unfocusedBorderColor = colors.strokeSubtle,
+            cursorColor = colors.accent,
+            disabledTextColor = colors.textTertiary,
+        ),
+    )
 }
 
 @Composable
