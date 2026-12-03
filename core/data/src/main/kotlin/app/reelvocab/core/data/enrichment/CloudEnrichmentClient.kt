@@ -6,11 +6,11 @@ import app.reelvocab.core.domain.model.DictionaryAiException
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
-import javax.inject.Inject
-import javax.inject.Singleton
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.withContext
-import org.json.JSONObject
+import app.reelvocab.feature.capture.translation.NotUnderstoodException
+import app.reelvocab.feature.capture.translation.TargetLang
+import app.reelvocab.feature.capture.translation.TranslationClient
+import app.reelvocab.feature.capture.translation.TranslationResult
+import app.reelvocab.feature.capture.translation.buildTranslateJson
 
 data class AiDictionaryDefinition(
     val meaning: String,
@@ -30,7 +30,7 @@ data class AiTranslation(
 class CloudEnrichmentClient @Inject constructor(
     private val config: CloudConfigStore,
     private val dispatchers: AppDispatchers,
-) {
+) : TranslationClient {
     suspend fun definePhrase(
         phrase: String,
         serverUrl: String,
@@ -46,20 +46,41 @@ class CloudEnrichmentClient @Inject constructor(
         }
     }
 
-    suspend fun translatePhrase(
-        phrase: String,
-        serverUrl: String,
-        fromLanguage: String = "",
-        toLanguage: String = "",
-    ): AiTranslation? = withContext(dispatchers.io) {
-        val term = phrase.trim()
-        if (term.isEmpty() || !config.enabled) return@withContext null
+    override suspend fun translate(query: String, target: TargetLang): Result<TranslationResult> = withContext(dispatchers.io) {
+        val term = query.trim()
+        if (term.isEmpty() || !config.enabled) {
+            return@withContext Result.failure(IOException("Client disabled or query empty"))
+        }
         try {
-            requestTranslation(term, serverUrl, fromLanguage, toLanguage)
+            val jsonString = buildTranslateJson(term, target)
+            Log.d("TRANSLATION", "Request JSON: $jsonString")
+            val body = post(JSONObject(jsonString), config.serverUrl)
+            val root = JSONObject(body)
+            val translation = firstNonBlank(
+                root.optString("translation"),
+                root.optString("translatedText")
+            ) ?: throw IOException("AI server response did not contain a translation")
+            val sourceLanguage = firstNonBlank(root.optString("sourceLanguage")) ?: "unknown"
+            val targetLanguage = firstNonBlank(root.optString("targetLanguage")) ?: when (target) {
+                is TargetLang.Listed -> target.englishName
+                is TargetLang.Custom -> target.text
+            }
+            val provider = root.optString("provider")
+            val model = root.optString("model")
+            if (provider.isNotBlank() || model.isNotBlank()) {
+                Log.d("TRANSLATION", "Response metadata - provider: $provider, model: $model")
+            }
+            Result.success(TranslationResult(translation, sourceLanguage, targetLanguage))
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (error: Exception) {
-            throw DictionaryAiException(cause = error)
+        } catch (e: IOException) {
+            if (e.message?.contains("HTTP 422") == true) {
+                Result.failure(NotUnderstoodException())
+            } else {
+                Result.failure(e)
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 
@@ -77,24 +98,6 @@ class CloudEnrichmentClient @Inject constructor(
             ?: throw IOException("AI server response did not contain a definition")
     }
 
-    private fun requestTranslation(
-        query: String,
-        serverUrl: String,
-        fromLanguage: String = "",
-        toLanguage: String = "",
-    ): AiTranslation {
-        Log.d("TRANSLATION", "Request JSON: {\"query\": \"$query\", \"type\": \"translate\", \"targetLang\": \"$toLanguage\"}")
-        var payload = JSONObject()
-            .put("query", query)
-            .put("type", TYPE_TRANSLATE)
-            .put("targetLang", toLanguage)
-        if (fromLanguage.isNotBlank()) {
-            payload = payload.put("sourceLang", fromLanguage)
-        }
-        val body = post(payload, serverUrl)
-        return parseTranslation(body)
-            ?: throw IOException("AI server response did not contain a translation")
-    }
 
     private fun post(payload: JSONObject, serverUrl: String): String {
         if (serverUrl.isBlank()) throw IOException("Missing AI server URL")
@@ -114,6 +117,9 @@ class CloudEnrichmentClient @Inject constructor(
             val body = (if (code in 200..299) connection.inputStream else connection.errorStream)
                 ?.bufferedReader()
                 ?.use { it.readText() }
+            if (code == 422) {
+                throw IOException("AI server returned HTTP 422")
+            }
             if (code !in 200..299) {
                 throw IOException("AI server returned HTTP $code")
             }
@@ -153,6 +159,11 @@ class CloudEnrichmentClient @Inject constructor(
             root.optString("translation"),
             root.optString("translatedText"),
         ) ?: return null
+        val provider = root.optString("provider")
+        val model = root.optString("model")
+        if (provider.isNotBlank() || model.isNotBlank()) {
+            Log.d("TRANSLATION", "Response metadata - provider: $provider, model: $model")
+        }
         return AiTranslation(
             translation = translation,
             sourceLanguage = firstNonBlank(root.optString("sourceLanguage"))
