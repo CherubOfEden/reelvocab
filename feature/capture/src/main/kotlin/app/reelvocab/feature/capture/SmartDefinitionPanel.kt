@@ -539,8 +539,6 @@ fun SmartDefinitionPanel(
             )
         }
     }
-        }
-    }
 }
 
 @Composable
