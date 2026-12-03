@@ -361,7 +361,7 @@ fun SmartDefinitionPanel(
                 uiState.examples.forEach { (index, examples) ->
                     examples.forEach { example ->
                         Text(
-                            text = ""$example"",
+                            text = example,
                             style = ReelTheme.type.bodyM,
                             color = colors.textSecondary,
                             modifier = Modifier.fillMaxWidth(),
