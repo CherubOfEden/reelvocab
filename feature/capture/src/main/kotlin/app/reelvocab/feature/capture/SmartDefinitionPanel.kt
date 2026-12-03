@@ -28,7 +28,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalSeparator
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -442,8 +442,9 @@ fun SmartDefinitionPanel(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Box {
+                Box(modifier = Modifier.weight(1f)) {
                     OutlinedTextFieldDropdown(
+                        modifier = Modifier.fillMaxWidth(),
                         value = fromLanguage.name,
                         onValueChange = { fromMenuExpanded = true },
                         readOnly = true,
@@ -488,8 +489,9 @@ fun SmartDefinitionPanel(
                     )
                 }
                 
-                Box {
+                Box(modifier = Modifier.weight(1f)) {
                     OutlinedTextFieldDropdown(
+                        modifier = Modifier.fillMaxWidth(),
                         value = toLanguage.name,
                         onValueChange = { toMenuExpanded = true },
                         readOnly = true,
@@ -597,6 +599,7 @@ fun SmartDefinitionPanel(
 private fun OutlinedTextFieldDropdown(
     value: String,
     onValueChange: () -> Unit,
+    modifier: Modifier = Modifier,
     readOnly: Boolean = true,
     label: @Composable () -> Unit,
     trailingIcon: @Composable () -> Unit = {},
@@ -605,7 +608,7 @@ private fun OutlinedTextFieldDropdown(
     androidx.compose.material3.OutlinedTextField(
         value = value,
         onValueChange = { },
-        modifier = Modifier.weight(1f),
+        modifier = modifier,
         readOnly = readOnly,
         label = label,
         trailingIcon = trailingIcon,

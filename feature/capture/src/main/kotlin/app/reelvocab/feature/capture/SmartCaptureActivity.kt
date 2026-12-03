@@ -215,7 +215,7 @@ class SmartCaptureActivity : ComponentActivity() {
                                     viewModel.dismissMultiSelection()
                                 }
                             },
-                            onSave = { text, definition ->
+                            onSave = { text, definition, source ->
                                 if (isSmartOk && selectedWords.size > 1) {
                                     val phrase = selectedWords.joinToString(" ") { it.text }
                                     viewModel.saveSelection(
@@ -225,7 +225,7 @@ class SmartCaptureActivity : ComponentActivity() {
                                             phraseEnrichment = null,
                                             line = selectedWords.firstOrNull()?.line ?: "",
                                         ),
-                                        sourceTitle = "Smart Capture",
+                                        sourceTitle = source ?: "Smart Capture",
                                         timestampMs = System.currentTimeMillis(),
                                         editedDefinitions = listOf(definition)
                                     ) {
@@ -233,12 +233,13 @@ class SmartCaptureActivity : ComponentActivity() {
                                     }
                                 } else {
                                     val word = selectedWords.firstOrNull() ?: return@SmartDefinitionPanel
-                                    viewModel.save(word, text, definition, "Smart Capture", System.currentTimeMillis()) {
+                                    viewModel.save(word, text, definition, source ?: "Smart Capture", System.currentTimeMillis()) {
                                         finish()
                                     }
                                 }
                             },
-                            onLookup = viewModel::enrichSafely
+                            onLookup = { text, line -> viewModel.enrichSafely(text, line ?: "") },
+                            onTranslate = { text, from, to -> viewModel.translateCustom(text, from, to) }
                         )
                     }
                 }
