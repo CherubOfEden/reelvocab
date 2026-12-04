@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.foundation.text.BasicTextField
@@ -38,7 +39,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.focus.LocalFocusManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -536,7 +539,7 @@ fun SmartDefinitionPanel(
                     label = { Text("Language, country or people") },
                     trailingIcon = {
                         IconButton(onClick = { isOther = false }) {
-                            Icon(Icons.Default.Close, contentDescription = null)
+                            Icon(Icons.Filled.Close, contentDescription = null)
                         }
                     },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
