@@ -62,6 +62,11 @@ class CloudTranslationService @Inject constructor(
             }
         )
         val result = cloud.translate(term, target)
-        return result.getOrElse { throw it }
+        return result.getOrElse { throw it }.let { dataTranslation ->
+            TranslationResult(
+                translation = dataTranslation.translation,
+                sourceLanguage = dataTranslation.sourceLanguage,
+            )
+        }
     }
 }
