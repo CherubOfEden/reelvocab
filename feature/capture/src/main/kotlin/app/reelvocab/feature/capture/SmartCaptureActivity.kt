@@ -259,8 +259,8 @@ onSave = {
                                 }
                             }
                         },
-                            onLookup = { text, line -> viewModel.enrichSafely(text, line ?: "") },
-                            onTranslate = { text, from, to -> viewModel.translateCustom(text, from, to) }
+                             onLookup = viewModel::enrichSafely,
+                             onTranslate = viewModel::translateCustom
                         )
                     }
                 }

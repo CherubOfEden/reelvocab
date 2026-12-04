@@ -437,6 +437,12 @@ fun InAppCapture(
                             word = selected,
                             editedText = edited,
                             editedDefinition = definition,
+                            translation = translation,
+                            headword = null,
+                            example = null,
+                            synonyms = emptyList(),
+                            antonyms = emptyList(),
+                            contextLine = null,
                             sourceTitle = sourceTitle,
                             timestampMs = timestampMs,
                         ) {
@@ -463,7 +469,19 @@ fun InAppCapture(
                     onTextChange = { viewModel.previewEdited(it, selected.line) },
                     onTranslate = viewModel::translate,
                     onSave = { edited, definition ->
-                        viewModel.save(selected, edited, definition, sourceTitle, timestampMs) {
+                        viewModel.save(
+                            word = selected,
+                            editedText = edited,
+                            editedDefinition = definition,
+                            translation = state.translation,
+                            headword = null,
+                            example = null,
+                            synonyms = emptyList(),
+                            antonyms = emptyList(),
+                            contextLine = null,
+                            sourceTitle = sourceTitle,
+                            timestampMs = timestampMs,
+                        ) {
                             Toast.makeText(context, R.string.capture_saved, Toast.LENGTH_SHORT).show()
                         }
                     },
