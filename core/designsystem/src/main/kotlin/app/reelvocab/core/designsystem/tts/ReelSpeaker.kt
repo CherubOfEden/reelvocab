@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -63,7 +64,7 @@ fun ProvideReelSpeaker(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalReelSpeaker provides speaker, content = content)
 }
 
-private class AndroidReelSpeaker(context: Context) : ReelSpeaker, TextToSpeech.OnInitListener {
+private class AndroidReelSpeaker(private val appContext: Context) : ReelSpeaker, TextToSpeech.OnInitListener {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val speakingState = mutableStateOf<String?>(null)
     private var engine: TextToSpeech? = null
@@ -76,7 +77,7 @@ private class AndroidReelSpeaker(context: Context) : ReelSpeaker, TextToSpeech.O
     override val speaking: State<String?> = speakingState
 
     init {
-        engine = TextToSpeech(context, this)
+        engine = TextToSpeech(appContext, this)
         engine?.setOnUtteranceProgressListener(
             object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) = Unit
@@ -109,6 +110,13 @@ private class AndroidReelSpeaker(context: Context) : ReelSpeaker, TextToSpeech.O
                 activeUtteranceId = null
                 speakingState.value = null
                 return@post
+            }
+            // Start with English locale
+            val language = tts.setLanguage(Locale.US)
+            if (language == TextToSpeech.LANG_MISSING_DATA ||
+                language == TextToSpeech.LANG_NOT_SUPPORTED
+            ) {
+                tts.setLanguage(Locale.getDefault())
             }
             ready = true
             pendingText?.let { text ->
@@ -164,8 +172,12 @@ private class AndroidReelSpeaker(context: Context) : ReelSpeaker, TextToSpeech.O
         val locale = languageTag?.let { localeFromLanguageTag(it) } ?: Locale.US
         val result = tts.setLanguage(locale)
         
+        // Only speak if language is available
         if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-            tts.setLanguage(Locale.US)
+            // Reset speaking state since we're not speaking
+            activeUtteranceId = null
+            speakingState.value = null
+            return
         }
         
         val id = "reel-${++utteranceCounter}"

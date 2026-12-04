@@ -221,13 +221,14 @@ class DictionaryViewModel @Inject constructor(
                 if (active == null || active.headword != detail.headword) {
                     current
                 } else {
-                    current.copy(
-                        detail = active.copy(
-                            translation = result?.translation,
-                            translationLoading = false,
-                            translationError = result == null,
-                        ),
-                    )
+                        current.copy(
+                            detail = active.copy(
+                                translation = result?.translation,
+                                translationSourceLanguage = result?.sourceLanguage,
+                                translationLoading = false,
+                                translationError = result == null,
+                            ),
+                        )
                 }
             }
         }
