@@ -1,6 +1,5 @@
 package app.reelvocab.feature.capture.translation
 
-import android.util.Log
 import app.reelvocab.core.data.translation.NotUnderstoodException
 import app.reelvocab.core.data.translation.TargetLang
 import app.reelvocab.core.data.translation.TranslationClient
@@ -139,7 +138,6 @@ class TranslationController(
     private fun updateSuccess(res: TranslationResult) {
         val src = res.sourceLanguage.takeUnless { it.equals("unknown", ignoreCase = true) }
         val target = res.targetLanguage
-        Log.d("TRANSLATE_DEBUG", "updateSuccess called - sourceLanguage from API: '${res.sourceLanguage}', src after filter: '$src'")
         _state.update { it.copy(
             status = TranslationStatus.Ready,
             translation = res.translation,
