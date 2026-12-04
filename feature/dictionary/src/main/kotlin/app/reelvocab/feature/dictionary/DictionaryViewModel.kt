@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.reelvocab.core.designsystem.component.DictionaryDetailModel
 import app.reelvocab.core.designsystem.component.DictionarySenseModel
+import app.reelvocab.core.data.enrichment.CloudTranslationService
 import app.reelvocab.core.domain.model.CardRepository
 import app.reelvocab.core.domain.model.DictionaryAiException
 import app.reelvocab.core.domain.model.DictionaryEntry
@@ -43,6 +44,7 @@ class DictionaryViewModel @Inject constructor(
     private val dictionary: DictionaryRepository,
     private val cards: CardRepository,
     private val enrichment: EnrichmentService,
+    private val cloudTranslation: CloudTranslationService,
     private val translation: TranslationService,
 ) : ViewModel() {
 
@@ -205,12 +207,13 @@ class DictionaryViewModel @Inject constructor(
                     translation = null,
                     translationLoading = true,
                     translationError = false,
+                    translationErrorMessage = null,
                 ),
             )
         }
         translationJob = viewModelScope.launch {
             val result = try {
-                translation.translate(headword)
+                cloudTranslation.translateWithErrors(headword, "", "English").translation
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -223,9 +226,10 @@ class DictionaryViewModel @Inject constructor(
                 } else {
                     current.copy(
                         detail = active.copy(
-                            translation = result?.translation,
+                            translation = result,
                             translationLoading = false,
                             translationError = result == null,
+                            translationErrorMessage = if (result == null) "Translation failed" else null,
                         ),
                     )
                 }

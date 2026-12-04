@@ -39,6 +39,7 @@ data class DictionaryDetailModel(
     val translation: String? = null,
     val translationLoading: Boolean = false,
     val translationError: Boolean = false,
+    val translationErrorMessage: String? = null,
 )
 
 @Immutable
@@ -202,7 +203,7 @@ fun DictionaryDetailSheet(
 
                         entry.translationError -> {
                             Text(
-                                text = labels.translationError,
+                                text = entry.translationErrorMessage ?: labels.translationError,
                                 style = ReelTheme.type.bodyM,
                                 color = colors.error,
                             )
