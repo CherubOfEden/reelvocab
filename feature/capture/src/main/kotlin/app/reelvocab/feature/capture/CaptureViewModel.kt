@@ -489,4 +489,45 @@ class CaptureViewModel @Inject constructor(
             }
         }
     }
+
+    fun savePhrase(
+        phrase: String,
+        editedDefinition: String?,
+        sourceTitle: String,
+        timestampMs: Long,
+        onSaved: () -> Unit,
+    ) {
+        if (_state.value.saving) return
+        viewModelScope.launch {
+            _state.update { it.copy(saving = true, saveError = false) }
+            val headword = phrase.trim()
+            if (headword.isEmpty()) {
+                _state.update { it.copy(saving = false, saveError = true) }
+                return@launch
+            }
+            val meaning = editedDefinition?.trim()?.takeIf { it.isNotEmpty() } ?: headword
+            try {
+                cards.addCard(
+                    NewCard(
+                        headword = headword,
+                        meaning = meaning,
+                        contextLine = "",
+                        sourceTitle = sourceTitle,
+                        sourceTimestampMs = timestampMs,
+                    ),
+                )
+                _state.update {
+                    it.copy(
+                        saving = false,
+                        saved = true,
+                    )
+                }
+                onSaved()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _state.update { it.copy(saving = false, saveError = true) }
+            }
+        }
+    }
 }

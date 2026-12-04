@@ -135,10 +135,14 @@ class TranslationClientAdapter(
     private val targetName: String = "English"
 ) : TranslationClient {
     override suspend fun translate(query: String, target: TargetLang): Result<TranslationResult> {
+        val targetLanguage = when (target) {
+            is TargetLang.Listed -> target.englishName
+            is TargetLang.Custom -> target.text
+        }
         return try {
-            val result = translateLambda(query, "", targetName)
+            val result = translateLambda(query, "", targetLanguage)
             if (result != null) {
-                Result.success(TranslationResult(result, "", targetName))
+                Result.success(TranslationResult(result, "", targetLanguage))
             } else {
                 Result.failure(Exception("Translation failed"))
             }

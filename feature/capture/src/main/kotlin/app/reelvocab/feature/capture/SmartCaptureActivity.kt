@@ -215,20 +215,13 @@ class SmartCaptureActivity : ComponentActivity() {
                                     viewModel.dismissMultiSelection()
                                 }
                             },
-onSave = { text, definition, source ->
+onSave = { editedText, definition, source ->
                             if (isSmartOk) {
-                                val phrase = selectedWords.joinToString(" ") { it.text }
-                                val word = selectedWords.firstOrNull() ?: return@SmartDefinitionPanel
-                                viewModel.saveSelection(
-                                    selection = MultiSelection(
-                                        words = selectedWords.map { MultiSelectionWord(it, null) },
-                                        phrase = phrase,
-                                        phraseEnrichment = null,
-                                        line = word.line,
-                                    ),
+                                viewModel.savePhrase(
+                                    phrase = editedText,
+                                    definition = definition,
                                     sourceTitle = source ?: "Smart Capture",
                                     timestampMs = System.currentTimeMillis(),
-                                    editedDefinitions = listOf(definition),
                                 ) {
                                     // Don't finish - panel will handle closing
                                 }
