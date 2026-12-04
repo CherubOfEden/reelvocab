@@ -67,6 +67,7 @@ import app.reelvocab.feature.capture.translation.TranslationController
 import app.reelvocab.feature.capture.translation.TranslationStatus
 
 private const val SMARTCAP_DEBUG = false
+private const val TRANSLATION_DEBOUNCE_MS = 700L
 
 /**
  * Language options for translation
@@ -190,8 +191,6 @@ fun SmartDefinitionPanel(
             controller.setInitialTarget(TargetLang.Listed("English"))
         }
     }
-    
-    private const val TRANSLATION_DEBOUNCE_MS = 700L
     
     // Cancel previous lookup job when text changes
     LaunchedEffect(text) {
