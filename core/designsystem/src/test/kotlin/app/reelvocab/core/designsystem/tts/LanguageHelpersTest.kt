@@ -1,6 +1,7 @@
 package app.reelvocab.core.designsystem.tts
 
-import com.google.common.truth.Truth.assertThat
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import java.util.Locale
 
@@ -8,57 +9,54 @@ class LanguageHelpersTest {
 
     @Test
     fun TurkishName_returnsTurkishLocale() {
-        assertThat(localeFromLanguageTag("Turkish")).isEqualTo(Locale("tr"))
+        assertEquals(Locale("tr"), localeFromLanguageTag("Turkish"))
     }
 
     @Test
     fun TurkishIsoCode_returnsTurkishLocale() {
-        assertThat(localeFromLanguageTag("tr")).isEqualTo(Locale("tr"))
+        assertEquals(Locale("tr"), localeFromLanguageTag("tr"))
     }
 
     @Test
     fun TurkishIsoCodeWithCountry_returnsTurkishLocaleTR() {
-        assertThat(localeFromLanguageTag("tr-TR")).isEqualTo(Locale("tr", "TR"))
+        assertEquals(Locale("tr", "TR"), localeFromLanguageTag("tr-TR"))
     }
 
     @Test
     fun RussianName_returnsRussianLocale() {
-        assertThat(localeFromLanguageTag("Russian")).isEqualTo(Locale("ru"))
+        assertEquals(Locale("ru"), localeFromLanguageTag("Russian"))
     }
 
     @Test
     fun unknownName_returnsNull() {
-        assertThat(localeFromLanguageTag("unknown")).isNull()
+        assertNull(localeFromLanguageTag("unknown"))
     }
 
     @Test
     fun emptyString_returnsNull() {
-        assertThat(localeFromLanguageTag("")).isNull()
+        assertNull(localeFromLanguageTag(""))
     }
 
     @Test
     fun nullTag_returnsNull() {
-        assertThat(localeFromLanguageTag(null)).isNull()
+        assertNull(localeFromLanguageTag(null))
     }
 
     @Test
     fun LANG_AVAILABLE_returnsSpeak() {
-        @Suppress("DEPRECATED_STATUS_EXCEPTION")
         val result = 1 // TextToSpeech.LANG_AVAILABLE
-        assertThat(decideAvailability(result)).isEqualTo(Availability.SPEAK)
+        assertEquals(Availability.SPEAK, decideAvailability(result))
     }
 
     @Test
     fun LANG_MISSING_DATA_returnsNeedsDownload() {
-        @Suppress("DEPRECATED_STATUS_EXCEPTION")
         val result = 2 // TextToSpeech.LANG_MISSING_DATA
-        assertThat(decideAvailability(result)).isEqualTo(Availability.NEEDS_DOWNLOAD)
+        assertEquals(Availability.NEEDS_DOWNLOAD, decideAvailability(result))
     }
 
     @Test
     fun LANG_NOT_SUPPORTED_returnsUnsupported() {
-        @Suppress("DEPRECATED_STATUS_EXCEPTION")
         val result = 0 // TextToSpeech.LANG_NOT_SUPPORTED
-        assertThat(decideAvailability(result)).isEqualTo(Availability.UNSUPPORTED)
+        assertEquals(Availability.UNSUPPORTED, decideAvailability(result))
     }
 }
