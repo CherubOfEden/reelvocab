@@ -557,7 +557,7 @@ fun SmartDefinitionPanel(
             Spacer(Modifier.height(12.dp))
             ReelButton(
                 text = "Translate",
-                onClick = { controller.translateNow() },
+                onClick = { controller.translateNow(text) },
                 modifier = Modifier.fillMaxWidth(),
             )
             

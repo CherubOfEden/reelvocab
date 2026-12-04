@@ -78,11 +78,16 @@ class TranslationController(
         }
     }
 
-    fun translateNow() {
+    fun translateNow(text: String? = null) {
+        val textToTranslate = (text ?: state.value.text).trim()
+        if (textToTranslate.isEmpty()) {
+            _state.update { it.copy(status = TranslationStatus.Error, error = "No text to translate") }
+            return
+        }
         activeJob?.cancel()
         _state.update { it.copy(live = true) }
         activeJob = scope.launch {
-            performTranslation(state.value.text, currentTarget, force = true)
+            performTranslation(textToTranslate, currentTarget, force = true)
         }
     }
 

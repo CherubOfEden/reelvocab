@@ -84,9 +84,9 @@ class CloudEnrichmentClient @Inject constructor(
         }
         try {
             val jsonString = buildTranslateJson(term, target)
-            Log.d("TRANSLATION_DEBUG", "Request JSON: $jsonString")
+            Log.d("TRANSLATE_DEBUG", "Sending payload: $jsonString")
             val body = post(JSONObject(jsonString), DEFAULT_SERVER_URL)
-            Log.d("TRANSLATION_DEBUG", "Response body: $body")
+            Log.d("TRANSLATE_DEBUG", "Response body: $body")
             val root = JSONObject(body)
             val translation = firstNonBlank(
                 root.optString("translation"),
@@ -107,15 +107,15 @@ class CloudEnrichmentClient @Inject constructor(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (e: IOException) {
-            Log.d("TRANSLATION_DEBUG", "IOException caught: ${e.message}")
+            Log.d("TRANSLATE_DEBUG", "IOException caught: ${e.message}")
             if (e.message?.contains("HTTP 422") == true) {
                 Result.failure(NotUnderstoodException())
             } else {
                 Result.failure(e)
             }
         } catch (e: Exception) {
-            Log.d("TRANSLATION_DEBUG", "Exception caught: ${e.message}")
-            Result.failure(e)
+            Log.d("TRANSLATE_DEBUG", "Exception caught: ${e.message}")
+            Result.failure(RuntimeException("Translation error: ${e.message}"))
         }
     }
 
@@ -152,12 +152,17 @@ class CloudEnrichmentClient @Inject constructor(
             val body = (if (code in 200..299) connection.inputStream else connection.errorStream)
                 ?.bufferedReader()
                 ?.use { it.readText() }
-            if (code == 422) {
-                throw IOException("AI server returned HTTP 422")
-            }
+            
+            // Parse JSON error messages for non-200 responses
             if (code !in 200..299) {
-                throw IOException("AI server returned HTTP $code")
+                val errorMsg = runCatching { JSONObject(body ?: "") }
+                    .getOrNull()
+                    ?.optString("error")
+                    ?.takeIf { it.isNotBlank() }
+                    ?: "AI server returned HTTP $code"
+                throw IOException(errorMsg)
             }
+            
             if (body.isNullOrBlank()) {
                 throw IOException("AI server returned an empty response")
             }
@@ -169,6 +174,12 @@ class CloudEnrichmentClient @Inject constructor(
 
     private fun parseDefinition(body: String): AiDictionaryDefinition? {
         val root = runCatching { JSONObject(body) }.getOrNull() ?: return null
+        // Check for error field
+        val errorMsg = root.optString("error").takeIf { it.isNotBlank() }
+        if (errorMsg != null) {
+            Log.d("TRANSLATE_DEBUG", "Definition error from server: $errorMsg")
+            return null
+        }
         val meaning = firstNonBlank(
             root.optString("definition"),
             root.optString("meaning"),
@@ -190,6 +201,12 @@ class CloudEnrichmentClient @Inject constructor(
 
     private fun parseTranslation(body: String): AiTranslation? {
         val root = runCatching { JSONObject(body) }.getOrNull() ?: return null
+        // Check for error field
+        val errorMsg = root.optString("error").takeIf { it.isNotBlank() }
+        if (errorMsg != null) {
+            Log.d("TRANSLATE_DEBUG", "Translation error from server: $errorMsg")
+            return null
+        }
         val translation = firstNonBlank(
             root.optString("translation"),
             root.optString("translatedText"),
