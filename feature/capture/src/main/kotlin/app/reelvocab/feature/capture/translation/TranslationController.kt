@@ -122,7 +122,8 @@ class TranslationController(
         }.onFailure { err ->
             _state.update { it.copy(
                 status = if (err is NotUnderstoodException) TranslationStatus.NotUnderstood else TranslationStatus.Error,
-                translation = ""
+                translation = "",
+                error = err.message
             ) }
         }
     }

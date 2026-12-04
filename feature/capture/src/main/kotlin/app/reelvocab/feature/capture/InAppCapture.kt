@@ -432,7 +432,7 @@ fun InAppCapture(
                     selectedWords = listOf(selected),
                     panelVisible = true,
                     onDismiss = viewModel::dismissSelection,
-                    onSave = { edited, definition, translation, headword, example, synonyms, antonyms, contextLine ->
+                    onSave = { edited, definition, translation, headword, example, synonyms, antonyms, contextLine, ipa, wordClass ->
                         viewModel.save(
                             word = selected,
                             editedText = edited,
@@ -443,6 +443,8 @@ fun InAppCapture(
                             synonyms = synonyms,
                             antonyms = antonyms,
                             contextLine = contextLine,
+                            ipa = ipa,
+                            wordClass = wordClass,
                             sourceTitle = sourceTitle,
                             timestampMs = timestampMs,
                         ) {
@@ -479,6 +481,8 @@ fun InAppCapture(
                             synonyms = emptyList(),
                             antonyms = emptyList(),
                             contextLine = null,
+                            ipa = state.preview?.ipa,
+                            wordClass = state.preview?.wordClass,
                             sourceTitle = sourceTitle,
                             timestampMs = timestampMs,
                         ) {

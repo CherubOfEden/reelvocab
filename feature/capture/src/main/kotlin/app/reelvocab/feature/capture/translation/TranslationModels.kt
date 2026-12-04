@@ -15,5 +15,6 @@ data class TranslationUiState(
     val translation: String = "",
     val sourceLanguage: String? = null,
     val targetShown: String? = null,
-    val alreadyInTarget: Boolean = false
+    val alreadyInTarget: Boolean = false,
+    val error: String? = null
 )

@@ -117,6 +117,8 @@ data class DefinitionUiState(
     val examples: Map<Int, List<String>> = emptyMap(),
     val synonyms: List<String> = emptyList(),
     val antonyms: List<String> = emptyList(),
+    val ipa: String? = null,
+    val wordClass: app.reelvocab.core.domain.model.WordClass? = null,
     val isLoading: Boolean = false,
     val aiUnavailable: Boolean = false,
     val translationText: String? = null,
@@ -161,7 +163,7 @@ fun SmartDefinitionPanel(
     selectedWords: List<CaptureWord>,
     panelVisible: Boolean,
     onDismiss: () -> Unit,
-    onSave: (String, String?, String?, String?, String?, List<String>, List<String>, String?) -> Unit,
+    onSave: (String, String?, String?, String?, String?, List<String>, List<String>, String?, String?, app.reelvocab.core.domain.model.WordClass?) -> Unit,
     onLookup: suspend (String, String) -> Enrichment?,
     onTranslate: suspend (String, String, String) -> String?,
 ) {
@@ -229,6 +231,8 @@ fun SmartDefinitionPanel(
                         examples = mapOf(1 to firstExamples),
                         synonyms = enrichment.thesaurus.synonyms,
                         antonyms = enrichment.thesaurus.antonyms,
+                        ipa = enrichment.ipa,
+                        wordClass = enrichment.wordClass,
                         text = enrichment.headword,
                         aiUnavailable = false,
                     )
@@ -245,6 +249,8 @@ fun SmartDefinitionPanel(
                         examples = examplesMap,
                         synonyms = enrichment.thesaurus.synonyms,
                         antonyms = enrichment.thesaurus.antonyms,
+                        ipa = enrichment.ipa,
+                        wordClass = enrichment.wordClass,
                         text = enrichment.headword,
                         aiUnavailable = false,
                     )
@@ -362,6 +368,25 @@ fun SmartDefinitionPanel(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
+            }
+            
+            // IPA section
+            lookupUiState.ipa?.let { ipa ->
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = ipa,
+                    style = ReelTheme.type.ipa,
+                    color = colors.textSecondary,
+                )
+            }
+            
+            // Part of Speech section
+            lookupUiState.wordClass?.let { pos ->
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = pos.name,
+                    style = ReelTheme.type.label.copy(color = colors.textTertiary),
+                )
             }
             
             // EXAMPLES section
@@ -562,7 +587,7 @@ fun SmartDefinitionPanel(
                     }
                 }
                 TranslationStatus.Error -> {
-                    Text("Translation unavailable. Tap Translate to retry.", style = ReelTheme.type.bodyM, color = colors.error)
+                    Text("Translation error: ${transState.error?.takeIf { it.isNotBlank() } ?: "Unknown"}. Tap Translate to retry.", style = ReelTheme.type.bodyM, color = colors.error)
                 }
                 TranslationStatus.NotUnderstood -> {
                     Text("I couldn't tell which language that is. Try a language name, a country or a people.", style = ReelTheme.type.bodyM, color = colors.error)
@@ -586,7 +611,9 @@ fun SmartDefinitionPanel(
                         firstExample,
                         lookupUiState.synonyms,
                         lookupUiState.antonyms,
-                        selectedWords.firstOrNull()?.line // context line
+                        selectedWords.firstOrNull()?.line, // context line
+                        lookupUiState.ipa,
+                        lookupUiState.wordClass
                     )
                     onDismiss()
                     controller.reset()

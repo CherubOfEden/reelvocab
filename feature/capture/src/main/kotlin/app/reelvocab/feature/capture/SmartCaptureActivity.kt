@@ -223,7 +223,9 @@ onSave = {
                             example: String?,
                             synonyms: List<String>,
                             antonyms: List<String>,
-                            contextLine: String?
+                            contextLine: String?,
+                            ipa: String?,
+                            wordClass: app.reelvocab.core.domain.model.WordClass?
                         ->
                             if (isSmartOk) {
                                 viewModel.savePhrase(
@@ -235,6 +237,8 @@ onSave = {
                                     synonyms = synonyms,
                                     antonyms = antonyms,
                                     contextLine = contextLine,
+                                    ipa = ipa,
+                                    wordClass = wordClass,
                                     sourceTitle = "Smart Capture",
                                     timestampMs = System.currentTimeMillis(),
                                 ) {
