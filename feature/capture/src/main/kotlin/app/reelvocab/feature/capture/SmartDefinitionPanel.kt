@@ -60,6 +60,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.platform.LocalFocusManager
@@ -192,6 +195,8 @@ fun SmartDefinitionPanel(
         }
     }
     
+    private const val TRANSLATION_DEBOUNCE_MS = 700L
+    
     // Cancel previous lookup job when text changes
     LaunchedEffect(text) {
         lookupJob?.cancel()
@@ -265,6 +270,51 @@ fun SmartDefinitionPanel(
                 lookupUiState = lookupUiState.copy(aiUnavailable = true)
             }
         }
+    }
+    
+    // Smart auto-translation with 700ms debounce on text changes
+    var translationDebounceJob by remember { mutableStateOf<Job?>(null) }
+    LaunchedEffect(text) {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return@LaunchedEffect
+        
+        translationDebounceJob?.cancel()
+        translationDebounceJob = launch {
+            delay(TRANSLATION_DEBOUNCE_MS)
+            // Local check: if ML Kit detected language is the same as target, skip API
+            val targetLanguage = transState.targetShown
+            if (transState.sourceLanguage?.equals(targetLanguage, ignoreCase = true) == true && transState.translation.isNotBlank()) {
+                // Already in target language - no need to translate
+                return@launch
+            }
+            controller.translateNow(trimmed)
+        }
+    }
+    
+    // Auto-translate when panel opens
+    LaunchedEffect(key1 = panelVisible) {
+        if (panelVisible) {
+            val trimmed = text.trim()
+            if (trimmed.isNotEmpty()) {
+                controller.translateNow(trimmed)
+            }
+        }
+    }
+    
+    // Auto-translate when target changes
+    LaunchedEffect(key1 = transState.targetShown) {
+        if (!panelVisible) return@LaunchedEffect
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return@LaunchedEffect
+        
+        // Local check: if ML Kit detected language is the same as target, skip API
+        val targetLanguage = transState.targetShown
+        if (transState.sourceLanguage?.equals(targetLanguage, ignoreCase = true) == true && transState.translation.isNotBlank()) {
+            // Already in target language - no need to translate
+            return@LaunchedEffect
+        }
+        
+        controller.translateNow(trimmed)
     }
     
     ReelSheet(onDismiss = onDismiss, title = stringResource(R.string.capture_selection_title)) {

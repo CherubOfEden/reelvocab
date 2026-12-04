@@ -32,6 +32,8 @@ class TranslationController(
         currentTarget = t
         _state.update { it.copy(targetShown = getTargetName(t)) }
     }
+    
+    fun getCurrentTarget(): TargetLang = currentTarget
 
     fun onTextChanged(text: String) {
         activeJob?.cancel()
