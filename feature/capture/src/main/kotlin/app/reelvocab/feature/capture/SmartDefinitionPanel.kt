@@ -460,7 +460,30 @@ fun SmartDefinitionPanel(
                         )
                         Spacer(Modifier.height(12.dp))
                     }
-                }
+}
+             }
+             
+            // CAPTURED LINE section - show only when text matches original word
+            val originalWord = selectedWords.firstOrNull()
+            val capturedLine = originalWord?.line
+            val isOriginalWord = text.equals(originalWord?.text, ignoreCase = true)
+            if (isOriginalWord && !capturedLine.isNullOrBlank() && capturedLine != text) {
+                Spacer(Modifier.height(24.dp))
+                Text(
+                    text = stringResource(R.string.capture_captured_line),
+                    style = ReelTheme.type.sectionTitle.copy(
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = 0.8f.em,
+                    ),
+                    color = colors.textTertiary,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = capturedLine,
+                    style = ReelTheme.type.bodyM,
+                    color = colors.textSecondary,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
             
             // SAME AS section (synonyms)
