@@ -3,6 +3,7 @@ package app.reelvocab.feature.capture
 import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.reelvocab.core.data.enrichment.CloudTranslationService
 import app.reelvocab.core.domain.model.CardRepository
 import app.reelvocab.core.domain.model.Enrichment
 import app.reelvocab.core.domain.model.EnrichmentService
@@ -48,6 +49,7 @@ data class CaptureUiState(
     val translation: String? = null,
     val translationLoading: Boolean = false,
     val translationError: Boolean = false,
+    val translationErrorMessage: String? = null,
 )
 
 @HiltViewModel
@@ -55,6 +57,7 @@ class CaptureViewModel @Inject constructor(
     private val ocr: OcrEngine,
     private val enrichment: EnrichmentService,
     private val cards: CardRepository,
+    private val cloudTranslation: CloudTranslationService,
     private val translationService: TranslationService,
 ) : ViewModel() {
 
@@ -87,6 +90,7 @@ class CaptureViewModel @Inject constructor(
                     translation = null,
                     translationLoading = false,
                     translationError = false,
+                    translationErrorMessage = null,
                 )
             }
             try {
@@ -113,6 +117,7 @@ class CaptureViewModel @Inject constructor(
                 translation = null,
                 translationLoading = false,
                 translationError = false,
+                translationErrorMessage = null,
             )
         }
         previewJob = viewModelScope.launch {
@@ -145,6 +150,7 @@ class CaptureViewModel @Inject constructor(
                 translation = null,
                 translationLoading = false,
                 translationError = false,
+                translationErrorMessage = null,
             )
         }
     }
@@ -159,11 +165,12 @@ class CaptureViewModel @Inject constructor(
                 translation = null,
                 translationLoading = true,
                 translationError = false,
+                translationErrorMessage = null,
             )
         }
         translationJob = viewModelScope.launch {
             val result = try {
-                translationService.translate(query)
+                cloudTranslation.translateWithErrors(query, "", "English").translation
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -174,9 +181,10 @@ class CaptureViewModel @Inject constructor(
                     current
                 } else {
                     current.copy(
-                        translation = result?.translation,
+                        translation = result,
                         translationLoading = false,
                         translationError = result == null,
+                        translationErrorMessage = if (result == null) "Translation failed" else null,
                     )
                 }
             }
@@ -185,7 +193,7 @@ class CaptureViewModel @Inject constructor(
 
     suspend fun translateCustom(text: String, from: String, to: String): String? {
         return try {
-            translationService.translate(text, from, to)?.translation
+            cloudTranslation.translateWithErrors(text, from, to).translation
         } catch (e: Exception) {
             null
         }
@@ -215,6 +223,7 @@ class CaptureViewModel @Inject constructor(
                     translation = null,
                     translationLoading = false,
                     translationError = false,
+                    translationErrorMessage = null,
                 )
             }
             return
@@ -227,6 +236,7 @@ class CaptureViewModel @Inject constructor(
                 translation = null,
                 translationLoading = false,
                 translationError = false,
+                translationErrorMessage = null,
             )
         }
         previewJob = viewModelScope.launch {
@@ -265,6 +275,7 @@ class CaptureViewModel @Inject constructor(
                 translation = null,
                 translationLoading = false,
                 translationError = false,
+                translationErrorMessage = null,
             )
         }
         selectionJob = viewModelScope.launch {
@@ -483,6 +494,7 @@ class CaptureViewModel @Inject constructor(
                         translation = null,
                         translationLoading = false,
                         translationError = false,
+                        translationErrorMessage = null,
                     )
                 }
                 onSaved()

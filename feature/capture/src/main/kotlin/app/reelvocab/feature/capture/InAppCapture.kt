@@ -464,9 +464,10 @@ fun InAppCapture(
                     previewLoading = state.previewLoading,
                     saving = state.saving,
                     saveError = state.saveError,
-                    translation = state.translation,
+translation = state.translation,
                     translationLoading = state.translationLoading,
                     translationError = state.translationError,
+                    translationErrorMessage = state.translationErrorMessage,
                     onDismiss = viewModel::dismissSelection,
                     onTextChange = { viewModel.previewEdited(it, selected.line) },
                     onTranslate = viewModel::translate,
@@ -844,6 +845,7 @@ private fun SaveWordSheet(
     translation: String?,
     translationLoading: Boolean,
     translationError: Boolean,
+    translationErrorMessage: String?,
     onDismiss: () -> Unit,
     onTextChange: (String) -> Unit,
     onTranslate: (String) -> Unit,
@@ -967,7 +969,7 @@ private fun SaveWordSheet(
 
                 translationError -> {
                     Text(
-                        text = stringResource(R.string.capture_translation_error),
+                        text = translationErrorMessage ?: stringResource(R.string.capture_translation_error),
                         style = ReelTheme.type.bodyM,
                         color = colors.error,
                     )
