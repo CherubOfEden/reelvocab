@@ -182,6 +182,7 @@ class DeckViewModel @Inject constructor(
                     current.copy(
                         detail = active.copy(
                             translation = result.translation,
+                            sourceLanguage = result.sourceLanguage?.takeIf { it != "unknown" },
                             translationLoading = false,
                             translationError = false,
                             translationErrorMessage = null,
