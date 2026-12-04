@@ -73,6 +73,22 @@ private const val SMARTCAP_DEBUG = false
 private const val TRANSLATION_DEBOUNCE_MS = 700L
 
 /**
+ * Returns a bilingual language display name (e.g., "French (Français)" or just "English").
+ */
+fun getLanguageDisplayName(englishName: String): String {
+    val locale = java.util.Locale.getAvailableLocales().find {
+        it.getDisplayLanguage(java.util.Locale.ENGLISH).equals(englishName, ignoreCase = true)
+    }
+    return if (locale != null) {
+        val native = locale.getDisplayLanguage(locale).replaceFirstChar { it.uppercase() }
+        val english = locale.getDisplayLanguage(java.util.Locale.ENGLISH).replaceFirstChar { it.uppercase() }
+        if (native != english) "$english ($native)" else english
+    } else {
+        englishName
+    }
+}
+
+/**
  * Language options for translation
  */
 data class LanguageOption(
@@ -648,9 +664,8 @@ fun SmartDefinitionPanel(
                 }
                 TranslationStatus.Ready -> {
                     Text(transState.translation, style = ReelTheme.type.bodyM, color = colors.textPrimary)
-                    val sourceLang = transState.sourceLanguage
-                    val isUnknown = sourceLang.isNullOrBlank() || sourceLang.equals("unknown", ignoreCase = true)
-                    val sourceDisplayName = if (isUnknown) "Detected Language" else sourceLang
+                    // Always show source language hint (API returns "unknown" when detection fails)
+                    val sourceDisplayName = getLanguageDisplayName(transState.sourceLanguage ?: "unknown")
                     val translationText = if (transState.alreadyInTarget) "Already in $sourceDisplayName" else "Translated from $sourceDisplayName"
                     
                     Spacer(Modifier.height(8.dp))

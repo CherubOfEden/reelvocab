@@ -213,7 +213,7 @@ class DictionaryViewModel @Inject constructor(
         }
         translationJob = viewModelScope.launch {
             val result = try {
-                cloudTranslation.translateWithErrors(headword, "", "English").translation
+                cloudTranslation.translateWithErrors(headword, "", "English")
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -223,13 +223,21 @@ class DictionaryViewModel @Inject constructor(
                 val active = current.detail
                 if (active == null || active.headword != detail.headword) {
                     current
+                } else if (result == null) {
+                    current.copy(
+                        detail = active.copy(
+                            translationLoading = false,
+                            translationError = true,
+                            translationErrorMessage = "Translation failed. Please check your connection or try again later.",
+                        ),
+                    )
                 } else {
                     current.copy(
                         detail = active.copy(
-                            translation = result,
+                            translation = result.translation,
                             translationLoading = false,
-                            translationError = result == null,
-                            translationErrorMessage = if (result == null) "Translation failed" else null,
+                            translationError = false,
+                            translationErrorMessage = null,
                         ),
                     )
                 }

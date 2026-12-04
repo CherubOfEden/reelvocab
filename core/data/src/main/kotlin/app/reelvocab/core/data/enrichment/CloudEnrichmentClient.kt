@@ -102,6 +102,7 @@ class CloudEnrichmentClient @Inject constructor(
             if (provider.isNotBlank() || model.isNotBlank()) {
                 Log.d("TRANSLATION", "Response metadata - provider: $provider, model: $model")
             }
+            Log.d("TRANSLATE_DEBUG", "Translation result - translation: '$translation', sourceLanguage: '$sourceLanguage', targetLanguage: '$targetLanguage'")
             Log.d("TRANSLATION_DEBUG", "Parsed translation: '$translation', source: '$sourceLanguage', target: '$targetLanguage'")
             Result.success(TranslationResult(translation, sourceLanguage, targetLanguage))
         } catch (cancelled: CancellationException) {
