@@ -432,25 +432,25 @@ fun InAppCapture(
                     selectedWords = listOf(selected),
                     panelVisible = true,
                     onDismiss = viewModel::dismissSelection,
-                    onSave = { edited, definition, translation ->
+                    onSave = { edited, definition, translation, headword, example, synonyms, antonyms, contextLine ->
                         viewModel.save(
                             word = selected,
                             editedText = edited,
                             editedDefinition = definition,
                             translation = translation,
-                            headword = null,
-                            example = null,
-                            synonyms = emptyList(),
-                            antonyms = emptyList(),
-                            contextLine = null,
+                            headword = headword,
+                            example = example,
+                            synonyms = synonyms,
+                            antonyms = antonyms,
+                            contextLine = contextLine,
                             sourceTitle = sourceTitle,
                             timestampMs = timestampMs,
                         ) {
                             Toast.makeText(context, R.string.capture_saved, Toast.LENGTH_SHORT).show()
                         }
                     },
-                    onLookup = { text, line -> viewModel.enrichSafely(text, line) },
-                    onTranslate = { text, from, to -> viewModel.translateCustom(text, from, to) },
+                    onLookup = viewModel::enrichSafely,
+                    onTranslate = viewModel::translateCustom,
                 )
             }
             else -> {
