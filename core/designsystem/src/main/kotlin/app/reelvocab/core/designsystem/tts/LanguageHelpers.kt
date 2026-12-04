@@ -14,8 +14,9 @@ fun localeFromLanguageTag(tag: String?): Locale? {
     if (locale.language.isNotEmpty()) return locale
     
     // Try as English name (e.g., "Turkish")
+    val english = Locale.ENGLISH
     return Locale.getAvailableLocales().find { 
-        it.displayLanguage.equals(tag, ignoreCase = true) 
+        it.getDisplayLanguage(english).equals(tag, ignoreCase = true) 
     }
 }
 

@@ -44,19 +44,19 @@ class LanguageHelpersTest {
 
     @Test
     fun LANG_AVAILABLE_returnsSpeak() {
-        val result = 1 // TextToSpeech.LANG_AVAILABLE
-        assertEquals(Availability.SPEAK, decideAvailability(result))
+        // TextToSpeech.LANG_AVAILABLE = 0
+        assertEquals(Availability.SPEAK, decideAvailability(0))
     }
 
     @Test
     fun LANG_MISSING_DATA_returnsNeedsDownload() {
-        val result = 2 // TextToSpeech.LANG_MISSING_DATA
-        assertEquals(Availability.NEEDS_DOWNLOAD, decideAvailability(result))
+        // TextToSpeech.LANG_MISSING_DATA = -1
+        assertEquals(Availability.NEEDS_DOWNLOAD, decideAvailability(-1))
     }
 
     @Test
     fun LANG_NOT_SUPPORTED_returnsUnsupported() {
-        val result = 0 // TextToSpeech.LANG_NOT_SUPPORTED
-        assertEquals(Availability.UNSUPPORTED, decideAvailability(result))
+        // TextToSpeech.LANG_NOT_SUPPORTED = -2
+        assertEquals(Availability.UNSUPPORTED, decideAvailability(-2))
     }
 }
