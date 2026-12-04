@@ -1,6 +1,7 @@
 package app.reelvocab.core.designsystem.tts
 
 import android.content.Context
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
@@ -21,7 +22,9 @@ import java.util.Locale
 interface ReelSpeaker {
     val speaking: State<String?>
 
-    fun speak(text: String)
+    fun speak(text: String, languageTag: String? = null)
+
+    fun availability(languageTag: String?): Availability
 
     fun stop()
 }
@@ -33,7 +36,9 @@ object NoopReelSpeaker : ReelSpeaker {
 
     override val speaking: State<String?> = idle
 
-    override fun speak(text: String) = Unit
+    override fun speak(text: String, languageTag: String?) = Unit
+
+    override fun availability(languageTag: String?): Availability = Availability.SPEAK
 
     override fun stop() = Unit
 }
@@ -64,6 +69,7 @@ private class AndroidReelSpeaker(context: Context) : ReelSpeaker, TextToSpeech.O
     private var engine: TextToSpeech? = null
     private var ready = false
     private var pendingText: String? = null
+    private var pendingLanguage: String? = null
     private var activeUtteranceId: String? = null
     private var utteranceCounter = 0
 
@@ -99,25 +105,22 @@ private class AndroidReelSpeaker(context: Context) : ReelSpeaker, TextToSpeech.O
                 engine = null
                 ready = false
                 pendingText = null
+                pendingLanguage = null
                 activeUtteranceId = null
                 speakingState.value = null
                 return@post
             }
-            val language = tts.setLanguage(Locale.US)
-            if (language == TextToSpeech.LANG_MISSING_DATA ||
-                language == TextToSpeech.LANG_NOT_SUPPORTED
-            ) {
-                tts.setLanguage(Locale.getDefault())
-            }
             ready = true
             pendingText?.let { text ->
+                val lang = pendingLanguage
                 pendingText = null
-                speakNow(text)
+                pendingLanguage = null
+                speakNow(text, lang)
             }
         }
     }
 
-    override fun speak(text: String) {
+    override fun speak(text: String, languageTag: String?) {
         val term = text.trim()
         if (term.isEmpty() || engine == null) return
         if (speakingState.value == term) {
@@ -127,14 +130,22 @@ private class AndroidReelSpeaker(context: Context) : ReelSpeaker, TextToSpeech.O
         stop()
         speakingState.value = term
         if (ready) {
-            speakNow(term)
+            speakNow(term, languageTag)
         } else {
             pendingText = term
+            pendingLanguage = languageTag
         }
+    }
+
+    override fun availability(languageTag: String?): Availability {
+        val locale = localeFromLanguageTag(languageTag) ?: return Availability.SPEAK
+        val tts = engine ?: return Availability.UNSUPPORTED
+        return decideAvailability(tts.isLanguageAvailable(locale))
     }
 
     override fun stop() {
         pendingText = null
+        pendingLanguage = null
         activeUtteranceId = null
         engine?.stop()
         speakingState.value = null
@@ -147,20 +158,22 @@ private class AndroidReelSpeaker(context: Context) : ReelSpeaker, TextToSpeech.O
         ready = false
     }
 
-    private fun speakNow(text: String) {
-        val tts = engine
-        if (tts == null) {
-            activeUtteranceId = null
-            speakingState.value = null
-            return
+    private fun speakNow(text: String, languageTag: String?) {
+        val tts = engine ?: return
+        
+        val locale = languageTag?.let { localeFromLanguageTag(it) } ?: Locale.US
+        val result = tts.setLanguage(locale)
+        
+        if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+            tts.setLanguage(Locale.US)
         }
+        
         val id = "reel-${++utteranceCounter}"
         activeUtteranceId = id
-        val result = tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
-        if (result == TextToSpeech.ERROR) {
-            activeUtteranceId = null
-            speakingState.value = null
+        val bundle = Bundle().apply {
+            putString("utteranceId", id)
         }
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, bundle, id)
     }
 
     private fun finishUtterance(utteranceId: String?) {
