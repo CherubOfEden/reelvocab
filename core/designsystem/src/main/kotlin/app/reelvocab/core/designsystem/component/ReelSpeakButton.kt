@@ -26,49 +26,9 @@ fun ReelSpeakButton(
     TtsButton(
         onClick = {
             // Speak with optional language
+            // The speaker will handle language selection internally
             if (languageName != null) {
-                // Check if voice data is available for this language before speaking
-                val locale = localeFromLanguageName(languageName)
-                if (locale != null) {
-                    var ttsReady = false
-                    var resultChecked = false
-                    val ttsObj = TextToSpeech(context) { status ->
-                        ttsReady = status == TextToSpeech.SUCCESS
-                        if (ttsReady) {
-                            // Delay checking until we're in the right scope
-                            android.os.Handler(android.os.Looper.getMainLooper()).post {
-                                val result = ttsObj.isLanguageAvailable(locale)
-                                when (result) {
-                                    TextToSpeech.LANG_AVAILABLE, TextToSpeech.LANG_COUNTRY_AVAILABLE -> {
-                                        // Language is available, speak with it
-                                        speaker.speak(term, languageName)
-                                    }
-                                    TextToSpeech.LANG_MISSING_DATA -> {
-                                        // Show notification and fall back to default
-                                        Toast.makeText(
-                                            context,
-                                            "Voice data for $languageName is not installed. " +
-                                                "Please install it in Text-to-Speech settings.",
-                                            Toast.LENGTH_LONG
-                                        ).show()
-                                        speaker.speak(term)
-                                    }
-                                    TextToSpeech.LANG_NOT_SUPPORTED -> {
-                                        // Language not supported, use default
-                                        speaker.speak(term)
-                                    }
-                                    else -> speaker.speak(term, languageName)
-                                }
-                                ttsObj.shutdown()
-                            }
-                        } else {
-                            speaker.speak(term, languageName)
-                            ttsObj.shutdown()
-                        }
-                    }
-                } else {
-                    speaker.speak(term, languageName)
-                }
+                speaker.speak(term, languageName)
             } else {
                 speaker.speak(term)
             }

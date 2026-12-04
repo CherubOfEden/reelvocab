@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -61,6 +62,7 @@ fun ProvideReelSpeaker(content: @Composable () -> Unit) {
 
 private class AndroidReelSpeaker(context: Context) : ReelSpeaker, TextToSpeech.OnInitListener {
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val appContext = context
     private val speakingState = mutableStateOf<String?>(null)
     private var engine: TextToSpeech? = null
     private var ready = false
@@ -157,7 +159,15 @@ private class AndroidReelSpeaker(context: Context) : ReelSpeaker, TextToSpeech.O
                     tts.setLanguage(locale)
                 }
                 TextToSpeech.LANG_MISSING_DATA -> {
-                    // Fallback to device default language
+                    // Show Toast to inform user about missing voice data
+                    mainHandler.post {
+                        Toast.makeText(
+                            appContext,
+                            "Voice data for $languageName is not installed. " +
+                                "Please install it in Text-to-Speech settings.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                     tts.setLanguage(Locale.getDefault())
                 }
                 TextToSpeech.LANG_NOT_SUPPORTED -> {
@@ -168,7 +178,7 @@ private class AndroidReelSpeaker(context: Context) : ReelSpeaker, TextToSpeech.O
         
         val id = "reel-${++utteranceCounter}"
         activeUtteranceId = id
-        val bundle = android.os.Bundle().apply {
+        val bundle = Bundle().apply {
             putString("utteranceId", id)
         }
         val result = tts.speak(text, TextToSpeech.QUEUE_FLUSH, bundle, id)
