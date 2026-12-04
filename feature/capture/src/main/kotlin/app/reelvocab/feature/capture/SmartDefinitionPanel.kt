@@ -193,7 +193,7 @@ fun SmartDefinitionPanel(
     onDismiss: () -> Unit,
     onSave: (String, String?, String?, String?, String?, List<String>, List<String>, String?, String?, app.reelvocab.core.domain.model.WordClass?) -> Unit,
     onLookup: suspend (String, String) -> Enrichment?,
-    onTranslate: suspend (String, String, String) -> String?,
+    onTranslate: suspend (String, String, String) -> app.reelvocab.core.domain.model.TranslationResult?,
 ) {
     if (!panelVisible) return
     
