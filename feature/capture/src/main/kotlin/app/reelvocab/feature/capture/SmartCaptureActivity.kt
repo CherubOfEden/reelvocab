@@ -256,6 +256,8 @@ onSave = {
                                     synonyms = synonyms,
                                     antonyms = antonyms,
                                     contextLine = contextLine ?: word.line,
+                                    ipa = ipa,
+                                    wordClass = wordClass,
                                     sourceTitle = "Smart Capture",
                                     timestampMs = System.currentTimeMillis(),
                                 ) {
