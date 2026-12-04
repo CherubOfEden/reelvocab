@@ -215,11 +215,26 @@ class SmartCaptureActivity : ComponentActivity() {
                                     viewModel.dismissMultiSelection()
                                 }
                             },
-onSave = { editedText, definition, translation ->
+onSave = { 
+                            editedText: String, 
+                            editedDefinition: String?, 
+                            translation: String?,
+                            headword: String?,
+                            example: String?,
+                            synonyms: List<String>,
+                            antonyms: List<String>,
+                            contextLine: String?
+                        ->
                             if (isSmartOk) {
                                 viewModel.savePhrase(
                                     phrase = editedText,
-                                    editedDefinition = definition,
+                                    editedDefinition = editedDefinition,
+                                    translation = translation,
+                                    headword = headword ?: editedText,
+                                    example = example,
+                                    synonyms = synonyms,
+                                    antonyms = antonyms,
+                                    contextLine = contextLine,
                                     sourceTitle = "Smart Capture",
                                     timestampMs = System.currentTimeMillis(),
                                 ) {
@@ -227,7 +242,19 @@ onSave = { editedText, definition, translation ->
                                 }
                             } else {
                                 val word = selectedWords.firstOrNull() ?: return@SmartDefinitionPanel
-                                viewModel.save(word, editedText, definition, "Smart Capture", System.currentTimeMillis()) {
+                                viewModel.save(
+                                    word = word,
+                                    editedText = editedText,
+                                    editedDefinition = editedDefinition,
+                                    translation = translation,
+                                    headword = headword ?: editedText,
+                                    example = example,
+                                    synonyms = synonyms,
+                                    antonyms = antonyms,
+                                    contextLine = contextLine ?: word.line,
+                                    sourceTitle = "Smart Capture",
+                                    timestampMs = System.currentTimeMillis(),
+                                ) {
                                     // Don't finish - panel will handle closing
                                 }
                             }

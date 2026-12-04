@@ -577,7 +577,17 @@ fun SmartDefinitionPanel(
                 text = stringResource(R.string.capture_save_close),
                 onClick = {
                     val combinedDefinition = lookupUiState.definitions.joinToString("\n") { "${it.number}. ${it.definition}" }
-                    onSave(text, combinedDefinition.ifBlank { null }, transState.translation.ifBlank { null })
+                    val firstExample = lookupUiState.examples.values.flatten().firstOrNull()
+                    onSave(
+                        text,
+                        combinedDefinition.ifBlank { null },
+                        transState.translation.ifBlank { null },
+                        lookupUiState.text, // headword from AI
+                        firstExample,
+                        lookupUiState.synonyms,
+                        lookupUiState.antonyms,
+                        selectedWords.firstOrNull()?.line // context line
+                    )
                     onDismiss()
                     controller.reset()
                 },

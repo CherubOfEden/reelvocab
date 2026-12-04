@@ -84,8 +84,9 @@ class CloudEnrichmentClient @Inject constructor(
         }
         try {
             val jsonString = buildTranslateJson(term, target)
-            Log.d("TRANSLATION", "Request JSON: $jsonString")
+            Log.d("TRANSLATION_DEBUG", "Request JSON: $jsonString")
             val body = post(JSONObject(jsonString), DEFAULT_SERVER_URL)
+            Log.d("TRANSLATION_DEBUG", "Response body: $body")
             val root = JSONObject(body)
             val translation = firstNonBlank(
                 root.optString("translation"),
@@ -101,16 +102,19 @@ class CloudEnrichmentClient @Inject constructor(
             if (provider.isNotBlank() || model.isNotBlank()) {
                 Log.d("TRANSLATION", "Response metadata - provider: $provider, model: $model")
             }
+            Log.d("TRANSLATION_DEBUG", "Parsed translation: '$translation', source: '$sourceLanguage', target: '$targetLanguage'")
             Result.success(TranslationResult(translation, sourceLanguage, targetLanguage))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (e: IOException) {
+            Log.d("TRANSLATION_DEBUG", "IOException caught: ${e.message}")
             if (e.message?.contains("HTTP 422") == true) {
                 Result.failure(NotUnderstoodException())
             } else {
                 Result.failure(e)
             }
         } catch (e: Exception) {
+            Log.d("TRANSLATION_DEBUG", "Exception caught: ${e.message}")
             Result.failure(e)
         }
     }

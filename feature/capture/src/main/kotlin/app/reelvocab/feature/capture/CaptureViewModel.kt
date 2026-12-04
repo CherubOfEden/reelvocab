@@ -420,6 +420,12 @@ class CaptureViewModel @Inject constructor(
         word: CaptureWord,
         editedText: String,
         editedDefinition: String?,
+        translation: String?,
+        headword: String?,
+        example: String?,
+        synonyms: List<String>,
+        antonyms: List<String>,
+        contextLine: String?,
         sourceTitle: String,
         timestampMs: Long,
         onSaved: () -> Unit,
@@ -427,42 +433,38 @@ class CaptureViewModel @Inject constructor(
         if (_state.value.saving) return
         viewModelScope.launch {
             _state.update { it.copy(saving = true, saveError = false) }
-            val headword = editedText.trim().ifEmpty { word.text }
+            val hw = editedText.trim().ifEmpty { word.text }
             val cached = _state.value.preview
-            val enriched = if (cached != null && cached.headword.equals(headword, ignoreCase = true)) {
+            val enriched = if (cached != null && cached.headword.equals(hw, ignoreCase = true)) {
                 cached
             } else {
                 try {
-                    enrichment.enrich(headword, word.line)
+                    enrichment.enrich(hw, word.line)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
                     null
                 }
             }
-            val meaning = editedDefinition
-                ?.trim()
-                ?.takeIf { it.isNotEmpty() }
-                ?: enriched
-                    ?.definitions
-                    ?.firstOrNull()
-                    ?.definition
-                    ?.takeIf { it.isNotBlank() }
+            val meaning = editedDefinition?.trim()?.takeIf { it.isNotEmpty() }
+                ?: headword
+                ?: enriched?.definitions?.firstOrNull()?.definition?.takeIf { it.isNotBlank() }
                 ?: word.line
+            val ex = example?.takeIf { it.isNotBlank() }
+                ?: enriched?.definitions?.firstNotNullOfOrNull { sense ->
+                    sense.example?.trim()?.takeIf { value ->
+                        value.isNotEmpty() && !value.equals(word.line, ignoreCase = true)
+                    }
+                }
             try {
                 cards.addCard(
                     NewCard(
-                        headword = headword,
+                        headword = hw,
                         meaning = meaning,
-                        example = enriched?.definitions
-                            ?.firstNotNullOfOrNull { sense ->
-                                sense.example?.trim()?.takeIf { value ->
-                                    value.isNotEmpty() && !value.equals(word.line, ignoreCase = true)
-                                }
-                            },
+                        example = ex,
                         ipa = enriched?.ipa,
                         wordClass = enriched?.wordClass,
-                        contextLine = word.line,
+                        contextLine = contextLine ?: word.line,
                         sourceTitle = sourceTitle,
                         sourceTimestampMs = timestampMs,
                     ),
@@ -493,6 +495,12 @@ class CaptureViewModel @Inject constructor(
     fun savePhrase(
         phrase: String,
         editedDefinition: String?,
+        translation: String?,
+        headword: String?,
+        example: String?,
+        synonyms: List<String>,
+        antonyms: List<String>,
+        contextLine: String?,
         sourceTitle: String,
         timestampMs: Long,
         onSaved: () -> Unit,
@@ -500,18 +508,19 @@ class CaptureViewModel @Inject constructor(
         if (_state.value.saving) return
         viewModelScope.launch {
             _state.update { it.copy(saving = true, saveError = false) }
-            val headword = phrase.trim()
-            if (headword.isEmpty()) {
+            val hw = phrase.trim()
+            if (hw.isEmpty()) {
                 _state.update { it.copy(saving = false, saveError = true) }
                 return@launch
             }
-            val meaning = editedDefinition?.trim()?.takeIf { it.isNotEmpty() } ?: headword
+            val meaning = editedDefinition?.trim()?.takeIf { it.isNotEmpty() } ?: headword ?: hw
             try {
                 cards.addCard(
                     NewCard(
-                        headword = headword,
+                        headword = hw,
                         meaning = meaning,
-                        contextLine = "",
+                        example = example?.takeIf { it.isNotBlank() },
+                        contextLine = contextLine,
                         sourceTitle = sourceTitle,
                         sourceTimestampMs = timestampMs,
                     ),
