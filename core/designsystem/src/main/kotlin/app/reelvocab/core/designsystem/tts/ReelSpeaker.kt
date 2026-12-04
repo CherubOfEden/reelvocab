@@ -1,6 +1,7 @@
 package app.reelvocab.core.designsystem.tts
 
 import android.content.Context
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
@@ -167,7 +168,10 @@ private class AndroidReelSpeaker(context: Context) : ReelSpeaker, TextToSpeech.O
         
         val id = "reel-${++utteranceCounter}"
         activeUtteranceId = id
-        val result = tts.speak(text, TextToSpeech.QUEUE_FLUSH, mapOf("utteranceId" to id), id)
+        val bundle = android.os.Bundle().apply {
+            putString("utteranceId", id)
+        }
+        val result = tts.speak(text, TextToSpeech.QUEUE_FLUSH, bundle, id)
         if (result == TextToSpeech.ERROR) {
             activeUtteranceId = null
             speakingState.value = null
@@ -187,13 +191,13 @@ private class AndroidReelSpeaker(context: Context) : ReelSpeaker, TextToSpeech.O
             "italian" -> Locale.ITALY
             "japanese" -> Locale.JAPAN
             "korean" -> Locale.KOREA
-            "portuguese" -> Locale.PORTUGAL
+            "portuguese" -> Locale("pt", "PT")
             "russian" -> Locale("ru", "RU")
             "spanish" -> Locale("es", "ES")
             "turkish" -> Locale("tr", "TR")
             "arabic" -> Locale("ar", "SA")
             "hindi" -> Locale("hi", "IN")
-            "greek" -> Locale.GREECE
+            "greek" -> Locale("el", "GR")
             "dutch" -> Locale("nl", "NL")
             "polish" -> Locale("pl", "PL")
             "swedish" -> Locale("sv", "SE")

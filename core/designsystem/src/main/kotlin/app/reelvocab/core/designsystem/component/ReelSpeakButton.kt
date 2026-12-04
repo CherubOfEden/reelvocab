@@ -30,9 +30,9 @@ fun ReelSpeakButton(
                 // Check if voice data is available for this language before speaking
                 val locale = localeFromLanguageName(languageName)
                 if (locale != null) {
-                    val tts = TextToSpeech(context) { status ->
+                    val ttsObj = TextToSpeech(context) { status ->
                         if (status == TextToSpeech.SUCCESS) {
-                            val result = tts.isLanguageAvailable(locale)
+                            val result = ttsObj.isLanguageAvailable(locale)
                             when (result) {
                                 TextToSpeech.LANG_AVAILABLE, TextToSpeech.LANG_COUNTRY_AVAILABLE -> {
                                     // Language is available, speak with it
@@ -57,7 +57,7 @@ fun ReelSpeakButton(
                         } else {
                             speaker.speak(term, languageName)
                         }
-                        tts.shutdown()
+                        ttsObj.shutdown()
                     }
                 } else {
                     speaker.speak(term, languageName)
@@ -81,13 +81,13 @@ private fun localeFromLanguageName(languageName: String): Locale? {
         "italian" -> Locale.ITALY
         "japanese" -> Locale.JAPAN
         "korean" -> Locale.KOREA
-        "portuguese" -> Locale.PORTUGAL
+        "portuguese" -> Locale("pt", "PT")
         "russian" -> Locale("ru", "RU")
         "spanish" -> Locale("es", "ES")
         "turkish" -> Locale("tr", "TR")
         "arabic" -> Locale("ar", "SA")
         "hindi" -> Locale("hi", "IN")
-        "greek" -> Locale.GREECE
+        "greek" -> Locale("el", "GR")
         "dutch" -> Locale("nl", "NL")
         "polish" -> Locale("pl", "PL")
         "swedish" -> Locale("sv", "SE")
