@@ -648,14 +648,17 @@ fun SmartDefinitionPanel(
                 }
                 TranslationStatus.Ready -> {
                     Text(transState.translation, style = ReelTheme.type.bodyM, color = colors.textPrimary)
-                    if (transState.sourceLanguage != null) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = if (transState.alreadyInTarget) "Already in ${transState.sourceLanguage}" else "Translated from ${transState.sourceLanguage}",
-                            style = ReelTheme.type.label,
-                            color = colors.textTertiary
-                        )
-                    }
+                    val sourceLang = transState.sourceLanguage
+                    val isUnknown = sourceLang.isNullOrBlank() || sourceLang.equals("unknown", ignoreCase = true)
+                    val sourceDisplayName = if (isUnknown) "Detected Language" else sourceLang
+                    val translationText = if (transState.alreadyInTarget) "Already in $sourceDisplayName" else "Translated from $sourceDisplayName"
+                    
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = translationText,
+                        style = ReelTheme.type.label,
+                        color = colors.textTertiary
+                    )
                 }
                 TranslationStatus.Error -> {
                     Text("Translation error: ${transState.error?.takeIf { it.isNotBlank() } ?: "Unknown"}. Tap Translate to retry.", style = ReelTheme.type.bodyM, color = colors.error)
