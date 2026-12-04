@@ -161,7 +161,7 @@ fun SmartDefinitionPanel(
     selectedWords: List<CaptureWord>,
     panelVisible: Boolean,
     onDismiss: () -> Unit,
-    onSave: (String, String?, String?) -> Unit,
+    onSave: (String, String?, String?, String?, String?, List<String>, List<String>, String?) -> Unit,
     onLookup: suspend (String, String) -> Enrichment?,
     onTranslate: suspend (String, String, String) -> String?,
 ) {
