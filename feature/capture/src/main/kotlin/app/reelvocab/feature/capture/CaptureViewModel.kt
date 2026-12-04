@@ -191,9 +191,12 @@ class CaptureViewModel @Inject constructor(
         }
     }
 
-    suspend fun translateCustom(text: String, from: String, to: String): String? {
+    /**
+     * Translates text and returns the full result including source language.
+     */
+    suspend fun translateCustom(text: String, from: String, to: String): app.reelvocab.core.domain.model.TranslationResult? {
         return try {
-            cloudTranslation.translateWithErrors(text, from, to).translation
+            cloudTranslation.translateWithErrors(text, from, to)
         } catch (e: Exception) {
             null
         }

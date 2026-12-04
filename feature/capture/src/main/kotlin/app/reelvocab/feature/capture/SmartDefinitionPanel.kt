@@ -80,8 +80,12 @@ fun getLanguageDisplayName(englishName: String): String {
         it.getDisplayLanguage(java.util.Locale.ENGLISH).equals(englishName, ignoreCase = true)
     }
     return if (locale != null) {
-        val native = locale.getDisplayLanguage(locale).replaceFirstChar { it.uppercase() }
-        val english = locale.getDisplayLanguage(java.util.Locale.ENGLISH).replaceFirstChar { it.uppercase() }
+        val native = locale.getDisplayLanguage(locale).let { 
+            if (it.isEmpty()) it else it[0].uppercase() + it.substring(1)
+        }
+        val english = locale.getDisplayLanguage(java.util.Locale.ENGLISH).let {
+            if (it.isEmpty()) it else it[0].uppercase() + it.substring(1)
+        }
         if (native != english) "$english ($native)" else english
     } else {
         englishName
@@ -149,10 +153,11 @@ data class DefinitionUiState(
 )
 
 /**
- * Adapter that wraps a translate lambda as a TranslationClient
+ * Adapter that wraps a translate lambda as a TranslationClient.
+ * The lambda returns a TranslationResult containing both translation text and source language.
  */
 class TranslationClientAdapter(
-    private val translateLambda: suspend (String, String, String) -> String?,
+    private val translateLambda: suspend (String, String, String) -> app.reelvocab.core.domain.model.TranslationResult?,
     private val targetName: String = "English"
 ) : TranslationClient {
     override suspend fun translate(query: String, target: TargetLang): Result<TranslationResult> {
@@ -163,7 +168,11 @@ class TranslationClientAdapter(
         return try {
             val result = translateLambda(query, "", targetLanguage)
             if (result != null) {
-                Result.success(TranslationResult(result, "", targetLanguage))
+                Result.success(TranslationResult(
+                    translation = result.translation,
+                    sourceLanguage = result.sourceLanguage ?: "unknown",
+                    targetLanguage = targetLanguage
+                ))
             } else {
                 Result.failure(Exception("Translation failed"))
             }
