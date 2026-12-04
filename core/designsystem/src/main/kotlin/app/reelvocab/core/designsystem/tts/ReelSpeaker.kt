@@ -21,7 +21,7 @@ import java.util.Locale
 interface ReelSpeaker {
     val speaking: State<String?>
 
-    fun speak(text: String)
+    fun speak(text: String, languageName: String? = null)
 
     fun stop()
 }
@@ -33,7 +33,7 @@ object NoopReelSpeaker : ReelSpeaker {
 
     override val speaking: State<String?> = idle
 
-    override fun speak(text: String) = Unit
+    override fun speak(text: String, languageName: String?) = Unit
 
     override fun stop() = Unit
 }
@@ -64,6 +64,7 @@ private class AndroidReelSpeaker(context: Context) : ReelSpeaker, TextToSpeech.O
     private var engine: TextToSpeech? = null
     private var ready = false
     private var pendingText: String? = null
+    private var pendingLanguage: String? = null
     private var activeUtteranceId: String? = null
     private var utteranceCounter = 0
 
@@ -99,10 +100,12 @@ private class AndroidReelSpeaker(context: Context) : ReelSpeaker, TextToSpeech.O
                 engine = null
                 ready = false
                 pendingText = null
+                pendingLanguage = null
                 activeUtteranceId = null
                 speakingState.value = null
                 return@post
             }
+            // Start with English locale
             val language = tts.setLanguage(Locale.US)
             if (language == TextToSpeech.LANG_MISSING_DATA ||
                 language == TextToSpeech.LANG_NOT_SUPPORTED
@@ -111,13 +114,15 @@ private class AndroidReelSpeaker(context: Context) : ReelSpeaker, TextToSpeech.O
             }
             ready = true
             pendingText?.let { text ->
+                val lang = pendingLanguage
                 pendingText = null
-                speakNow(text)
+                pendingLanguage = null
+                speakNow(text, lang)
             }
         }
     }
 
-    override fun speak(text: String) {
+    override fun speak(text: String, languageName: String?) {
         val term = text.trim()
         if (term.isEmpty() || engine == null) return
         if (speakingState.value == term) {
@@ -127,14 +132,88 @@ private class AndroidReelSpeaker(context: Context) : ReelSpeaker, TextToSpeech.O
         stop()
         speakingState.value = term
         if (ready) {
-            speakNow(term)
+            speakNow(term, languageName)
         } else {
             pendingText = term
+            pendingLanguage = languageName
+        }
+    }
+
+    private fun speakNow(text: String, languageName: String?) {
+        val tts = engine
+        if (tts == null) {
+            activeUtteranceId = null
+            speakingState.value = null
+            return
+        }
+        
+        val locale = languageName?.let { toLocale(it) }
+        
+        if (locale != null) {
+            val result = tts.isLanguageAvailable(locale)
+            when (result) {
+                TextToSpeech.LANG_AVAILABLE, TextToSpeech.LANG_COUNTRY_AVAILABLE -> {
+                    tts.setLanguage(locale)
+                }
+                TextToSpeech.LANG_MISSING_DATA -> {
+                    // Fallback to device default language
+                    tts.setLanguage(Locale.getDefault())
+                }
+                TextToSpeech.LANG_NOT_SUPPORTED -> {
+                    tts.setLanguage(Locale.getDefault())
+                }
+            }
+        }
+        
+        val id = "reel-${++utteranceCounter}"
+        activeUtteranceId = id
+        val result = tts.speak(text, TextToSpeech.QUEUE_FLUSH, mapOf("utteranceId" to id), id)
+        if (result == TextToSpeech.ERROR) {
+            activeUtteranceId = null
+            speakingState.value = null
+        }
+    }
+
+    /**
+     * Converts an English language name to a Locale.
+     * E.g., "Turkish" -> Locale("tr", "TR"), "French" -> Locale("fr", "FR")
+     */
+    private fun toLocale(languageName: String): Locale? {
+        return when (languageName.lowercase()) {
+            "english" -> Locale.US
+            "chinese" -> Locale("zh", "CN")
+            "french" -> Locale.FRANCE
+            "german" -> Locale.GERMANY
+            "italian" -> Locale.ITALY
+            "japanese" -> Locale.JAPAN
+            "korean" -> Locale.KOREA
+            "portuguese" -> Locale.PORTUGAL
+            "russian" -> Locale("ru", "RU")
+            "spanish" -> Locale("es", "ES")
+            "turkish" -> Locale("tr", "TR")
+            "arabic" -> Locale("ar", "SA")
+            "hindi" -> Locale("hi", "IN")
+            "greek" -> Locale.GREECE
+            "dutch" -> Locale("nl", "NL")
+            "polish" -> Locale("pl", "PL")
+            "swedish" -> Locale("sv", "SE")
+            "finnish" -> Locale("fi", "FI")
+            "hungarian" -> Locale("hu", "HU")
+            "czech" -> Locale("cs", "CZ")
+            "romanian" -> Locale("ro", "RO")
+            "thai" -> Locale("th", "TH")
+            "vietnamese" -> Locale("vi", "VN")
+            "indonesian" -> Locale("id", "ID")
+            "malay" -> Locale("ms", "MY")
+            "hebrew" -> Locale("he", "IL")
+            "persian" -> Locale("fa", "IR")
+            else -> null
         }
     }
 
     override fun stop() {
         pendingText = null
+        pendingLanguage = null
         activeUtteranceId = null
         engine?.stop()
         speakingState.value = null
@@ -145,22 +224,6 @@ private class AndroidReelSpeaker(context: Context) : ReelSpeaker, TextToSpeech.O
         engine?.shutdown()
         engine = null
         ready = false
-    }
-
-    private fun speakNow(text: String) {
-        val tts = engine
-        if (tts == null) {
-            activeUtteranceId = null
-            speakingState.value = null
-            return
-        }
-        val id = "reel-${++utteranceCounter}"
-        activeUtteranceId = id
-        val result = tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
-        if (result == TextToSpeech.ERROR) {
-            activeUtteranceId = null
-            speakingState.value = null
-        }
     }
 
     private fun finishUtterance(utteranceId: String?) {

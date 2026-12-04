@@ -40,6 +40,7 @@ data class DictionaryDetailModel(
     val translationLoading: Boolean = false,
     val translationError: Boolean = false,
     val translationErrorMessage: String? = null,
+    val sourceLanguage: String? = null, // Language the word is written in (for TTS)
 )
 
 @Immutable
@@ -107,6 +108,7 @@ fun DictionaryDetailSheet(
                     if (labels.playPronunciation.isNotEmpty()) {
                         ReelSpeakButton(
                             text = entry.headword,
+                            languageName = entry.sourceLanguage,
                             contentDescription = labels.playPronunciation,
                         )
                     }
@@ -231,10 +233,11 @@ fun DictionaryDetailSheet(
                                     color = colors.textPrimary,
                                     modifier = Modifier.weight(1f),
                                 )
-                                ReelSpeakButton(
-                                    text = translated,
-                                    contentDescription = labels.playPronunciation,
-                                )
+ReelSpeakButton(
+                                text = translated,
+                                languageName = "English",
+                                contentDescription = labels.playPronunciation,
+                            )
                             }
                         }
 
