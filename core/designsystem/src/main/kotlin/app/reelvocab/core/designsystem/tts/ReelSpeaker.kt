@@ -62,7 +62,6 @@ fun ProvideReelSpeaker(content: @Composable () -> Unit) {
 
 private class AndroidReelSpeaker(private val appContext: Context) : ReelSpeaker, TextToSpeech.OnInitListener {
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val appContext = context
     private val speakingState = mutableStateOf<String?>(null)
     private var engine: TextToSpeech? = null
     private var ready = false
@@ -223,12 +222,6 @@ private class AndroidReelSpeaker(private val appContext: Context) : ReelSpeaker,
             "persian" -> Locale("fa", "IR")
             else -> null
         }
-    }
-
-    override fun availability(languageTag: String?): Availability {
-        val locale = localeFromLanguageTag(languageTag) ?: return Availability.SPEAK
-        val tts = engine ?: return Availability.UNSUPPORTED
-        return decideAvailability(tts.isLanguageAvailable(locale))
     }
 
     override fun stop() {
