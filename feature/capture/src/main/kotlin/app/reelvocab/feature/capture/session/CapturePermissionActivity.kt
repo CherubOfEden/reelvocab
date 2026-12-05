@@ -9,6 +9,13 @@ import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 
 class CapturePermissionActivity : ComponentActivity() {
+    companion object {
+        fun requestPermission(context: android.content.Context) {
+            val intent = android.content.Intent(context, CapturePermissionActivity::class.java)
+            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+        }
+    }
     private val launcher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result: ActivityResult ->
