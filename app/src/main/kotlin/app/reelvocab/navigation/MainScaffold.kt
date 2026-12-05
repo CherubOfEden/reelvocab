@@ -95,6 +95,7 @@ import app.reelvocab.feature.settings.DiagRoute
 import app.reelvocab.feature.settings.DiagScreen
 import app.reelvocab.feature.settings.PipMode
 import app.reelvocab.feature.settings.SettingsRoute
+import app.reelvocab.feature.settings.SettingsScreen
 import app.reelvocab.feature.settings.ThemeMode
 import app.reelvocab.feature.settings.WordMode
 import app.reelvocab.feature.today.ReviewRoute
