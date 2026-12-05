@@ -1048,7 +1048,11 @@ class CaptureSessionService : Service() {
         }
 
         fun startPill(context: Context) {
-if (CapturePreferences.permissionPolicy(context) == app.reelvocab.feature.capture.PermissionPolicy.OncePerSession) {            app.reelvocab.feature.capture.session.CapturePermissionActivity.requestPermission(context)        }
+            if (CapturePreferences.permissionPolicy(context) == PermissionPolicy.OncePerSession) {
+                app.reelvocab.feature.capture.session.CapturePermissionActivity.requestPermission(context)
+            }
+            ContextCompat.startForegroundService(
+                context,
                 Intent(context, CaptureSessionService::class.java)
                     .setAction(ACTION_START_PILL),
             )
