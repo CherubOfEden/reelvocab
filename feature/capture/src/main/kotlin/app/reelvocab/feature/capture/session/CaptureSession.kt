@@ -82,6 +82,12 @@ class CaptureSession(
         Result.success(fullBitmap)
     }
 
+    suspend fun takeScreenshot(): Result<Bitmap> {
+        val result = ensure()
+        if (result.isFailure) return Result.failure(result.exceptionOrNull()!!)
+        return grabFrame()
+    }
+
     fun release() {
         Log.d("CaptureSession", "release() called")
         projection?.stop()
