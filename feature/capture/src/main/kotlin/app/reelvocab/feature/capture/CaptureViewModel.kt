@@ -47,6 +47,7 @@ data class CaptureUiState(
     val multiSaving: Boolean = false,
     val multiError: Boolean = false,
     val translation: String? = null,
+    val translationSourceLanguage: String? = null,
     val translationLoading: Boolean = false,
     val translationError: Boolean = false,
     val translationErrorMessage: String? = null,
@@ -88,6 +89,7 @@ class CaptureViewModel @Inject constructor(
                     multiSaving = false,
                     multiError = false,
                     translation = null,
+                    translationSourceLanguage = null,
                     translationLoading = false,
                     translationError = false,
                     translationErrorMessage = null,
@@ -163,6 +165,7 @@ class CaptureViewModel @Inject constructor(
         _state.update {
             it.copy(
                 translation = null,
+                translationSourceLanguage = null,
                 translationLoading = true,
                 translationError = false,
                 translationErrorMessage = null,
@@ -224,6 +227,7 @@ class CaptureViewModel @Inject constructor(
                     preview = null,
                     previewLoading = false,
                     translation = null,
+                    translationSourceLanguage = null,
                     translationLoading = false,
                     translationError = false,
                     translationErrorMessage = null,

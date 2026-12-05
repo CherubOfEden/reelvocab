@@ -60,7 +60,7 @@ fun ProvideReelSpeaker(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalReelSpeaker provides speaker, content = content)
 }
 
-private class AndroidReelSpeaker(context: Context) : ReelSpeaker, TextToSpeech.OnInitListener {
+private class AndroidReelSpeaker(private val appContext: Context) : ReelSpeaker, TextToSpeech.OnInitListener {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val appContext = context
     private val speakingState = mutableStateOf<String?>(null)
@@ -74,7 +74,7 @@ private class AndroidReelSpeaker(context: Context) : ReelSpeaker, TextToSpeech.O
     override val speaking: State<String?> = speakingState
 
     init {
-        engine = TextToSpeech(context, this)
+        engine = TextToSpeech(appContext, this)
         engine?.setOnUtteranceProgressListener(
             object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) = Unit
@@ -223,6 +223,12 @@ private class AndroidReelSpeaker(context: Context) : ReelSpeaker, TextToSpeech.O
             "persian" -> Locale("fa", "IR")
             else -> null
         }
+    }
+
+    override fun availability(languageTag: String?): Availability {
+        val locale = localeFromLanguageTag(languageTag) ?: return Availability.SPEAK
+        val tts = engine ?: return Availability.UNSUPPORTED
+        return decideAvailability(tts.isLanguageAvailable(locale))
     }
 
     override fun stop() {
