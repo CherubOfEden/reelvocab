@@ -352,21 +352,21 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
             SettingsSectionHeader(text = stringResource(R.string.settings_section_about))
         }
         if (appVersion.isNotEmpty()) {
-item {
-            SettingsRow(
-                label = stringResource(R.string.settings_section_about),
-                value = null,
-            )
+            item {
+                SettingsRow(
+                    label = stringResource(R.string.settings_version_label),
+                    value = appVersion,
+                )
+            }
         }
-        if (BuildConfig.DEBUG) {
+        if (onOpenDiag != null) {
             item {
                 SettingsRow(
                     label = stringResource(R.string.settings_diag_title),
                     value = null,
-                    onClick = { onOpenDiag },
+                    onClick = onOpenDiag,
                 )
             }
-        }
         }
         item {
             SettingsRow(
