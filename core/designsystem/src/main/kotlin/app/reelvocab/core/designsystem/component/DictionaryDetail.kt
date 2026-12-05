@@ -37,6 +37,7 @@ data class DictionaryDetailModel(
     val fallbackWarning: String? = null,
     val isKnown: Boolean = true,
     val translation: String? = null,
+    val translationSourceLanguage: String? = null,
     val translationLoading: Boolean = false,
     val translationError: Boolean = false,
 )
@@ -232,6 +233,7 @@ fun DictionaryDetailSheet(
                                 )
                                 ReelSpeakButton(
                                     text = translated,
+                                    languageTag = entry.translationSourceLanguage,
                                     contentDescription = labels.playPronunciation,
                                 )
                             }

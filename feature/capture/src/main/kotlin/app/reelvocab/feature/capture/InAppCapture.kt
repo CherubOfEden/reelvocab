@@ -457,6 +457,7 @@ fun InAppCapture(
                     saving = state.saving,
                     saveError = state.saveError,
                     translation = state.translation,
+                    translationSourceLanguage = state.translationSourceLanguage,
                     translationLoading = state.translationLoading,
                     translationError = state.translationError,
                     onDismiss = viewModel::dismissSelection,
@@ -820,6 +821,7 @@ private fun SaveWordSheet(
     saving: Boolean,
     saveError: Boolean,
     translation: String?,
+    translationSourceLanguage: String?,
     translationLoading: Boolean,
     translationError: Boolean,
     onDismiss: () -> Unit,
@@ -973,6 +975,7 @@ private fun SaveWordSheet(
                         )
                         ReelSpeakButton(
                             text = translated,
+                            languageTag = translationSourceLanguage,
                             contentDescription = stringResource(R.string.capture_play),
                         )
                     }
