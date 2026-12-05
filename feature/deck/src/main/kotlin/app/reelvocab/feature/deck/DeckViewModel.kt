@@ -6,6 +6,7 @@ import app.reelvocab.core.common.Tags
 import app.reelvocab.core.designsystem.component.DictionaryDetailModel
 import app.reelvocab.core.designsystem.component.DictionarySenseModel
 import app.reelvocab.core.designsystem.component.TagEditorModel
+import app.reelvocab.core.data.enrichment.CloudTranslationService
 import app.reelvocab.core.domain.model.Card
 import app.reelvocab.core.domain.model.CardRepository
 import app.reelvocab.core.domain.model.DictionaryEntry
@@ -42,6 +43,7 @@ class DeckViewModel @Inject constructor(
     private val cards: CardRepository,
     private val reviews: ReviewRepository,
     private val dictionary: DictionaryRepository,
+    private val cloudTranslation: CloudTranslationService,
     private val translation: TranslationService,
 ) : ViewModel() {
 
@@ -152,12 +154,13 @@ class DeckViewModel @Inject constructor(
                     translation = null,
                     translationLoading = true,
                     translationError = false,
+                    translationErrorMessage = null,
                 ),
             )
         }
         translationJob = viewModelScope.launch {
             val result = try {
-                translation.translate(headword)
+                cloudTranslation.translateWithErrors(headword, "", "English")
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -167,12 +170,22 @@ class DeckViewModel @Inject constructor(
                 val active = current.detail
                 if (active == null || active.headword != detail.headword) {
                     current
+                } else if (result == null) {
+                    current.copy(
+                        detail = active.copy(
+                            translationLoading = false,
+                            translationError = true,
+                            translationErrorMessage = "Translation failed. Please check your connection or try again later.",
+                        ),
+                    )
                 } else {
                     current.copy(
                         detail = active.copy(
-                            translation = result?.translation,
+                            translation = result.translation,
+                            sourceLanguage = result.sourceLanguage?.takeIf { it != "unknown" },
                             translationLoading = false,
-                            translationError = result == null,
+                            translationError = false,
+                            translationErrorMessage = null,
                         ),
                     )
                 }

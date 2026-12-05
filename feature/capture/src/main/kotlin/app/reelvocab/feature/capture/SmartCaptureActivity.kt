@@ -215,31 +215,58 @@ class SmartCaptureActivity : ComponentActivity() {
                                     viewModel.dismissMultiSelection()
                                 }
                             },
-                            onSave = { text, definition, source ->
-                                if (isSmartOk && selectedWords.size > 1) {
-                                    val phrase = selectedWords.joinToString(" ") { it.text }
-                                    viewModel.saveSelection(
-                                        selection = MultiSelection(
-                                            words = selectedWords.map { MultiSelectionWord(it, null) },
-                                            phrase = phrase,
-                                            phraseEnrichment = null,
-                                            line = selectedWords.firstOrNull()?.line ?: "",
-                                        ),
-                                        sourceTitle = source ?: "Smart Capture",
-                                        timestampMs = System.currentTimeMillis(),
-                                        editedDefinitions = listOf(definition)
-                                    ) {
-                                        finish()
-                                    }
-                                } else {
-                                    val word = selectedWords.firstOrNull() ?: return@SmartDefinitionPanel
-                                    viewModel.save(word, text, definition, source ?: "Smart Capture", System.currentTimeMillis()) {
-                                        finish()
-                                    }
+onSave = { 
+                            editedText: String, 
+                            editedDefinition: String?, 
+                            translation: String?,
+                            headword: String?,
+                            example: String?,
+                            synonyms: List<String>,
+                            antonyms: List<String>,
+                            contextLine: String?,
+                            ipa: String?,
+                            wordClass: app.reelvocab.core.domain.model.WordClass?
+                        ->
+                            if (isSmartOk) {
+                                viewModel.savePhrase(
+                                    phrase = editedText,
+                                    editedDefinition = editedDefinition,
+                                    translation = translation,
+                                    headword = headword ?: editedText,
+                                    example = example,
+                                    synonyms = synonyms,
+                                    antonyms = antonyms,
+                                    contextLine = contextLine,
+                                    ipa = ipa,
+                                    wordClass = wordClass,
+                                    sourceTitle = "Smart Capture",
+                                    timestampMs = System.currentTimeMillis(),
+                                ) {
+                                    // Don't finish - panel will handle closing
                                 }
-                            },
-                            onLookup = { text, line -> viewModel.enrichSafely(text, line ?: "") },
-                            onTranslate = { text, from, to -> viewModel.translateCustom(text, from, to) }
+                            } else {
+                                val word = selectedWords.firstOrNull() ?: return@SmartDefinitionPanel
+                                viewModel.save(
+                                    word = word,
+                                    editedText = editedText,
+                                    editedDefinition = editedDefinition,
+                                    translation = translation,
+                                    headword = headword ?: editedText,
+                                    example = example,
+                                    synonyms = synonyms,
+                                    antonyms = antonyms,
+                                    contextLine = contextLine ?: word.line,
+                                    ipa = ipa,
+                                    wordClass = wordClass,
+                                    sourceTitle = "Smart Capture",
+                                    timestampMs = System.currentTimeMillis(),
+                                ) {
+                                    // Don't finish - panel will handle closing
+                                }
+                            }
+                        },
+                             onLookup = viewModel::enrichSafely,
+                             onTranslate = viewModel::translateCustom
                         )
                     }
                 }

@@ -1,9 +1,9 @@
 # ReelVocab Live Status
-- Open PRs: 0
-- Last Run: 47470615054 (success, Merge fix/translation-overhaul)
-- Last APK: app-debug.apk (94MB), Run 47470615054, SHA e8754ef
-- Current Task: Capture session refactoring (Part A of 4)
-- Next Step: Diagnose MediaProjection issues
+- Open PRs: 1 (restore/good-translation)
+- Last Run: 47470615054
+- Last APK: app-debug.apk, SHA e8754ef
+- Current Task: Capture session refactoring (Part A-1 of 4)
+- Next Step: STEP 0 Diagnosis
 - PR #7: Closed - superseded by #8
 - Parked Tasks:
   - TTS branch fix/pronunciation - merged (PR #9)

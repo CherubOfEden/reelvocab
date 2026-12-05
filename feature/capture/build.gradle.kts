@@ -36,6 +36,7 @@ android {
 dependencies {
     api(project(":core:designsystem"))
     implementation(project(":core:domain"))
+    implementation(project(":core:data"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
@@ -52,8 +53,10 @@ dependencies {
     implementation(libs.hilt.navigation.compose)
 
     implementation(libs.mlkit.text.recognition)
+    implementation(libs.mlkit.language.id)
     implementation(libs.androidx.media3.transformer)
     implementation(libs.androidx.media3.effect)
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }

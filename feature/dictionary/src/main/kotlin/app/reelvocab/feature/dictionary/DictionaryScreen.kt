@@ -190,6 +190,7 @@ private fun DictionaryResult(
             )
             ReelSpeakButton(
                 text = entry.lemma,
+                languageName = null, // Use device default language for dictionary words
                 contentDescription = stringResource(R.string.dictionary_play),
             )
         }
@@ -266,6 +267,7 @@ private fun WordOfTheDayCard(
             )
             ReelSpeakButton(
                 text = entry.lemma,
+                languageName = null, // Use device default language for dictionary words
                 contentDescription = stringResource(R.string.dictionary_play),
             )
         }
