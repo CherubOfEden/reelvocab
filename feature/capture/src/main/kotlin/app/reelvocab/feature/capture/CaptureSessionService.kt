@@ -747,6 +747,7 @@ class CaptureSessionService : Service() {
     }
 
     private fun startSession(resultCode: Int, data: Intent) {
+        Log.d("CaptureSessionService", "startSession: resultCode=$resultCode, captureNow=$captureImmediately")
         if (projection != null) {
             wordConsentInFlight = false
             handler.removeCallbacks(consentTimeout)
@@ -804,6 +805,7 @@ class CaptureSessionService : Service() {
     }
 
     private fun captureFrame(crop: android.graphics.RectF? = null, delayMs: Long = 0L) {
+        Log.d("CaptureSessionService", "captureFrame: mode=$pendingWordMode, delayMs=$delayMs")
         if (capturing) return
         val reader = imageReader
         if (reader == null) {
@@ -1059,6 +1061,7 @@ class CaptureSessionService : Service() {
         }
 
         fun startSession(
+        Log.d("CaptureSessionService", "startSession: resultCode=$resultCode, captureNow=$captureImmediately")
             context: Context,
             resultCode: Int,
             data: Intent,
