@@ -64,6 +64,7 @@ data class WordCardModel(
     val antonyms: List<String> = emptyList(),
     val tags: List<String> = emptyList(),
     val isFavorite: Boolean = false,
+    val language: String? = null, // Language for TTS pronunciation
 )
 
 @Composable
@@ -151,6 +152,7 @@ fun WordCard(
             }
             ReelSpeakButton(
                 text = model.headword,
+                languageName = model.language,
                 contentDescription = labels.playPronunciation,
             )
         }

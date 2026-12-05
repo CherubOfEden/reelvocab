@@ -3,6 +3,7 @@ package app.reelvocab.feature.capture
 import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.reelvocab.core.data.enrichment.CloudTranslationService
 import app.reelvocab.core.domain.model.CardRepository
 import app.reelvocab.core.domain.model.Enrichment
 import app.reelvocab.core.domain.model.EnrichmentService
@@ -49,6 +50,7 @@ data class CaptureUiState(
     val translationSourceLanguage: String? = null,
     val translationLoading: Boolean = false,
     val translationError: Boolean = false,
+    val translationErrorMessage: String? = null,
 )
 
 @HiltViewModel
@@ -56,6 +58,7 @@ class CaptureViewModel @Inject constructor(
     private val ocr: OcrEngine,
     private val enrichment: EnrichmentService,
     private val cards: CardRepository,
+    private val cloudTranslation: CloudTranslationService,
     private val translationService: TranslationService,
 ) : ViewModel() {
 
@@ -89,6 +92,7 @@ class CaptureViewModel @Inject constructor(
                     translationSourceLanguage = null,
                     translationLoading = false,
                     translationError = false,
+                    translationErrorMessage = null,
                 )
             }
             try {
@@ -115,6 +119,7 @@ class CaptureViewModel @Inject constructor(
                 translation = null,
                 translationLoading = false,
                 translationError = false,
+                translationErrorMessage = null,
             )
         }
         previewJob = viewModelScope.launch {
@@ -147,6 +152,7 @@ class CaptureViewModel @Inject constructor(
                 translation = null,
                 translationLoading = false,
                 translationError = false,
+                translationErrorMessage = null,
             )
         }
     }
@@ -162,11 +168,12 @@ class CaptureViewModel @Inject constructor(
                 translationSourceLanguage = null,
                 translationLoading = true,
                 translationError = false,
+                translationErrorMessage = null,
             )
         }
         translationJob = viewModelScope.launch {
             val result = try {
-                translationService.translate(query)
+                cloudTranslation.translateWithErrors(query, "", "English").translation
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -177,19 +184,22 @@ class CaptureViewModel @Inject constructor(
                     current
                 } else {
                     current.copy(
-                        translation = result?.translation,
-                        translationSourceLanguage = result?.sourceLanguage,
+                        translation = result,
                         translationLoading = false,
                         translationError = result == null,
+                        translationErrorMessage = if (result == null) "Translation failed" else null,
                     )
                 }
             }
         }
     }
 
-    suspend fun translateCustom(text: String, from: String, to: String): String? {
+    /**
+     * Translates text and returns the full result including source language.
+     */
+    suspend fun translateCustom(text: String, from: String, to: String): app.reelvocab.core.domain.model.TranslationResult? {
         return try {
-            translationService.translate(text, from, to)?.translation
+            cloudTranslation.translateWithErrors(text, from, to)
         } catch (e: Exception) {
             null
         }
@@ -220,6 +230,7 @@ class CaptureViewModel @Inject constructor(
                     translationSourceLanguage = null,
                     translationLoading = false,
                     translationError = false,
+                    translationErrorMessage = null,
                 )
             }
             return
@@ -232,6 +243,7 @@ class CaptureViewModel @Inject constructor(
                 translation = null,
                 translationLoading = false,
                 translationError = false,
+                translationErrorMessage = null,
             )
         }
         previewJob = viewModelScope.launch {
@@ -270,6 +282,7 @@ class CaptureViewModel @Inject constructor(
                 translation = null,
                 translationLoading = false,
                 translationError = false,
+                translationErrorMessage = null,
             )
         }
         selectionJob = viewModelScope.launch {
@@ -425,6 +438,14 @@ class CaptureViewModel @Inject constructor(
         word: CaptureWord,
         editedText: String,
         editedDefinition: String?,
+        translation: String?,
+        headword: String?,
+        example: String?,
+        synonyms: List<String>,
+        antonyms: List<String>,
+        contextLine: String?,
+        ipa: String?,
+        wordClass: app.reelvocab.core.domain.model.WordClass?,
         sourceTitle: String,
         timestampMs: Long,
         onSaved: () -> Unit,
@@ -432,42 +453,38 @@ class CaptureViewModel @Inject constructor(
         if (_state.value.saving) return
         viewModelScope.launch {
             _state.update { it.copy(saving = true, saveError = false) }
-            val headword = editedText.trim().ifEmpty { word.text }
+            val hw = editedText.trim().ifEmpty { word.text }
             val cached = _state.value.preview
-            val enriched = if (cached != null && cached.headword.equals(headword, ignoreCase = true)) {
+            val enriched = if (cached != null && cached.headword.equals(hw, ignoreCase = true)) {
                 cached
             } else {
                 try {
-                    enrichment.enrich(headword, word.line)
+                    enrichment.enrich(hw, word.line)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
                     null
                 }
             }
-            val meaning = editedDefinition
-                ?.trim()
-                ?.takeIf { it.isNotEmpty() }
-                ?: enriched
-                    ?.definitions
-                    ?.firstOrNull()
-                    ?.definition
-                    ?.takeIf { it.isNotBlank() }
+            val meaning = editedDefinition?.trim()?.takeIf { it.isNotEmpty() }
+                ?: headword
+                ?: enriched?.definitions?.firstOrNull()?.definition?.takeIf { it.isNotBlank() }
                 ?: word.line
+            val ex = example?.takeIf { it.isNotBlank() }
+                ?: enriched?.definitions?.firstNotNullOfOrNull { sense ->
+                    sense.example?.trim()?.takeIf { value ->
+                        value.isNotEmpty() && !value.equals(word.line, ignoreCase = true)
+                    }
+                }
             try {
                 cards.addCard(
                     NewCard(
-                        headword = headword,
+                        headword = hw,
                         meaning = meaning,
-                        example = enriched?.definitions
-                            ?.firstNotNullOfOrNull { sense ->
-                                sense.example?.trim()?.takeIf { value ->
-                                    value.isNotEmpty() && !value.equals(word.line, ignoreCase = true)
-                                }
-                            },
-                        ipa = enriched?.ipa,
-                        wordClass = enriched?.wordClass,
-                        contextLine = word.line,
+                        example = ex,
+                        ipa = ipa?.takeIf { it.isNotBlank() } ?: enriched?.ipa,
+                        wordClass = wordClass ?: enriched?.wordClass,
+                        contextLine = contextLine ?: word.line,
                         sourceTitle = sourceTitle,
                         sourceTimestampMs = timestampMs,
                     ),
@@ -484,6 +501,59 @@ class CaptureViewModel @Inject constructor(
                         translation = null,
                         translationLoading = false,
                         translationError = false,
+                        translationErrorMessage = null,
+                    )
+                }
+                onSaved()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _state.update { it.copy(saving = false, saveError = true) }
+            }
+        }
+    }
+
+    fun savePhrase(
+        phrase: String,
+        editedDefinition: String?,
+        translation: String?,
+        headword: String?,
+        example: String?,
+        synonyms: List<String>,
+        antonyms: List<String>,
+        contextLine: String?,
+        ipa: String?,
+        wordClass: app.reelvocab.core.domain.model.WordClass?,
+        sourceTitle: String,
+        timestampMs: Long,
+        onSaved: () -> Unit,
+    ) {
+        if (_state.value.saving) return
+        viewModelScope.launch {
+            _state.update { it.copy(saving = true, saveError = false) }
+            val hw = phrase.trim()
+            if (hw.isEmpty()) {
+                _state.update { it.copy(saving = false, saveError = true) }
+                return@launch
+            }
+            val meaning = editedDefinition?.trim()?.takeIf { it.isNotEmpty() } ?: headword ?: hw
+            try {
+                cards.addCard(
+                    NewCard(
+                        headword = hw,
+                        meaning = meaning,
+                        example = example?.takeIf { it.isNotBlank() },
+                        ipa = ipa?.takeIf { it.isNotBlank() },
+                        wordClass = wordClass,
+                        contextLine = contextLine,
+                        sourceTitle = sourceTitle,
+                        sourceTimestampMs = timestampMs,
+                    ),
+                )
+                _state.update {
+                    it.copy(
+                        saving = false,
+                        saved = true,
                     )
                 }
                 onSaved()
