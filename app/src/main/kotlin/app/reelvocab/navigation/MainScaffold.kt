@@ -91,9 +91,10 @@ import app.reelvocab.feature.media.rememberPlaybackController
 import app.reelvocab.feature.notes.NotesRoute
 import app.reelvocab.feature.notes.NotesScreen
 import app.reelvocab.feature.settings.CloudSettingsUi
+import app.reelvocab.feature.settings.DiagRoute
+import app.reelvocab.feature.settings.DiagScreen
 import app.reelvocab.feature.settings.PipMode
 import app.reelvocab.feature.settings.SettingsRoute
-import app.reelvocab.feature.settings.SettingsScreen
 import app.reelvocab.feature.settings.ThemeMode
 import app.reelvocab.feature.settings.WordMode
 import app.reelvocab.feature.today.ReviewRoute
@@ -435,6 +436,16 @@ fun MainScaffold(
                     } else {
                         null
                     },
+                    onOpenDiag = if (BuildConfig.DEBUG) {
+                        { navController.navigate(DiagRoute) }
+                    } else {
+                        null
+                    },
+                    onOpenDiag = if (BuildConfig.DEBUG) {
+                        { navController.navigate(DiagRoute) }
+                    } else {
+                        null
+                    },
                     onEnableFloatingCapture = startPip,
                     pipMode = pipMode.toSettingsMode(),
                     onPipModeChange = { mode ->
@@ -539,6 +550,10 @@ fun MainScaffold(
                         cloudViewModel.save(CloudSettingsState(enabled = ui.enabled))
                     },
                 )
+            }
+
+            composable<DiagRoute> {
+                DiagScreen(onBack = { navController.popBackStack() })
             }
 
             composable<LicensesRoute> {

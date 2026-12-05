@@ -42,6 +42,9 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object SettingsRoute
 
+@Serializable
+data object DiagRoute
+
 enum class PipMode(val labelRes: Int) {
     WordsOnly(R.string.settings_pip_words),
     Video(R.string.settings_pip_video),
@@ -101,8 +104,9 @@ fun SettingsScreen(
     onOpenFullScreenAlarmSettings: (() -> Unit)? = null,
     appVersion: String = "",
     cloud: CloudSettingsUi = CloudSettingsUi(),
-    onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
-) {
+onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
+    onOpenDiag: (() -> Unit)? = null,
+    ) {
     val colors = ReelTheme.colors
     var showTimePicker by remember { mutableStateOf(false) }
     var showThemePicker by remember { mutableStateOf(false) }
@@ -348,12 +352,21 @@ fun SettingsScreen(
             SettingsSectionHeader(text = stringResource(R.string.settings_section_about))
         }
         if (appVersion.isNotEmpty()) {
+item {
+            SettingsRow(
+                label = stringResource(R.string.settings_section_about),
+                value = null,
+            )
+        }
+        if (BuildConfig.DEBUG) {
             item {
                 SettingsRow(
-                    label = stringResource(R.string.settings_version_label),
-                    value = appVersion,
+                    label = stringResource(R.string.settings_diag_title),
+                    value = null,
+                    onClick = { onOpenDiag },
                 )
             }
+        }
         }
         item {
             SettingsRow(

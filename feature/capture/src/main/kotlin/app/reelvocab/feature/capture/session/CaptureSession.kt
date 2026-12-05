@@ -42,12 +42,13 @@ class CaptureSession(
     }
 
     fun initializeFromProjection(proj: MediaProjection) {
-        Log.d("CaptureSession", "initializeFromProjection() called")
+        app.reelvocab.core.common.DiagLog.log("CaptureSession: initializeFromProjection")
         projection = proj
         createVirtualDisplay()
         // Register callback to detect when system stops the projection
         projection?.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() {
+                app.reelvocab.core.common.DiagLog.log("CaptureSession: MediaProjection.onStop")
                 Log.d("CaptureSession", "MediaProjection.onStop() called")
                 listener.onSessionInvalid("System stopped screen capture")
                 release(ReleaseReason.SystemStop)
@@ -56,6 +57,7 @@ class CaptureSession(
     }
 
     suspend fun ensure(): Result<Unit> = withContext(Dispatchers.IO) {
+        app.reelvocab.core.common.DiagLog.log("CaptureSession: ensure")
         Log.d("CaptureSession", "ensure() called, state=${state.name}")
         if (projection != null) {
             Log.d("CaptureSession", "ensure() success, projection already exists")
@@ -65,6 +67,7 @@ class CaptureSession(
     }
 
     suspend fun grabFrame(): Result<Bitmap> = withContext(Dispatchers.IO) {
+        app.reelvocab.core.common.DiagLog.log("CaptureSession: grabFrame")
         Log.d("CaptureSession", "grabFrame() called")
         val reader = imageReader ?: return@withContext Result.failure(
             IllegalStateException("No image reader")
@@ -121,6 +124,7 @@ class CaptureSession(
     }
 
     fun release(reason: ReleaseReason) {
+        app.reelvocab.core.common.DiagLog.log("CaptureSession: release(reason=$reason)")
         if (!shouldRelease(reason, policy.permissionPolicy)) {
             Log.d("CaptureSession", "Skipping release for reason: $reason")
             return

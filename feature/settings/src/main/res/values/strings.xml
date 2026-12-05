@@ -72,4 +72,5 @@
     <string name="settings_capture_permission_once">Once per session</string>
     <string name="settings_capture_permission_every">Ask every time</string>
     <string name="settings_capture_permission_help">Once per session asks the Android screen-capture permission one time while the bubble is on. Ask every time asks before each capture.</string>
+    <string name="settings_diag_title">Diagnostics</string>
 </resources>
