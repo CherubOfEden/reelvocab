@@ -426,79 +426,74 @@ fun InAppCapture(
 
     val selected = state.selected
     if (selected != null) {
-        when {
-            captureMode.isSmart -> {
-                SmartDefinitionPanel(
-                    selectedWords = listOf(selected),
-                    panelVisible = true,
-                    onDismiss = viewModel::dismissSelection,
-                    onSave = { edited, definition, translation ->
-                        viewModel.save(
-                            word = selected,
-                            editedText = edited,
-                            editedDefinition = definition,
-                            sourceTitle = sourceTitle,
-                            timestampMs = timestampMs,
-                        ) {
-                            Toast.makeText(context, R.string.capture_saved, Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    onLookup = { text, line -> viewModel.enrichSafely(text, line) },
-                    onTranslate = { text, from, to -> viewModel.translateCustom(text, from, to) },
-                )
-            }
-            else -> {
-                SaveWordSheet(
+        SmartDefinitionPanel(
+            selectedWords = listOf(selected),
+            panelVisible = true,
+            onDismiss = viewModel::dismissSelection,
+            onSave = { edited, definition, translation, headword, example, synonyms, antonyms, contextLine, ipa, wordClass ->
+                viewModel.save(
                     word = selected,
+                    editedText = edited,
+                    editedDefinition = definition,
+                    translation = translation,
+                    headword = headword,
+                    example = example,
+                    synonyms = synonyms,
+                    antonyms = antonyms,
+                    contextLine = contextLine,
+                    ipa = ipa,
+                    wordClass = wordClass,
                     sourceTitle = sourceTitle,
                     timestampMs = timestampMs,
-                    preview = state.preview,
-                    previewLoading = state.previewLoading,
-                    saving = state.saving,
-                    saveError = state.saveError,
-                    translation = state.translation,
-                    translationSourceLanguage = state.translationSourceLanguage,
-                    translationLoading = state.translationLoading,
-                    translationError = state.translationError,
-                    onDismiss = viewModel::dismissSelection,
-                    onTextChange = { viewModel.previewEdited(it, selected.line) },
-                    onTranslate = viewModel::translate,
-                    onSave = { edited, definition ->
-                        viewModel.save(selected, edited, definition, sourceTitle, timestampMs) {
-                            Toast.makeText(context, R.string.capture_saved, Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                )
-            }
-        }
+                ) {
+                    Toast.makeText(context, R.string.capture_saved, Toast.LENGTH_SHORT).show()
+                }
+            },
+            onLookup = viewModel::enrichSafely,
+            onTranslate = viewModel::translateCustom,
+        )
     }
 
     val multiSelection = state.multiSelection
     if (multiSelection != null) {
-        SaveSelectionSheet(
-            selection = multiSelection,
-            saving = state.multiSaving,
-            saveError = state.multiError,
+        val combinedText = multiSelection.phrase.ifEmpty {
+            multiSelection.words.joinToString(" ") { it.word.text }
+        }
+        val word = CaptureWord(text = combinedText, line = multiSelection.line)
+        SmartDefinitionPanel(
+            selectedWords = listOf(word),
+            panelVisible = true,
             onDismiss = {
                 viewModel.dismissMultiSelection()
                 multiSelect = false
                 selectedWords = emptySet()
                 selectedLines = emptySet()
             },
-            onSave = { editedDefinitions ->
-                viewModel.saveSelection(
-                    selection = multiSelection,
+            onSave = { edited, definition, translation, headword, example, synonyms, antonyms, contextLine, ipa, wordClass ->
+                viewModel.savePhrase(
+                    phrase = edited,
+                    editedDefinition = definition,
+                    translation = translation,
+                    headword = headword,
+                    example = example,
+                    synonyms = synonyms,
+                    antonyms = antonyms,
+                    contextLine = contextLine ?: multiSelection.line,
+                    ipa = ipa,
+                    wordClass = wordClass,
                     sourceTitle = sourceTitle,
                     timestampMs = timestampMs,
-                    editedDefinitions = editedDefinitions,
                 ) {
                     Toast.makeText(context, R.string.capture_saved, Toast.LENGTH_SHORT).show()
                     multiSelect = false
                     selectedWords = emptySet()
                     selectedLines = emptySet()
+                    viewModel.dismissMultiSelection()
                     onSaved()
                 }
             },
+            onLookup = viewModel::enrichSafely,
+            onTranslate = viewModel::translateCustom,
         )
     }
 }
@@ -810,363 +805,6 @@ private fun WordChip(
         }
     }
 }
-
-@Composable
-private fun SaveWordSheet(
-    word: CaptureWord,
-    sourceTitle: String,
-    timestampMs: Long,
-    preview: Enrichment?,
-    previewLoading: Boolean,
-    saving: Boolean,
-    saveError: Boolean,
-    translation: String?,
-    translationSourceLanguage: String?,
-    translationLoading: Boolean,
-    translationError: Boolean,
-    onDismiss: () -> Unit,
-    onTextChange: (String) -> Unit,
-    onTranslate: (String) -> Unit,
-    onSave: (String, String?) -> Unit,
-) {
-    val colors = ReelTheme.colors
-    val clipboard = LocalClipboardManager.current
-    var edited by remember(word) { mutableStateOf(word.text) }
-    var editedDefinition by remember(word) { mutableStateOf("") }
-    var definitionDirty by remember(word) { mutableStateOf(false) }
-
-    LaunchedEffect(preview) {
-        if (!definitionDirty) {
-            editedDefinition = preview
-                ?.definitions
-                ?.firstOrNull()
-                ?.definition
-                .orEmpty()
-        }
-    }
-
-    ReelSheet(onDismiss = onDismiss, title = stringResource(R.string.capture_save_title)) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 520.dp)
-                .imePadding()
-                .verticalScroll(rememberScrollState()),
-        ) {
-            OutlinedTextField(
-                value = edited,
-                onValueChange = { value ->
-                    edited = value
-                    editedDefinition = ""
-                    definitionDirty = false
-                    onTextChange(value)
-                },
-                modifier = Modifier.fillMaxWidth(),
-                minLines = 1,
-                maxLines = Int.MAX_VALUE,
-                label = { Text(stringResource(R.string.capture_word_label)) },
-                trailingIcon = {
-                    ReelSpeakButton(
-                        text = edited,
-                        contentDescription = stringResource(R.string.capture_play),
-                    )
-                },
-            )
-            Spacer(Modifier.height(ReelTheme.spacing.s))
-            Text(
-                text = word.line,
-                style = ReelTheme.type.bodyM,
-                color = colors.textSecondary,
-            )
-            Spacer(Modifier.height(ReelTheme.spacing.xs))
-            Text(
-                text = stringResource(
-                    R.string.capture_source_format,
-                    sourceTitle,
-                    formatTimestamp(timestampMs),
-                ),
-                style = ReelTheme.type.label,
-                color = colors.textTertiary,
-            )
-            TextButton(onClick = { clipboard.setText(AnnotatedString(edited)) }) {
-                Text(
-                    text = stringResource(R.string.capture_copy),
-                    style = ReelTheme.type.label,
-                    color = colors.accent,
-                )
-            }
-
-            Spacer(Modifier.height(ReelTheme.spacing.l))
-            OutlinedTextField(
-                value = editedDefinition,
-                onValueChange = { value ->
-                    definitionDirty = true
-                    editedDefinition = value
-                },
-                modifier = Modifier.fillMaxWidth(),
-                minLines = 2,
-                maxLines = Int.MAX_VALUE,
-                label = { Text(stringResource(R.string.capture_preview_label)) },
-                supportingText = {
-                    when {
-                        previewLoading -> Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s),
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp,
-                                color = colors.accent,
-                            )
-                            Text(
-                                text = stringResource(R.string.capture_preview_loading),
-                                style = ReelTheme.type.label,
-                                color = colors.textSecondary,
-                            )
-                        }
-
-                        preview == null && !definitionDirty && editedDefinition.isBlank() -> Text(
-                            text = stringResource(R.string.capture_preview_unavailable),
-                            style = ReelTheme.type.label,
-                            color = colors.textTertiary,
-                        )
-
-                        else -> Unit
-                    }
-                },
-            )
-
-            Spacer(Modifier.height(ReelTheme.spacing.s))
-            val translated = translation?.trim()?.takeIf { it.isNotEmpty() }
-            when {
-                translationLoading -> Text(
-                    text = stringResource(R.string.capture_translating),
-                    style = ReelTheme.type.bodyM,
-                    color = colors.textSecondary,
-                )
-
-                translationError -> {
-                    Text(
-                        text = stringResource(R.string.capture_translation_error),
-                        style = ReelTheme.type.bodyM,
-                        color = colors.error,
-                    )
-                    TextButton(onClick = { onTranslate(edited) }) {
-                        Text(
-                            text = stringResource(R.string.capture_translate),
-                            style = ReelTheme.type.label,
-                            color = colors.accent,
-                        )
-                    }
-                }
-
-                translated != null -> {
-                    Text(
-                        text = stringResource(R.string.capture_translation).uppercase(),
-                        style = ReelTheme.type.label,
-                        color = colors.textTertiary,
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = translated,
-                            style = ReelTheme.type.bodyM,
-                            color = colors.textPrimary,
-                            modifier = Modifier.weight(1f),
-                        )
-                        ReelSpeakButton(
-                            text = translated,
-                            languageTag = translationSourceLanguage,
-                            contentDescription = stringResource(R.string.capture_play),
-                        )
-                    }
-                }
-
-                else -> TextButton(onClick = { onTranslate(edited) }) {
-                    Text(
-                        text = stringResource(R.string.capture_translate),
-                        style = ReelTheme.type.label,
-                        color = colors.accent,
-                    )
-                }
-            }
-
-            preview?.ipa?.let { ipa ->
-                Spacer(Modifier.height(ReelTheme.spacing.xs))
-                Text(
-                    text = ipa,
-                    style = ReelTheme.type.ipa,
-                    color = colors.textSecondary,
-                )
-            }
-            val synonyms = preview?.thesaurus?.synonyms.orEmpty()
-            if (synonyms.isNotEmpty()) {
-                Spacer(Modifier.height(ReelTheme.spacing.xs))
-                Text(
-                    text = stringResource(
-                        R.string.capture_preview_synonyms,
-                        synonyms.take(4).joinToString(", "),
-                    ),
-                    style = ReelTheme.type.label,
-                    color = colors.secondary,
-                )
-            }
-
-            if (saveError) {
-                Spacer(Modifier.height(ReelTheme.spacing.s))
-                Text(
-                    text = stringResource(R.string.capture_save_error),
-                    style = ReelTheme.type.bodyM,
-                    color = colors.error,
-                )
-            }
-
-            Spacer(Modifier.height(ReelTheme.spacing.xl))
-            ReelButton(
-                text = stringResource(R.string.capture_save),
-                onClick = {
-                    onSave(
-                        edited,
-                        editedDefinition.trim().takeIf { it.isNotEmpty() },
-                    )
-                },
-                loading = saving,
-                enabled = edited.isNotBlank(),
-            )
-            Spacer(Modifier.height(ReelTheme.spacing.s))
-            ReelButton(
-                text = stringResource(R.string.capture_cancel),
-                onClick = onDismiss,
-                style = ReelButtonStyle.Ghost,
-                enabled = !saving,
-            )
-        }
-    }
-}
-
-@Composable
-private fun SaveSelectionSheet(
-    selection: MultiSelection,
-    saving: Boolean,
-    saveError: Boolean,
-    onDismiss: () -> Unit,
-    onSave: (List<String?>) -> Unit,
-) {
-    val colors = ReelTheme.colors
-    var definitions by remember(selection) {
-        mutableStateOf(
-            selection.words.map { selected ->
-                selected.enrichment
-                    ?.definitions
-                    ?.firstOrNull()
-                    ?.definition
-                    .orEmpty()
-            } + if (selection.phrase.isNotBlank()) {
-                listOf(
-                    selection.phraseEnrichment
-                        ?.definitions
-                        ?.firstOrNull()
-                        ?.definition
-                        .orEmpty(),
-                )
-            } else {
-                emptyList()
-            },
-        )
-    }
-    fun updateDefinition(index: Int, value: String) {
-        definitions = definitions.toMutableList().also { updated ->
-            while (updated.size <= index) updated.add("")
-            updated[index] = value
-        }
-    }
-
-    ReelSheet(onDismiss = onDismiss, title = stringResource(R.string.capture_selection_title)) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 480.dp)
-                .imePadding()
-                .verticalScroll(rememberScrollState()),
-        ) {
-            selection.words.forEachIndexed { index, selected ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = selected.word.text,
-                        style = ReelTheme.type.titleM,
-                        color = colors.textPrimary,
-                        modifier = Modifier.weight(1f),
-                    )
-                    ReelSpeakButton(
-                        text = selected.word.text,
-                        contentDescription = stringResource(R.string.capture_play),
-                    )
-                }
-                Spacer(Modifier.height(ReelTheme.spacing.xs))
-                OutlinedTextField(
-                    value = definitions.getOrElse(index) { "" },
-                    onValueChange = { updateDefinition(index, it) },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 1,
-                    maxLines = Int.MAX_VALUE,
-                    label = { Text(stringResource(R.string.capture_preview_label)) },
-                )
-                Spacer(Modifier.height(ReelTheme.spacing.m))
-            }
-            if (selection.phrase.isNotBlank()) {
-                Spacer(Modifier.height(ReelTheme.spacing.xs))
-                Text(
-                    text = stringResource(R.string.capture_phrase_title),
-                    style = ReelTheme.type.label,
-                    color = colors.textTertiary,
-                )
-                Spacer(Modifier.height(ReelTheme.spacing.xxs))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = selection.phrase,
-                        style = ReelTheme.type.titleM,
-                        color = colors.accent,
-                        modifier = Modifier.weight(1f),
-                    )
-                    ReelSpeakButton(
-                        text = selection.phrase,
-                        contentDescription = stringResource(R.string.capture_play),
-                    )
-                }
-                Spacer(Modifier.height(ReelTheme.spacing.xs))
-                OutlinedTextField(
-                    value = definitions.getOrElse(selection.words.size) { "" },
-                    onValueChange = { updateDefinition(selection.words.size, it) },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 1,
-                    maxLines = Int.MAX_VALUE,
-                    label = { Text(stringResource(R.string.capture_preview_label)) },
-                )
-            }
-        }
-        if (saveError) {
-            Spacer(Modifier.height(ReelTheme.spacing.s))
-            Text(
-                text = stringResource(R.string.capture_save_error),
-                style = ReelTheme.type.bodyM,
-                color = colors.error,
-            )
-        }
-        Spacer(Modifier.height(ReelTheme.spacing.xl))
-        ReelButton(
-            text = stringResource(R.string.capture_save_selection),
-            onClick = { onSave(definitions) },
-            loading = saving,
-        )
-        Spacer(Modifier.height(ReelTheme.spacing.s))
-        ReelButton(
-            text = stringResource(R.string.capture_cancel),
-            onClick = onDismiss,
-            style = ReelButtonStyle.Ghost,
-            enabled = !saving,
-        )
-    }
-}
-
 
 internal fun formatTimestamp(timestampMs: Long): String {
     val totalSeconds = (timestampMs / 1000).coerceAtLeast(0)
