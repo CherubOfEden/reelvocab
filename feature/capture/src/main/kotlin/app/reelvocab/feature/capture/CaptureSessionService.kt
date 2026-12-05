@@ -817,6 +817,8 @@ class CaptureSessionService : Service() {
         override fun onSessionInvalid(reason: String) {
             Log.d("CaptureSessionService", "Session invalid: $reason")
             MediaProjectionTokenHolder.clear()
+            session?.release(app.reelvocab.feature.capture.session.ReleaseReason.SystemStop)
+            session = null
             releaseCaptureSession()
         }
     }
@@ -967,7 +969,7 @@ class CaptureSessionService : Service() {
 
     private fun releaseCaptureSession() {
         cancelCapture()
-        releaseProjection()
+        session?.release(app.reelvocab.feature.capture.session.ReleaseReason.CaptureFinished)
         if (isRunning && pill != null) {
             startPillForeground()
         } else {

@@ -50,7 +50,7 @@ class CaptureSession(
             override fun onStop() {
                 Log.d("CaptureSession", "MediaProjection.onStop() called")
                 listener.onSessionInvalid("System stopped screen capture")
-                release()
+                release(ReleaseReason.SystemStop)
             }
         }, android.os.Handler(android.os.Looper.getMainLooper()))
     }
@@ -113,8 +113,19 @@ class CaptureSession(
     suspend fun takeGuidedLines(): Result<Bitmap> = takeScreenshot()
     suspend fun takeQuickWords(): Result<Bitmap> = takeScreenshot()
 
-    fun release() {
-        Log.d("CaptureSession", "release() called")
+    fun shouldRelease(reason: ReleaseReason, policy: PermissionPolicy): Boolean {
+        return when (reason) {
+            ReleaseReason.BubbleOff, ReleaseReason.SystemStop, ReleaseReason.ServiceDestroyed -> true
+            ReleaseReason.CaptureFinished -> policy == PermissionPolicy.AskEveryTime
+        }
+    }
+
+    fun release(reason: ReleaseReason) {
+        if (!shouldRelease(reason, policy.permissionPolicy)) {
+            Log.d("CaptureSession", "Skipping release for reason: $reason")
+            return
+        }
+        Log.d("CaptureSession", "release() called with reason=$reason")
         projection?.stop()
         projection = null
         virtualDisplay?.release()
@@ -123,10 +134,14 @@ class CaptureSession(
         imageReader = null
     }
 
+    fun release() {
+        release(ReleaseReason.SystemStop)
+    }
+
     fun onSystemStop() {
         Log.d("CaptureSession", "onSystemStop() called")
         listener.onSessionInvalid("System stopped screen capture")
-        release()
+        release(ReleaseReason.SystemStop)
     }
 
     private fun createVirtualDisplay(): Boolean {
