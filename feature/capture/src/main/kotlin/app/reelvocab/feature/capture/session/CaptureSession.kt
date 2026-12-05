@@ -10,10 +10,13 @@ import android.media.projection.MediaProjection
 import android.os.Build
 import android.util.Log
 import android.util.Size
+import app.reelvocab.core.common.DiagLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+
+import app.reelvocab.feature.capture.PermissionPolicy
 
 interface CaptureSessionListener {
     fun onSessionInvalid(reason: String)
