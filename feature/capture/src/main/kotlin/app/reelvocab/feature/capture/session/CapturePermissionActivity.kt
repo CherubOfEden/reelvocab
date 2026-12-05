@@ -10,8 +10,10 @@ class CapturePermissionActivity : Activity() {
     private val launcher = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        if (result.resultCode == RESULT_OK && result.data != null) {
-            CapturePermissionResultHolder.deliver(result.resultCode, result.data!!)
+        val resultCode = result.resultCode
+        val data = result.data
+        if (resultCode == RESULT_OK && data != null) {
+            CapturePermissionResultHolder.deliver(resultCode, data)
         } else {
             CapturePermissionResultHolder.deliver(RESULT_CANCELED, null)
         }
