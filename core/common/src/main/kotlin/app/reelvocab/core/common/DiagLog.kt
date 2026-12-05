@@ -1,4 +1,4 @@
-package app.reelvocab.feature.capture
+package app.reelvocab.core.common
 
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter

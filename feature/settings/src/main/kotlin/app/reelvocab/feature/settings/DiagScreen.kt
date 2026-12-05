@@ -10,7 +10,7 @@ import androidx.compose.ui.platform.ClipboardManager
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
-import app.reelvocab.feature.capture.DiagLog
+import app.reelvocab.core.common.DiagLog
 
 @Composable
 fun DiagScreen(onBack: () -> Unit) {
