@@ -1,9 +1,9 @@
 # ReelVocab Live Status
 - Open PRs: 1 (restore/good-translation), 12 (A-1: CaptureSession state machine and permission activity) - awaiting owner confirmation
-- Last Run: 47480593250 (restore/good-translation passed)
+- Last Run: 47483701896 (fix/capture-session build passed)
 - Last APK: app-debug.apk, SHA e8754ef
-- Current Task: Capture session refactoring (Part A-1 of 4)
-- Next Step: STEP 2 CaptureSession class
+- Current Task: Capture session refactoring (Part A-1 of 4) COMPLETED
+- Next Step: A-2 permission setting plus moving the four screenshot modes onto the session
 - PR #7: Closed - superseded by #8
 - Parked Tasks:
   - TTS branch fix/pronunciation - merged (PR #9)
@@ -37,3 +37,19 @@
 - Translation work lost after PR #8 merge, restored in PR #11
 - Safety tag: safe-main-before-restore
 - Restore PR: #11
+
+## STEP 1: CapturePermissionActivity + Manifest
+- Implemented transparent Activity with no title bar theme
+- Uses ActivityResultContracts.StartActivityForResult with ComponentActivity
+- API 34+: uses MediaProjectionConfig.createConfigForDefaultDisplay()
+- Manifest entry added with noHistory, own task, excludeFromRecents, exported=false
+
+## STEP 2: CaptureSession Class
+- Created in feature/capture/session/ package
+- Holds MediaProjection and VirtualDisplay created at realScreenSize()
+- ensure(): returns success or would launch permission flow
+- grabFrame(): acquires frame from ImageReader with 1.5s retry
+- release(): stops projection, releases display
+- onSystemStop(): marks invalid, notifies listener
+- Log.d for all state changes and release reasons
+- CI build green (run #47483701896)
