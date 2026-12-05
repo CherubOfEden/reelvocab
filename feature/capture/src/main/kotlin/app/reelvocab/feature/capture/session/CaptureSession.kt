@@ -46,7 +46,7 @@ class CaptureSession(
         projection = proj
         createVirtualDisplay()
         // Register callback to detect when system stops the projection
-        registerCallback(object : MediaProjection.Callback() {
+        projection?.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() {
                 Log.d("CaptureSession", "MediaProjection.onStop() called")
                 listener.onSessionInvalid("System stopped screen capture")
