@@ -83,26 +83,11 @@ class CaptureSession(
     }
 
     suspend fun takeScreenshot(): Result<Bitmap> {
-    suspend fun takeSmartCopy(): Result<Bitmap> = takeScreenshot()
-    suspend fun takeSmartOk(): Result<Bitmap> = takeScreenshot()
-    suspend fun takeGuidedLines(): Result<Bitmap> = takeScreenshot()
-    suspend fun takeQuickWords(): Result<Bitmap> = takeScreenshot()
         val result = ensure()
-    suspend fun takeSmartCopy(): Result<Bitmap> = takeScreenshot()
-    suspend fun takeSmartOk(): Result<Bitmap> = takeScreenshot()
-    suspend fun takeGuidedLines(): Result<Bitmap> = takeScreenshot()
-    suspend fun takeQuickWords(): Result<Bitmap> = takeScreenshot()
         if (result.isFailure) return Result.failure(result.exceptionOrNull()!!)
-    suspend fun takeSmartCopy(): Result<Bitmap> = takeScreenshot()
-    suspend fun takeSmartOk(): Result<Bitmap> = takeScreenshot()
-    suspend fun takeGuidedLines(): Result<Bitmap> = takeScreenshot()
-    suspend fun takeQuickWords(): Result<Bitmap> = takeScreenshot()
         return grabFrame()
-    suspend fun takeSmartCopy(): Result<Bitmap> = takeScreenshot()
-    suspend fun takeSmartOk(): Result<Bitmap> = takeScreenshot()
-    suspend fun takeGuidedLines(): Result<Bitmap> = takeScreenshot()
-    suspend fun takeQuickWords(): Result<Bitmap> = takeScreenshot()
     }
+
     suspend fun takeSmartCopy(): Result<Bitmap> = takeScreenshot()
     suspend fun takeSmartOk(): Result<Bitmap> = takeScreenshot()
     suspend fun takeGuidedLines(): Result<Bitmap> = takeScreenshot()
