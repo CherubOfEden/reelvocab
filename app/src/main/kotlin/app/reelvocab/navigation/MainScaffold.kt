@@ -441,11 +441,6 @@ fun MainScaffold(
                     } else {
                         null
                     },
-                    onOpenDiag = if (BuildConfig.DEBUG) {
-                        { navController.navigate(DiagRoute) }
-                    } else {
-                        null
-                    },
                     onEnableFloatingCapture = startPip,
                     pipMode = pipMode.toSettingsMode(),
                     onPipModeChange = { mode ->
