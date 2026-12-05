@@ -8,7 +8,6 @@ import android.hardware.display.VirtualDisplay
 import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.os.Build
-import android.util.DisplayMetrics
 import android.util.Log
 import android.util.Size
 import kotlinx.coroutines.CoroutineScope
@@ -31,14 +30,31 @@ class CaptureSession(
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
 
+    fun start(resultCode: Int, data: android.content.Intent) {
+        Log.d("CaptureSession", "start() called with resultCode=$resultCode")
+        val manager = context.getSystemService(android.media.projection.MediaProjectionManager::class.java)
+        val proj = runCatching { manager.getMediaProjection(resultCode, data) }.getOrNull()
+        if (proj == null) {
+            listener.onSessionInvalid("Failed to create MediaProjection")
+            return
+        }
+        projection = proj
+        createVirtualDisplay()
+        // Register callback to detect when system stops the projection
+        projection?.registerCallback(object : MediaProjection.Callback() {
+            override fun onStop() {
+                Log.d("CaptureSession", "MediaProjection.onStop() called")
+                listener.onSessionInvalid("System stopped screen capture")
+                release()
+            }
+        }, scope.coroutineContext[kotlinx.coroutines.Dispatchers.Main.immediate]?.continuation?.context?.get(kotlinx.coroutines.Dispatchers.Main) ?: return)
+    }
+
     suspend fun ensure(): Result<Unit> = withContext(Dispatchers.IO) {
         Log.d("CaptureSession", "ensure() called, state=${state.name}")
-        if (state == CaptureSessionState.Ready) {
-            Log.d("CaptureSession", "ensure() success, already ready")
+        if (projection != null) {
+            Log.d("CaptureSession", "ensure() success, projection already exists")
             return@withContext Result.success(Unit)
-        }
-        if (policy.needsPermission(state, PermissionPolicy.OncePerSession)) {
-            launchPermissionFlow()
         }
         Result.success(Unit)
     }
@@ -51,7 +67,6 @@ class CaptureSession(
         
         var image = reader.acquireLatestImage()
         if (image == null) {
-            // One retry after 1.5s
             delay(1500)
             image = reader.acquireLatestImage()
         }
@@ -107,13 +122,6 @@ class CaptureSession(
         Log.d("CaptureSession", "onSystemStop() called")
         listener.onSessionInvalid("System stopped screen capture")
         release()
-    }
-
-    private suspend fun launchPermissionFlow(): Result<Unit> = withContext(scope.coroutineContext) {
-        // Launch permission activity and wait for result
-        // This is a placeholder - actual implementation uses CapturePermissionActivity
-        Log.d("CaptureSession", "launchPermissionFlow() - would launch CapturePermissionActivity")
-        Result.success(Unit)
     }
 
     private fun createVirtualDisplay(): Boolean {
