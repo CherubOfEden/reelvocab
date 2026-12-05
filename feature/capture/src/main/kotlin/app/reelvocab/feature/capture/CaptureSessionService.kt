@@ -201,9 +201,6 @@ class CaptureSessionService : Service() {
     }
 
     private fun startPillForeground() {
-        if (CapturePreferences.permissionPolicy(this) == CapturePreferences.PermissionPolicy.OncePerSession) {
-            app.reelvocab.feature.capture.session.CapturePermissionActivity.requestPermission(this)
-        }
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
         } else {
@@ -1051,9 +1048,7 @@ class CaptureSessionService : Service() {
         }
 
         fun startPill(context: Context) {
-        if (CapturePreferences.permissionPolicy(this) == CapturePreferences.PermissionPolicy.OncePerSession) {
-            app.reelvocab.feature.capture.session.CapturePermissionActivity.requestPermission(this)
-        }
+if (CapturePreferences.permissionPolicy(context) == CapturePreferences.PermissionPolicy.OncePerSession) {            app.reelvocab.feature.capture.session.CapturePermissionActivity.requestPermission(context)        }
             ContextCompat.startForegroundService(
                 context,
                 Intent(context, CaptureSessionService::class.java)
