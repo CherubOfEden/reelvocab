@@ -32,6 +32,8 @@ enum class WordCaptureMode(val storage: String) {
     }
 }
 
+enum class PermissionPolicy { OncePerSession, AskEveryTime }
+
 object CapturePreferences {
 
     private const val PREFS = "capture_prefs"
@@ -166,6 +168,16 @@ object CapturePreferences {
             .apply()
     }
 
+    private const val KEY_PERMISSION_POLICY = "permission_policy"
+
+    fun permissionPolicy(context: Context): PermissionPolicy {
+        val value = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_PERMISSION_POLICY, "once")
+        return if (value == "once") PermissionPolicy.OncePerSession else PermissionPolicy.AskEveryTime
+    }
+
+    fun setPermissionPolicy(context: Context, policy: PermissionPolicy) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_PERMISSION_POLICY, if (policy == PermissionPolicy.OncePerSession) "once" else "every").apply()
+    }
     fun resetBubblePosition(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
