@@ -1,14 +1,15 @@
 package app.reelvocab.feature.capture.session
 
-import android.app.Activity
 import android.content.Intent
 import android.media.projection.MediaProjectionConfig
 import android.os.Build
 import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 
-class CapturePermissionActivity : Activity() {
+class CapturePermissionActivity : ComponentActivity() {
     private val launcher = registerForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+        ActivityResultContracts.StartActivityForResult()
     ) { result ->
         val resultCode = result.resultCode
         val data = result.data
