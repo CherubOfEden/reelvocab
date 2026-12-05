@@ -747,7 +747,7 @@ class CaptureSessionService : Service() {
     }
 
     private fun startSession(resultCode: Int, data: Intent) {
-        Log.d("CaptureSessionService", "startSession: resultCode=$resultCode, captureNow=$captureImmediately")
+        Log.d("CaptureSessionService", "startSession: resultCode=$resultCode")
         if (projection != null) {
             wordConsentInFlight = false
             handler.removeCallbacks(consentTimeout)
