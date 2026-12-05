@@ -39,6 +39,7 @@ import app.reelvocab.core.designsystem.theme.ReelDarkColors
 import app.reelvocab.core.domain.model.MediaVaultRepository
 import app.reelvocab.core.domain.model.VaultItem
 import app.reelvocab.core.domain.model.VaultKind
+import app.reelvocab.core.common.DiagLog
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
 import java.io.FileOutputStream
@@ -192,6 +193,8 @@ class CaptureSessionService : Service() {
     override fun onDestroy() {
         if (activeInstance === this) activeInstance = null
         cancelCapture()
+        session?.release(app.reelvocab.feature.capture.session.ReleaseReason.ServiceDestroyed)
+        session = null
         releaseProjection()
         removePill()
         removeModeMenu(animate = false)
@@ -747,6 +750,7 @@ class CaptureSessionService : Service() {
     }
 
     private fun startSession(resultCode: Int, data: Intent) {
+        DiagLog.log("CaptureSessionService: startSession resultCode=$resultCode")
         Log.d("CaptureSessionService", "startSession: resultCode=$resultCode")
         wordConsentInFlight = false
         handler.removeCallbacks(consentTimeout)
@@ -780,7 +784,7 @@ class CaptureSessionService : Service() {
             context = this,
             scope = scope,
             listener = sessionListener,
-            policy = app.reelvocab.feature.capture.session.SessionPolicy(),
+            permissionPolicy = CapturePreferences.permissionPolicy(this),
         ).apply {
             // Initialize with the existing projection
             initializeFromProjection(created)

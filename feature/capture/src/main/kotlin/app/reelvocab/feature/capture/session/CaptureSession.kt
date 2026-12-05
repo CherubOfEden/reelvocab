@@ -23,7 +23,7 @@ class CaptureSession(
     private val context: Context,
     private val scope: CoroutineScope,
     private val listener: CaptureSessionListener,
-    private val policy: SessionPolicy = SessionPolicy()
+    private val permissionPolicy: PermissionPolicy = PermissionPolicy.OncePerSession
 ) {
     private val state = CaptureSessionState.Idle
     private var projection: MediaProjection? = null
@@ -116,16 +116,16 @@ class CaptureSession(
     suspend fun takeGuidedLines(): Result<Bitmap> = takeScreenshot()
     suspend fun takeQuickWords(): Result<Bitmap> = takeScreenshot()
 
-    fun shouldRelease(reason: ReleaseReason, policy: PermissionPolicy): Boolean {
+    fun shouldRelease(reason: ReleaseReason): Boolean {
         return when (reason) {
             ReleaseReason.BubbleOff, ReleaseReason.SystemStop, ReleaseReason.ServiceDestroyed -> true
-            ReleaseReason.CaptureFinished -> policy == PermissionPolicy.AskEveryTime
+            ReleaseReason.CaptureFinished -> permissionPolicy == PermissionPolicy.AskEveryTime
         }
     }
 
     fun release(reason: ReleaseReason) {
-        app.reelvocab.core.common.DiagLog.log("CaptureSession: release(reason=$reason)")
-        if (!shouldRelease(reason, policy.permissionPolicy)) {
+        DiagLog.log("CaptureSession: release(reason=$reason)")
+        if (!shouldRelease(reason)) {
             Log.d("CaptureSession", "Skipping release for reason: $reason")
             return
         }
