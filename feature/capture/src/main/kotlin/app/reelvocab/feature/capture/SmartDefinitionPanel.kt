@@ -221,14 +221,13 @@ fun SmartDefinitionPanel(
         val currentText = uiState.text
         if (currentText.isBlank()) return@LaunchedEffect
         if (toLanguage.isAuto) return@LaunchedEffect
-        val targetCode = toLanguage.code
-        if (targetCode.isEmpty()) return@LaunchedEffect
+        if (toLanguage.name.isEmpty()) return@LaunchedEffect
         
         uiState = uiState.copy(translationText = null, translationLoading = true, translationError = false)
         
         val result = try {
             withTimeoutOrNull(8_000) {
-                onTranslate(currentText, fromLanguage.code, targetCode)
+                onTranslate(currentText, fromLanguage.name, toLanguage.name)
             }
         } catch (e: Exception) {
             null
@@ -531,7 +530,7 @@ fun SmartDefinitionPanel(
                     // Translation is handled automatically by LaunchedEffect when languages change
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !uiState.translationLoading && toLanguage.code.isNotEmpty() && !toLanguage.isAuto,
+                enabled = !uiState.translationLoading && toLanguage.name.isNotEmpty() && !toLanguage.isAuto,
             )
             
             // Translation result
