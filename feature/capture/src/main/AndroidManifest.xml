@@ -26,6 +26,14 @@
             android:foregroundServiceType="mediaProjection|microphone" />
 
         <activity
+            android:name="app.reelvocab.feature.capture.session.CapturePermissionActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity="app.reelvocab.permission"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <activity
             android:name=".CaptureActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:excludeFromRecents="true"

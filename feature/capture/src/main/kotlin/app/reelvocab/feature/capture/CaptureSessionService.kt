@@ -59,6 +59,9 @@ import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class CaptureSessionService : Service() {
+    interface ForegroundServiceStarter {
+        fun startForeground(id: Int, notification: android.app.Notification, type: Int)
+    }
 
     @Inject lateinit var vault: MediaVaultRepository
 
@@ -69,6 +72,7 @@ class CaptureSessionService : Service() {
     private var virtualDisplay: VirtualDisplay? = null
     private var ghosting = false
     private var pillPosition = Pair(0, 0)
+    private var session: app.reelvocab.feature.capture.session.CaptureSession? = null
     private var pauseBar: View? = null
 
     private fun setGhostMode(enabled: Boolean) {
@@ -743,19 +747,17 @@ class CaptureSessionService : Service() {
     }
 
     private fun startSession(resultCode: Int, data: Intent) {
-        if (projection != null) {
-            wordConsentInFlight = false
-            handler.removeCallbacks(consentTimeout)
-            return
-        }
+        Log.d("CaptureSessionService", "startSession: resultCode=$resultCode")
         wordConsentInFlight = false
         handler.removeCallbacks(consentTimeout)
         captureGeneration += 1
         captureRetries = 0
         startCaptureForeground()
+        MediaProjectionTokenHolder.set(resultCode, data)
+        
+        // Legacy flow for video/audio - keep MediaProjectionTokenHolder write
         val manager = getSystemService(MediaProjectionManager::class.java)
         val created = runCatching {
-            MediaProjectionTokenHolder.set(resultCode, data)
             manager.getMediaProjection(resultCode, data)
         }.getOrNull()
         if (created == null) {
@@ -772,6 +774,18 @@ class CaptureSessionService : Service() {
             },
             handler,
         )
+        
+        // Create CaptureSession for state tracking and future use
+        session = app.reelvocab.feature.capture.session.CaptureSession(
+            context = this,
+            scope = scope,
+            listener = sessionListener,
+            policy = app.reelvocab.feature.capture.session.SessionPolicy(),
+        ).apply {
+            // Initialize with the existing projection
+            initializeFromProjection(created)
+        }
+        
         val screenSize = realScreenSize(this)
         val reader = ImageReader.newInstance(
             screenSize.width,
@@ -799,8 +813,18 @@ class CaptureSessionService : Service() {
         }
     }
 
+    private val sessionListener = object : app.reelvocab.feature.capture.session.CaptureSessionListener {
+        override fun onSessionInvalid(reason: String) {
+            Log.d("CaptureSessionService", "Session invalid: $reason")
+            MediaProjectionTokenHolder.clear()
+            releaseCaptureSession()
+        }
+    }
+
     private fun captureFrame(crop: android.graphics.RectF? = null, delayMs: Long = 0L) {
+        Log.d("CaptureSessionService", "captureFrame: mode=$pendingWordMode, delayMs=$delayMs")
         if (capturing) return
+        
         val reader = imageReader
         if (reader == null) {
             if (projection != null) releaseProjection()
@@ -1044,6 +1068,9 @@ class CaptureSessionService : Service() {
         }
 
         fun startPill(context: Context) {
+            if (CapturePreferences.permissionPolicy(context) == PermissionPolicy.OncePerSession) {
+                app.reelvocab.feature.capture.session.CapturePermissionActivity.requestPermission(context)
+            }
             ContextCompat.startForegroundService(
                 context,
                 Intent(context, CaptureSessionService::class.java)
@@ -1058,6 +1085,7 @@ class CaptureSessionService : Service() {
             captureImmediately: Boolean,
             crop: android.graphics.RectF? = null,
         ) {
+            Log.d("CaptureSessionService", "startSession: resultCode=$resultCode, captureNow=$captureImmediately")
             ContextCompat.startForegroundService(
                 context,
                 Intent(context, CaptureSessionService::class.java)
