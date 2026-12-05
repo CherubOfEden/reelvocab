@@ -1061,13 +1061,13 @@ class CaptureSessionService : Service() {
         }
 
         fun startSession(
-        Log.d("CaptureSessionService", "startSession: resultCode=$resultCode, captureNow=$captureImmediately")
             context: Context,
             resultCode: Int,
             data: Intent,
             captureImmediately: Boolean,
             crop: android.graphics.RectF? = null,
         ) {
+            Log.d("CaptureSessionService", "startSession: resultCode=$resultCode, captureNow=$captureImmediately")
             ContextCompat.startForegroundService(
                 context,
                 Intent(context, CaptureSessionService::class.java)
