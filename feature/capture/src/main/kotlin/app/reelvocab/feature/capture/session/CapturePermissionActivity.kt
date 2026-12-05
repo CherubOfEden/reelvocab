@@ -5,14 +5,15 @@ import android.media.projection.MediaProjectionConfig
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 
 class CapturePermissionActivity : ComponentActivity() {
     private val launcher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
-    ) { result ->
+    ) { result: ActivityResult ->
         val resultCode = result.resultCode
-        val data = result.data
+        val data: Intent? = result.data
         if (resultCode == RESULT_OK && data != null) {
             CapturePermissionResultHolder.deliver(resultCode, data)
         } else {
