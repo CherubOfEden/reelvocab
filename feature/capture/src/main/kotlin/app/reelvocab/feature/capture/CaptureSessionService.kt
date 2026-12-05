@@ -754,13 +754,59 @@ class CaptureSessionService : Service() {
         captureRetries = 0
         startCaptureForeground()
         MediaProjectionTokenHolder.set(resultCode, data)
+        
+        // Legacy flow for video/audio - keep MediaProjectionTokenHolder write
+        val manager = getSystemService(MediaProjectionManager::class.java)
+        val created = runCatching {
+            manager.getMediaProjection(resultCode, data)
+        }.getOrNull()
+        if (created == null) {
+            pendingCapture = null
+            stopEverything()
+            return
+        }
+        created.registerCallback(
+            object : MediaProjection.Callback() {
+                override fun onStop() {
+                    MediaProjectionTokenHolder.clear()
+                    releaseResources()
+                }
+            },
+            handler,
+        )
+        
+        // Create CaptureSession for state tracking and future use
         session = app.reelvocab.feature.capture.session.CaptureSession(
             context = this,
             scope = scope,
             listener = sessionListener,
-            policy = SessionPolicy(),
+            policy = app.reelvocab.feature.capture.session.SessionPolicy(),
+        ).apply {
+            // Initialize with the existing projection
+            initializeFromProjection(created)
+        }
+        
+        val screenSize = realScreenSize(this)
+        val reader = ImageReader.newInstance(
+            screenSize.width,
+            screenSize.height,
+            PixelFormat.RGBA_8888,
+            2,
         )
-        session?.start(resultCode, data)
+        val width = (screenSize.width / 2) * 2
+        val height = (screenSize.height / 2) * 2
+        virtualDisplay = created.createVirtualDisplay(
+            "reelvocab-capture",
+            width,
+            height,
+            resources.displayMetrics.densityDpi,
+            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+            reader.surface,
+            null,
+            null,
+        )
+        imageReader = reader
+        projection = created
         pendingCapture?.let { pending ->
             pendingCapture = null
             captureFrame(pending.crop, pending.delayMs)
@@ -779,20 +825,13 @@ class CaptureSessionService : Service() {
         Log.d("CaptureSessionService", "captureFrame: mode=$pendingWordMode, delayMs=$delayMs")
         if (capturing) return
         
-        // Use CaptureSession's grabFrame instead of local imageReader
-        // The session handles its own ImageReader and Projection
-        val sessionBitmap = session?.let { 
-            runCatching { it.takeScreenshot() }.getOrNull()?.getOrNull() 
-        }
-        
-        if (sessionBitmap == null) {
-            Log.d("CaptureSessionService", "captureFrame: session unavailable or no image")
+        val reader = imageReader
+        if (reader == null) {
             if (projection != null) releaseProjection()
             pendingCapture = PendingCapture(crop, delayMs)
             launchConsent()
             return
         }
-        
         pendingCapture = null
         if (captureRetries > MAX_CAPTURE_RETRIES) {
             captureRetries = 0
@@ -808,12 +847,12 @@ class CaptureSessionService : Service() {
         }
         val wait = maxOf(if (hideOverlays) OVERLAY_HIDE_DELAY_MS else 0L, delayMs)
         handler.postDelayed({
-            if (generation == captureGeneration) captureFrameNowBitmap(sessionBitmap, crop, generation)
+            if (generation == captureGeneration) captureFrameNow(reader, crop, generation)
         }, wait)
     }
 
-    private fun captureFrameNowBitmap(
-        bitmap: Bitmap,
+    private fun captureFrameNow(
+        reader: ImageReader,
         crop: android.graphics.RectF?,
         generation: Long,
     ) {
@@ -822,35 +861,83 @@ class CaptureSessionService : Service() {
             return
         }
         val postCrop = crop == null && CapturePreferences.showCropOverlay(this)
-        val cropped = cropBitmap(bitmap, crop)
-        if (cropped !== bitmap) bitmap.recycle()
-
-        val capturedAt = System.currentTimeMillis()
-        val file = File(cacheDir, "capture_$capturedAt.png")
-        FileOutputStream(file).use { output ->
-            cropped.compress(Bitmap.CompressFormat.PNG, 100, output)
-        }
-        cropped.recycle()
-
-        if (!postCrop) {
-            restoreOverlays()
-            capturing = false
-        }
-
-        val mode = pendingWordMode
-            ?: CapturePreferences.wordCaptureMode(this).takeUnless { it == WordCaptureMode.Ask }
-            ?: WordCaptureMode.GuidedLines
-        
-        if (mode.isSmart) {
-            startActivity(SmartCaptureActivity.intent(this, file.absolutePath, mode.storage)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } else {
-            val imageIntent = CaptureActivity.imageIntent(this, file.absolutePath, mode)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (postCrop) {
-                imageIntent.putExtra(CaptureActivity.EXTRA_CROP_AFTER_CAPTURE, true)
+        var image: android.media.Image? = null
+        try {
+            image = reader.acquireLatestImage()
+            if (image == null) {
+                restoreOverlays()
+                capturing = false
+                scheduleCaptureRetry(crop, generation)
+                return
             }
-            startActivity(imageIntent)
+            val plane = image.planes[0]
+            val pixelStride = plane.pixelStride
+            val rowStride = plane.rowStride
+            val width = image.width
+            val height = image.height
+            val rowPadding = rowStride - pixelStride * width
+            val padded = Bitmap.createBitmap(
+                width + rowPadding / pixelStride,
+                height,
+                Bitmap.Config.ARGB_8888,
+            )
+            padded.copyPixelsFromBuffer(plane.buffer)
+            val fullBitmap = Bitmap.createBitmap(padded, 0, 0, width, height)
+            if (padded !== fullBitmap) padded.recycle()
+            val bitmap = cropBitmap(fullBitmap, crop)
+            if (bitmap !== fullBitmap) fullBitmap.recycle()
+
+            val capturedAt = System.currentTimeMillis()
+            val file = File(cacheDir, "capture_$capturedAt.png")
+            FileOutputStream(file).use { output ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+            }
+            bitmap.recycle()
+            if (!postCrop) {
+                runCatching {
+                    val vaultDir = File(filesDir, "vault").apply { mkdirs() }
+                    val saved = File(vaultDir, "capture_$capturedAt.png")
+                    file.copyTo(saved, overwrite = true)
+                    scope.launch {
+                        vault.add(
+                            VaultItem(
+                                id = "capture_$capturedAt",
+                                uri = "file://${saved.absolutePath}",
+                                title = "Capture " + SimpleDateFormat(
+                                    "MMM d, HH:mm",
+                                    Locale.getDefault(),
+                                ).format(Date(capturedAt)),
+                                kind = VaultKind.Image,
+                                createdAtEpochMs = capturedAt,
+                            ),
+                        )
+                    }
+                }
+            }
+
+            captureRetries = 0
+            val mode = pendingWordMode
+                ?: CapturePreferences.wordCaptureMode(this).takeUnless { it == WordCaptureMode.Ask }
+                ?: WordCaptureMode.GuidedLines
+            
+            if (mode.isSmart) {
+                startActivity(SmartCaptureActivity.intent(this, file.absolutePath, mode.storage)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } else {
+                val imageIntent = CaptureActivity.imageIntent(this, file.absolutePath, mode)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (postCrop) {
+                    imageIntent.putExtra(CaptureActivity.EXTRA_CROP_AFTER_CAPTURE, true)
+                }
+                startActivity(imageIntent)
+            }
+        } catch (error: Exception) {
+            if (postCrop) restoreOverlays()
+            scheduleCaptureRetry(crop, generation)
+        } finally {
+            image?.close()
+            if (!postCrop) restoreOverlays()
+            capturing = false
         }
     }
 

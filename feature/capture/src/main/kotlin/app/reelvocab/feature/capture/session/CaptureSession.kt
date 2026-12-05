@@ -38,16 +38,21 @@ class CaptureSession(
             listener.onSessionInvalid("Failed to create MediaProjection")
             return
         }
+        initializeFromProjection(proj)
+    }
+
+    fun initializeFromProjection(proj: MediaProjection) {
+        Log.d("CaptureSession", "initializeFromProjection() called")
         projection = proj
         createVirtualDisplay()
         // Register callback to detect when system stops the projection
-        projection?.registerCallback(object : MediaProjection.Callback() {
+        registerCallback(object : MediaProjection.Callback() {
             override fun onStop() {
                 Log.d("CaptureSession", "MediaProjection.onStop() called")
                 listener.onSessionInvalid("System stopped screen capture")
                 release()
             }
-        }, scope.coroutineContext[kotlinx.coroutines.Dispatchers.Main.immediate]?.continuation?.context?.get(kotlinx.coroutines.Dispatchers.Main) ?: return)
+        }, android.os.Handler(android.os.Looper.getMainLooper()))
     }
 
     suspend fun ensure(): Result<Unit> = withContext(Dispatchers.IO) {
