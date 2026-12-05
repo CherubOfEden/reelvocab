@@ -314,7 +314,7 @@ onSave = {
     
     override fun finish() {
         CaptureSessionService.wordConsentFinished(this)
-        CaptureSessionService.releaseCapture(this)
+        // Session survives Cancel/Back/Save&Close - do NOT call releaseCapture
         CaptureSessionService.restoreOverlays(this)
         super.finish()
         finishAndRemoveTask()

@@ -198,7 +198,7 @@ class CaptureActivity : ComponentActivity() {
         sourceDialog = null
         if (CaptureSessionService.isRunning) {
             CaptureSessionService.cropOverlayCancelled(this)
-            CaptureSessionService.releaseCapture(this)
+            // Session survives Cancel/Back/Save&Close - do NOT call releaseCapture
         }
         if (!isFinishing) finishAndRemoveTask()
     }
