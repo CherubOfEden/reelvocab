@@ -1,3 +1,15 @@
 # ReelVocab Live Status
-- Open PRs: 9, 8, 7
-- Last Run: 47442849710 (success, Fix TTS pronunciation for non-English words)
+- Open PRs: 0
+- Last Run: 47470615054 (success, Merge fix/translation-overhaul)
+- Last APK: app-debug.apk (94MB), Run 47470615054, SHA e8754ef
+- Current Task: Capture session refactoring (Part A of 4)
+- Next Step: Diagnose MediaProjection issues
+- PR #7: Closed - superseded by #8
+- Parked Tasks:
+  - TTS branch fix/pronunciation - merged (PR #9)
+  - Player gestures - pending
+  - Media editor - pending
+  - Offline translation - pending
+  - Rest of Phase 5 - pending
+  - Phases 6 to 9 - pending
+  - Worker security - pending
