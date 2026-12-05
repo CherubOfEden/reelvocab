@@ -59,6 +59,9 @@ import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class CaptureSessionService : Service() {
+    interface ForegroundServiceStarter {
+        fun startForeground(id: Int, notification: android.app.Notification, type: Int)
+    }
 
     @Inject lateinit var vault: MediaVaultRepository
 
@@ -69,6 +72,7 @@ class CaptureSessionService : Service() {
     private var virtualDisplay: VirtualDisplay? = null
     private var ghosting = false
     private var pillPosition = Pair(0, 0)
+    private var session: app.reelvocab.feature.capture.session.CaptureSession? = null
     private var pauseBar: View? = null
 
     private fun setGhostMode(enabled: Boolean) {
