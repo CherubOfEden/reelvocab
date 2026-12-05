@@ -1,23 +1,20 @@
 package app.reelvocab.feature.capture.session
 
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.ImageReader
 import android.media.projection.MediaProjection
-import android.media.projection.MediaProjectionConfig
-import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.util.DisplayMetrics
 import android.util.Log
-import androidx.core.content.ContextCompat
+import android.util.Size
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import java.io.File
 
 interface CaptureSessionListener {
     fun onSessionInvalid(reason: String)
@@ -55,7 +52,7 @@ class CaptureSession(
         var image = reader.acquireLatestImage()
         if (image == null) {
             // One retry after 1.5s
-            kotlinx.coroutines.delay(1500)
+            delay(1500)
             image = reader.acquireLatestImage()
         }
         
@@ -110,8 +107,6 @@ class CaptureSession(
 
     private fun createVirtualDisplay(): Boolean {
         val proj = projection ?: return false
-        val metrics = context.getSystemService(DisplayMetrics::class.java)
-            .apply { context.resources.displayMetrics }
         
         val screenSize = getRealScreenSize()
         val width = (screenSize.width / 2) * 2
@@ -138,19 +133,14 @@ class CaptureSession(
         return true
     }
 
-    private fun getRealScreenSize(): android.util.DisplaySize {
+    private fun getRealScreenSize(): Size {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val metrics = context.getResources().getDisplayMetrics()
-            return android.util.DisplaySize(
-                metrics.widthPixels,
-                metrics.heightPixels
-            )
+            return Size(metrics.widthPixels, metrics.heightPixels)
         }
-        return android.util.DisplaySize(
+        return Size(
             context.resources.displayMetrics.widthPixels,
             context.resources.displayMetrics.heightPixels
         )
     }
 }
-
-data class DisplaySize(val width: Int, val height: Int)

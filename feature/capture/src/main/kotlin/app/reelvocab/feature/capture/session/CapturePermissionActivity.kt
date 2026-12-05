@@ -2,14 +2,14 @@ package app.reelvocab.feature.capture.session
 
 import android.app.Activity
 import android.content.Intent
-import android.media.projection.MediaProjectionManager
+import android.media.projection.MediaProjectionConfig
 import android.os.Build
 import android.os.Bundle
-import android.media.projection.MediaProjectionConfig
-import androidx.activity.result.contract.ActivityResultContracts
 
 class CapturePermissionActivity : Activity() {
-    private val launcher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+    private val launcher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+    ) { result ->
         if (result.resultCode == RESULT_OK && result.data != null) {
             CapturePermissionResultHolder.deliver(result.resultCode, result.data!!)
         } else {
@@ -21,8 +21,8 @@ class CapturePermissionActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val manager = getSystemService(MediaProjectionManager::class.java)
-        val intent = if (Build.VERSION.SDK_INT >= 34) {
+        val manager = getSystemService(android.media.projection.MediaProjectionManager::class.java)
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             manager.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
         } else {
             manager.createScreenCaptureIntent()
@@ -33,8 +33,11 @@ class CapturePermissionActivity : Activity() {
 
 object CapturePermissionResultHolder {
     private var callback: ((Int, Intent?) -> Unit)? = null
-    fun setCallback(cb: (Int, Intent?) -> Unit) { callback = cb }
+    fun setCallback(cb: (Int, Intent?) -> Unit) {
+        callback = cb
+    }
     fun deliver(resultCode: Int, data: Intent?) {
+        android.util.Log.d("CapturePermissionActivity", "deliver($resultCode)")
         callback?.invoke(resultCode, data)
         callback = null
     }
