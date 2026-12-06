@@ -6,21 +6,29 @@ import android.graphics.Bitmap
 import android.graphics.Point
 import android.graphics.RectF
 import android.os.Build
+import android.util.Log
 import android.util.Size
 import android.view.WindowManager
+import app.reelvocab.core.common.DiagLog
 import kotlin.math.roundToInt
 
 internal fun realScreenSize(ctx: Context): Size {
     val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-    return if (Build.VERSION.SDK_INT >= 30) {
+    val result = if (Build.VERSION.SDK_INT >= 30) {
         val b = wm.maximumWindowMetrics.bounds
-        Size(b.width(), b.height())
+        val size = Size(b.width(), b.height())
+        Log.e("DIAG_W3", "realScreenSize: maximumWindowMetrics.bounds=${b.width()}x${b.height()}, result=${size.width()}x${size.height()}")
+        size
     } else {
         val p = Point()
         @Suppress("DEPRECATION")
         wm.defaultDisplay.getRealSize(p)
-        Size(p.x, p.y)
+        val size = Size(p.x, p.y)
+        Log.e("DIAG_W3", "realScreenSize: getRealSize=${p.x}x${p.y}, result=${size.width()}x${size.height()}")
+        size
     }
+    DiagLog.log("realScreenSize: ${result.width()}x${result.height()}")
+    return result
 }
 
 internal const val EXTRA_CROP = "crop_rect"

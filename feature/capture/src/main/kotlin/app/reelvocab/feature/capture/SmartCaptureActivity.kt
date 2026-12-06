@@ -77,12 +77,14 @@ class SmartCaptureActivity : ComponentActivity() {
             }
             this.imagePath = imagePath
             
-            // Fix W3: Force orientation based on bitmap dimensions
+            // Fix W3: Force orientation based on bitmap dimensions and display configuration
             val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(imagePath, options)
             val w = options.outWidth
             val h = options.outHeight
-            requestedOrientation = if (w > h) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE 
+            
+            val isScreenLandscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            requestedOrientation = if (isScreenLandscape || w > h) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE 
                                    else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
 
             val displayWidth = resources.displayMetrics.widthPixels
