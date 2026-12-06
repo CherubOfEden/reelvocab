@@ -48,6 +48,15 @@ import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
 import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 /**
  * Helper object to provide intent flags for capture-related activities launched from services.
@@ -69,15 +78,6 @@ object CaptureLaunch {
         DiagLog.log("CaptureLaunch: launching $activityName with flags=$intentFlags")
     }
 }
-import kotlin.math.roundToInt
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class CaptureSessionService : Service() {
