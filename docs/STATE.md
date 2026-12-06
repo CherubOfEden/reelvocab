@@ -3,11 +3,12 @@
 - S1b: completed
 - W1b: implemented (needs phone test)
 - W2: implemented, needs phone test
+- W4: implemented, needs phone test - PR #12, headSha=7d8a49a
 - S2: pending
 - S3: pending
 - S4: pending
 - S5: pending
-- S6: pending
-- S7: pending
-- S8: pending
+- S6: cancelled
+- S7: cancelled
+- S8: cancelled
 - S9: pending
