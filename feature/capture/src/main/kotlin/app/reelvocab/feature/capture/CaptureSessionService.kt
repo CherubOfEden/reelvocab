@@ -1084,7 +1084,7 @@ class CaptureSessionService : Service() {
                     DiagLog.log("CaptureSessionService: permission callback result=$resultCode")
                     if (resultCode == android.app.Activity.RESULT_OK && data != null) {
                         // Permission granted, start the session
-                        startSession(resultCode, data)
+                        startSession(context, resultCode, data, captureImmediately = false)
                     }
                 }
                 app.reelvocab.feature.capture.session.CapturePermissionActivity.requestPermission(context)
