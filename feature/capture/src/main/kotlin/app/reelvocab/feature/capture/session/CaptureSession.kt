@@ -229,7 +229,13 @@ class CaptureSession(
             IllegalStateException("No image reader")
         )
         
-        // ... (rest of grabFrame)
+        // Discard images that don't match current screen size (old frames from before resize)
+        val readerWidth = reader.width
+        val readerHeight = reader.height
+        val readerDpi = displayDpi
+        var attemptCount = 0
+        val maxAttempts = 3
+        
         var image = try {
             reader.acquireLatestImage()
         } catch (e: Exception) {
