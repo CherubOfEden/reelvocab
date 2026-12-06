@@ -38,10 +38,21 @@ fun needsResize(
     return existingWidth != currentWidth || existingHeight != currentHeight || existingDpi != currentDpi
 }
 
-// Pure function: get orientation as string for logging
-fun orientationOf(width: Int, height: Int): String {
-    return if (width > height) "landscape" else "portrait"
+import android.content.pm.ActivityInfo
+
+// ... existing imports
+
+// Pure function: get orientation for frame
+fun orientationForFrame(frameWidth: Int, frameHeight: Int, displayRotation: Int): Int {
+    return if (frameHeight >= frameWidth) {
+        if (displayRotation == 180) ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
+        else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+    } else {
+        if (displayRotation == 270) ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
+        else ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+    }
 }
+
 
 // Pure function: find content bounds (non-black area) in a bitmap
 // Returns Rect of content; if bars are detected (nearly pure black on at least 8% of both opposite sides),

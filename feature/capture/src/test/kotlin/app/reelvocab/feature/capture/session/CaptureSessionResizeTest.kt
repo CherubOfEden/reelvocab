@@ -4,7 +4,41 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.io.File
 
+import android.content.pm.ActivityInfo
+
+// ... rest of imports
+
 class CaptureSessionResizeTest {
+    @Test
+    fun `orientationForFrame returns portrait for tall frame at rotation 0`() {
+        val result = orientationForFrame(1080, 1920, 0)
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, result)
+    }
+
+    @Test
+    fun `orientationForFrame returns reverse portrait for tall frame at rotation 180`() {
+        val result = orientationForFrame(1080, 1920, 180)
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT, result)
+    }
+
+    @Test
+    fun `orientationForFrame returns landscape for wide frame at rotation 0`() {
+        val result = orientationForFrame(1920, 1080, 0)
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, result)
+    }
+
+    @Test
+    fun `orientationForFrame returns landscape for wide frame at rotation 90`() {
+        val result = orientationForFrame(1920, 1080, 90)
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, result)
+    }
+
+    @Test
+    fun `orientationForFrame returns reverse landscape for wide frame at rotation 270`() {
+        val result = orientationForFrame(1920, 1080, 270)
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE, result)
+    }
+
 
     @Test
     fun `needsResize returns false when sizes and dpi match`() {
