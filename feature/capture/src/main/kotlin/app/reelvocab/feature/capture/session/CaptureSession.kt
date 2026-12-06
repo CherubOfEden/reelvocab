@@ -23,6 +23,23 @@ interface CaptureSessionListener {
     fun onSessionInvalid(reason: String)
 }
 
+// Pure function: check if resize is needed
+fun needsResize(
+    existingWidth: Int,
+    existingHeight: Int,
+    existingDpi: Int,
+    currentWidth: Int,
+    currentHeight: Int,
+    currentDpi: Int
+): Boolean {
+    return existingWidth != currentWidth || existingHeight != currentHeight || existingDpi != currentDpi
+}
+
+// Pure function: get orientation as string for logging
+fun orientationOf(width: Int, height: Int): String {
+    return if (width > height) "landscape" else "portrait"
+}
+
 class CaptureSession(
     private val context: Context,
     private val scope: CoroutineScope,
@@ -34,6 +51,10 @@ class CaptureSession(
     private var projection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
+    // Track current virtual display size for resize detection
+    private var displayWidth: Int = 0
+    private var displayHeight: Int = 0
+    private var displayDpi: Int = 0
 
     fun start(resultCode: Int, data: android.content.Intent, caller: String = "start") {
         Log.d("CaptureSession", "[$sessionId] $caller: start() called with resultCode=$resultCode")
@@ -72,20 +93,58 @@ class CaptureSession(
     }
 
     suspend fun grabFrame(caller: String = "grabFrame"): Result<Bitmap> = withContext(Dispatchers.IO) {
-        DiagLog.log("[$sessionId] $caller: grabFrame")
+        val startTime = System.currentTimeMillis()
+        DiagLog.log("[$sessionId] $caller: grabFrame, state=${state.name}")
         Log.d("CaptureSession", "[$sessionId] $caller: grabFrame() called")
+        
+        // Get current screen metrics (rotation-aware)
+        val currentScreenSize = getRealScreenSize()
+        val currentDpi = getDensityDpi()
+        val rotation = getRotationDegrees()
+        
+        Log.d("CaptureSession", "[$sessionId] getRealScreenSize() returns $currentScreenSize, dpi=$currentDpi, rotation=$rotation°")
+        
+        // Check if we need to resize (screen orientation changed or density changed)
+        if (virtualDisplay != null && imageReader != null) {
+            if (needsResize(displayWidth, displayHeight, displayDpi, currentScreenSize.width, currentScreenSize.height, currentDpi)) {
+                Log.d("CaptureSession", "[$sessionId] Screen size or DPI changed, resizing: $displayWidth x $displayHeight @ $displayDpi -> ${currentScreenSize.width} x ${currentScreenSize.height} @ $currentDpi")
+                if (!resizeVirtualDisplay(currentScreenSize.width, currentScreenSize.height, currentDpi)) {
+                    Log.d("CaptureSession", "[$sessionId] resizeVirtualDisplay() failed")
+                    // Fall through to try with current reader anyway
+                }
+            }
+        }
+        
         val reader = imageReader ?: return@withContext Result.failure(
             IllegalStateException("No image reader")
         )
         
+        // Discard images that don't match current screen size (old frames from before resize)
+        val readerWidth = reader.width
+        val readerHeight = reader.height
+        val readerDpi = displayDpi
+        var attemptCount = 0
+        val maxAttempts = 3
+        
         var image = reader.acquireLatestImage()
-        if (image == null) {
-            delay(1500)
+        while (image != null && (image.width != readerWidth || image.height != readerHeight)) {
+            Log.d("CaptureSession", "[$sessionId] Discarding stale image ${image.width}x${image.height}, expected ${readerWidth}x${readerHeight}")
+            image.close()
+            if (++attemptCount >= maxAttempts) break
+            delay(100)
             image = reader.acquireLatestImage()
         }
         
         if (image == null) {
-            Log.d("CaptureSession", "grabFrame() failed: no image after retry")
+            delay(1500)
+            attemptCount = 0
+            image = reader.acquireLatestImage()
+        }
+        
+        if (image == null) {
+            val timeTaken = System.currentTimeMillis() - startTime
+            Log.d("CaptureSession", "[$sessionId] grabFrame() failed: no image after retry")
+            DiagLog.log("[$sessionId][$caller] FAILED: no_image, time=${timeTaken}ms, rotation=$rotation°, real=${currentScreenSize.width}x${currentScreenSize.height}, reader=${readerWidth}x${readerHeight}, dpi=$readerDpi/$currentDpi")
             return@withContext Result.failure(IllegalStateException("No image available"))
         }
         
@@ -106,7 +165,10 @@ class CaptureSession(
         if (padded !== fullBitmap) padded.recycle()
         
         image.close()
-        Log.d("CaptureSession", "grabFrame() success")
+        val timeTaken = System.currentTimeMillis() - startTime
+        val orientation = orientationOf(width, height)
+        Log.d("CaptureSession", "[$sessionId] grabFrame() success, time=${timeTaken}ms, ${width}x${height} ($orientation)")
+        DiagLog.log("[$sessionId][$caller] SUCCESS: time=${timeTaken}ms, rotation=$rotation°, real=${currentScreenSize.width}x${currentScreenSize.height}, display=${displayWidth}x${displayHeight}, reader=$readerWidth x $readerHeight, bitmap=${width}x${height}, dpi=$currentDpi, orientation=$orientation")
         Result.success(fullBitmap)
     }
 
@@ -160,6 +222,9 @@ class CaptureSession(
         val screenSize = getRealScreenSize()
         val width = (screenSize.width / 2) * 2
         val height = (screenSize.height / 2) * 2
+        val dpi = getDensityDpi()
+        
+        Log.d("CaptureSession", "[$sessionId] createVirtualDisplay(): setting size ${width}x${height} @ $dpi based on screen ${screenSize.width}x${screenSize.height}")
         
         val reader = ImageReader.newInstance(
             screenSize.width,
@@ -172,24 +237,108 @@ class CaptureSession(
             "reelvocab-capture",
             width,
             height,
-            context.resources.displayMetrics.densityDpi,
+            dpi,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
             reader.surface,
             null,
             null
         )
         imageReader = reader
+        // Track the display size for resize detection
+        displayWidth = width
+        displayHeight = height
+        displayDpi = dpi
         return true
+    }
+    
+    private fun resizeVirtualDisplay(width: Int, height: Int, dpi: Int): Boolean {
+        Log.d("CaptureSession", "[$sessionId] resizeVirtualDisplay(): ${displayWidth}x${displayHeight}@${displayDpi} -> ${width}x${height}@${dpi}")
+        DiagLog.log("[$sessionId] resizeVirtualDisplay: ${displayWidth}x${displayHeight}@${displayDpi} -> ${width}x${height}@${dpi}")
+        
+        val proj = projection ?: return false
+        
+        try {
+            // Close old image reader
+            imageReader?.close()
+            // Create new image reader at new size
+            val newReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
+            // Release old virtual display
+            virtualDisplay?.release()
+            // Create new virtual display with new reader
+            virtualDisplay = proj.createVirtualDisplay(
+                "reelvocab-capture",
+                width,
+                height,
+                dpi,
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                newReader.surface,
+                null,
+                null
+            )
+            imageReader = newReader
+            
+            // Update tracked dimensions
+            displayWidth = width
+            displayHeight = height
+            displayDpi = dpi
+            
+            // Give it time to settle after recreating
+            delay(200)
+            return true
+        } catch (e: Exception) {
+            Log.e("CaptureSession", "[$sessionId] resizeVirtualDisplay() exception: ${e.message}")
+            return false
+        }
     }
 
     private fun getRealScreenSize(): Size {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val metrics = context.getResources().getDisplayMetrics()
-            return Size(metrics.widthPixels, metrics.heightPixels)
-        }
-        return Size(
+        // Use DisplayManager to get current display metrics, which reflects rotation
+        val displayManager = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+        val display = displayManager.getDisplay(0) ?: return Size(
             context.resources.displayMetrics.widthPixels,
             context.resources.displayMetrics.heightPixels
         )
+        
+        val metrics = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            // R: use exact metrics for modern API
+            @Suppress("DEPRECATION")
+            android.view.Display.METRICS_ALL
+            val m = android.util.DisplayMetrics()
+            display.getRealMetrics(m)
+            Size(m.widthPixels, m.heightPixels)
+        } else {
+            @Suppress("DEPRECATION")
+            Size(display.getRealSize())
+        }
+        
+        Log.d("CaptureSession", "[$sessionId] getRealScreenSize(): $metrics")
+        return metrics
+    }
+    
+    private fun getDensityDpi(): Int {
+        // Get current density dpi from the default display, which reflects rotation
+        val displayManager = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+        val display = displayManager.getDisplay(0) ?: return context.resources.displayMetrics.densityDpi
+        
+        val metrics = android.util.DisplayMetrics()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            display.getRealMetrics(metrics)
+        } else {
+            @Suppress("DEPRECATION")
+            display.getRealMetrics(metrics)
+        }
+        return metrics.densityDpi
+    }
+    
+    private fun getRotationDegrees(): Int {
+        val displayManager = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+        val display = displayManager.getDisplay(0) ?: return 0
+        return when (display.rotation) {
+            android.view.Surface.ROTATION_0 -> 0
+            android.view.Surface.ROTATION_90 -> 90
+            android.view.Surface.ROTATION_180 -> 180
+            android.view.Surface.ROTATION_270 -> 270
+            else -> 0
+        }
     }
 }
