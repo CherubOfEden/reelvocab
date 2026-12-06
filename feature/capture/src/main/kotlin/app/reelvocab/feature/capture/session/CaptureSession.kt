@@ -107,7 +107,12 @@ private fun isNearlyBlack(pixel: Int, threshold: Float): Boolean {
     val g = (pixel shr 8) and 0xff
     val b = pixel and 0xff
     val luminance = 0.299f * r + 0.587f * g + 0.114f * b
-    return luminance / 255f >= threshold
+    // threshold = 0.99f means pixel is nearly black if darkness ratio >= 0.99
+    // darkness = 1 - luminance/255, so nearly black if (1 - luminance/255) >= threshold
+    // which means luminance/255 <= 1 - threshold
+    // For threshold = 0.99, this means luminance <= 2.55 (very dark pixels)
+    val darkness = 1 - luminance / 255f
+    return darkness >= threshold
 }
 
 fun createTestBitmap(width: Int, height: Int, backgroundColor: Int, contentColor: Int): Bitmap {
