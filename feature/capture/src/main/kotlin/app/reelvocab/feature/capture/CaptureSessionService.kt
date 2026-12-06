@@ -880,7 +880,7 @@ class CaptureSessionService : Service() {
         Log.e("CAPTURE_DEBUG", "Calling session.grabFrame()")
         scope.launch {
             val result = currentSession.grabFrame()
-            Log.e("CAPTURE_DEBUG", "grabFrame() result=${result.status}, exception=${result.exceptionOrNull()}")
+            Log.e("CAPTURE_DEBUG", "grabFrame() isSuccess=${result.isSuccess}, exception=${result.exceptionOrNull()}")
             if (result.isFailure || generation != captureGeneration) {
                 Log.e("CAPTURE_DEBUG", "grabFrame failed or generation changed")
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
