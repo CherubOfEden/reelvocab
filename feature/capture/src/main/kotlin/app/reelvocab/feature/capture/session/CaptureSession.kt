@@ -179,7 +179,7 @@ class CaptureSession(
         // Register callback to detect when system stops the projection
         projection?.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() {
-                Log.e("CAPTURE_DEBUG", "MediaProjection.onStop() called")
+                Log.e("CAPTURE_DEBUG", "MediaProjection.onStop() called!", Throwable("onStop fired from MediaProjection"))
                 DiagLog.log("[$sessionId] onStop: MediaProjection stopped")
                 Log.d("CaptureSession", "[$sessionId] MediaProjection.onStop() called")
                 listener.onSessionInvalid("System stopped screen capture")
@@ -200,6 +200,7 @@ class CaptureSession(
 
     suspend fun grabFrame(caller: String = "grabFrame"): Result<CaptureResult> = withContext(Dispatchers.IO) {
         Log.e("CAPTURE_DEBUG", "grabFrame() started, caller=$caller, sessionId=$sessionId, vd=$virtualDisplay, ir=$imageReader")
+        Log.e("CAPTURE_DEBUG", "grabFrame: state=$state, projection=$projection")
         val startTime = System.currentTimeMillis()
         DiagLog.log("[$sessionId] $caller: grabFrame, state=${state.name}")
         Log.d("CaptureSession", "[$sessionId] $caller: grabFrame() called")
@@ -322,11 +323,11 @@ class CaptureSession(
         }
     }
 
-    fun release(reason: ReleaseReason) {
+    fun release(reason: ReleaseReason): Boolean {
         DiagLog.log("[$sessionId] release(reason=$reason)")
         if (!shouldRelease(reason)) {
             Log.d("CaptureSession", "[$sessionId] Skipping release for reason: $reason")
-            return
+            return false
         }
         Log.d("CaptureSession", "[$sessionId] release() called with reason=$reason")
         projection?.stop()
@@ -335,6 +336,7 @@ class CaptureSession(
         virtualDisplay = null
         imageReader?.close()
         imageReader = null
+        return true
     }
 
     fun release() {

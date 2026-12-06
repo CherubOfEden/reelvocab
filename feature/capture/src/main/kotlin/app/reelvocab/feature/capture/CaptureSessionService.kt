@@ -574,6 +574,7 @@ class CaptureSessionService : Service() {
     }
 
     private fun requestWordCapture(mode: WordCaptureMode? = null) {
+        Log.e("CAPTURE_DEBUG", "requestWordCapture called, mode=$mode, session=$session, sessionState=${session?.state}")
         removeModeMenu()
         pendingWordMode = mode ?: CapturePreferences.wordCaptureMode(this)
             .takeUnless { it == WordCaptureMode.Ask }
@@ -1008,7 +1009,11 @@ class CaptureSessionService : Service() {
 
     private fun releaseCaptureSession() {
         cancelCapture()
-        session?.release(app.reelvocab.feature.capture.session.ReleaseReason.CaptureFinished)
+        val actuallyReleased = session?.release(app.reelvocab.feature.capture.session.ReleaseReason.CaptureFinished) ?: false
+        if (!actuallyReleased) {
+            // Session was NOT released (permissionPolicy == OncePerSession), keep service running
+            return
+        }
         if (isRunning && pill != null) {
             startPillForeground()
         } else {
