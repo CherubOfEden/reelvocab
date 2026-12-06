@@ -1,7 +1,12 @@
 package app.reelvocab.feature.capture.session
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Rect
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.io.File
 
 class CaptureSessionResizeTest {
 
@@ -99,5 +104,82 @@ class CaptureSessionResizeTest {
     fun `orientationOf returns portrait when width equals height (square)`() {
         val result = orientationOf(1080, 1080)
         assertEquals("portrait", result)
+    }
+
+    @Test
+    fun `CaptureSession has exactly one createVirtualDisplay call`() {
+        // This test verifies that VirtualDisplay is created only once per session
+        // because Android 14+ throws SecurityException on subsequent calls for one MediaProjection
+        val sourceDir = File("src/main/kotlin/app/reelvocab/feature/capture/session")
+        val file = File(sourceDir, "CaptureSession.kt")
+        val sourceCode = file.readText()
+        val count = sourceCode.split("\n").count { line -> 
+            line.contains("createVirtualDisplay(") && !line.trim().startsWith("//") && !line.trim().startsWith("/*")
+        }
+        assertEquals("VirtualDisplay must be created exactly once for Android 14+ compatibility", 1, count)
+    }
+
+    @Test
+    fun `findContentBounds returns full frame for non-letterboxed image`() {
+        // Create a bitmap with content (not letterboxed) - all dimensions used
+        val bitmap = Bitmap.createBitmap(1080, 1920, Bitmap.Config.ARGB_8888)
+        val bounds = findContentBounds(bitmap, blackThreshold = 0.99f, barThresholdPct = 0.08f)
+        // Full frame content (no bars), bounds should be full dimensions
+        assertEquals(0, bounds.left)
+        assertEquals(0, bounds.top)
+        assertEquals(1080, bounds.width())
+        assertEquals(1920, bounds.height())
+    }
+
+    @Test
+    fun `findContentBounds detects left and right bars`() {
+        val bitmap = Bitmap.createBitmap(1080, 1920, Bitmap.Config.ARGB_8888)
+        // Draw a small content in the middle
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.BLACK)
+        val paint = android.graphics.Paint()
+        paint.color = Color.WHITE
+        // Draw content in the middle (leave bars on left and right)
+        canvas.drawRect(100f, 0f, 980f, 1920f, paint)
+        
+        val bounds = findContentBounds(bitmap)
+        assertEquals(100, bounds.left)
+        assertEquals(0, bounds.top)
+        assertEquals(980, bounds.right)
+        assertEquals(1920, bounds.bottom)
+    }
+
+    @Test
+    fun `findContentBounds detects top and bottom bars`() {
+        val bitmap = Bitmap.createBitmap(1080, 1920, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.BLACK)
+        val paint = android.graphics.Paint()
+        paint.color = Color.WHITE
+        // Draw content in the middle (leave bars on top and bottom)
+        canvas.drawRect(0f, 100f, 1080f, 1820f, paint)
+        
+        val bounds = findContentBounds(bitmap)
+        assertEquals(0, bounds.left)
+        assertEquals(100, bounds.top)
+        assertEquals(1080, bounds.right)
+        assertEquals(1820, bounds.bottom)
+    }
+
+    @Test
+    fun `findContentBounds returns full for dark scene (no bars detected)`() {
+        // A dark scene that is uniformly dark should not have bars detected
+        // because bars require pure black on at least 8% of both opposite sides
+        val bitmap = Bitmap.createBitmap(1080, 1920, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.DKGRAY) // Dark gray, not black
+        
+        val bounds = findContentBounds(bitmap, blackThreshold = 0.5f) // Lower threshold for this test
+        // For a uniformly dark scene, bounds should be full dimensions
+        // (no bars detected because pixels aren't pure black)
+        assertEquals(0, bounds.left)
+        assertEquals(0, bounds.top)
+        assertEquals(1080, bounds.width())
+        assertEquals(1920, bounds.height())
     }
 }

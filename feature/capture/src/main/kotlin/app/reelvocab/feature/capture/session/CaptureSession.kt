@@ -2,7 +2,10 @@ package app.reelvocab.feature.capture.session
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.graphics.Color
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.ImageReader
@@ -38,6 +41,78 @@ fun needsResize(
 // Pure function: get orientation as string for logging
 fun orientationOf(width: Int, height: Int): String {
     return if (width > height) "landscape" else "portrait"
+}
+
+// Pure function: find content bounds (non-black area) in a bitmap
+// Returns Rect of content; if bars are detected (nearly pure black on at least 8% of both opposite sides),
+// the returned rect is the content area (bars are excluded)
+fun findContentBounds(bitmap: Bitmap, blackThreshold: Float = 0.99f, barThresholdPct: Float = 0.08f): Rect {
+    val width = bitmap.width
+    val height = bitmap.height
+    
+    if (width == 0 || height == 0) return Rect(0, 0, 0, 0)
+    
+    // Sample pixels to find content bounds
+    val left = findLeftBoundary(bitmap, blackThreshold, barThresholdPct)
+    val right = findRightBoundary(bitmap, blackThreshold, barThresholdPct)
+    val top = findTopBoundary(bitmap, blackThreshold, barThresholdPct)
+    val bottom = findBottomBoundary(bitmap, blackThreshold, barThresholdPct)
+    
+    return Rect(left, top, right, bottom)
+}
+
+private fun findLeftBoundary(bitmap: Bitmap, blackThreshold: Float, barThresholdPct: Float): Int {
+    val height = bitmap.height
+    for (x in 0 until bitmap.width) {
+        val blackCount = (0 until height).count { y -> isNearlyBlack(bitmap.getPixel(x, y), blackThreshold) }
+        if (blackCount.toFloat() / height < barThresholdPct) return x
+    }
+    return 0
+}
+
+private fun findRightBoundary(bitmap: Bitmap, blackThreshold: Float, barThresholdPct: Float): Int {
+    val height = bitmap.height
+    for (x in bitmap.width - 1 downTo 0) {
+        val blackCount = (0 until height).count { y -> isNearlyBlack(bitmap.getPixel(x, y), blackThreshold) }
+        if (blackCount.toFloat() / height < barThresholdPct) return x + 1
+    }
+    return bitmap.width
+}
+
+private fun findTopBoundary(bitmap: Bitmap, blackThreshold: Float, barThresholdPct: Float): Int {
+    val width = bitmap.width
+    for (y in 0 until bitmap.height) {
+        val blackCount = (0 until width).count { x -> isNearlyBlack(bitmap.getPixel(x, y), blackThreshold) }
+        if (blackCount.toFloat() / width < barThresholdPct) return y
+    }
+    return 0
+}
+
+private fun findBottomBoundary(bitmap: Bitmap, blackThreshold: Float, barThresholdPct: Float): Int {
+    val width = bitmap.width
+    for (y in bitmap.height - 1 downTo 0) {
+        val blackCount = (0 until width).count { x -> isNearlyBlack(bitmap.getPixel(x, y), blackThreshold) }
+        if (blackCount.toFloat() / width < barThresholdPct) return y + 1
+    }
+    return bitmap.height
+}
+
+private fun isNearlyBlack(pixel: Int, threshold: Float): Boolean {
+    val r = Color.red(pixel)
+    val g = Color.green(pixel)
+    val b = Color.blue(pixel)
+    val luminance = 0.299f * r + 0.587f * g + 0.114f * b
+    return luminance / 255f >= threshold
+}
+
+fun createTestBitmap(width: Int, height: Int, backgroundColor: Int, contentColor: Int): Bitmap {
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    canvas.drawColor(backgroundColor)
+    val paint = android.graphics.Paint()
+    paint.color = contentColor
+    canvas.drawRect(10f, 10f, (width - 10).toFloat(), (height - 10).toFloat(), paint)
+    return bitmap
 }
 
 class CaptureSession(
@@ -161,11 +236,16 @@ class CaptureSession(
         val fullBitmap = Bitmap.createBitmap(padded, 0, 0, width, height)
         if (padded !== fullBitmap) padded.recycle()
         
+        // Find content bounds to detect letterboxing
+        val contentBounds = findContentBounds(fullBitmap)
+        val isLetterboxed = contentBounds.left > 0 || contentBounds.top > 0 || 
+            contentBounds.right < width || contentBounds.bottom < height
+        
         image.close()
         val timeTaken = System.currentTimeMillis() - startTime
         val orientation = orientationOf(width, height)
-        Log.d("CaptureSession", "[$sessionId] grabFrame() success, time=${timeTaken}ms, ${width}x${height} ($orientation)")
-        DiagLog.log("[$sessionId][$caller] SUCCESS: time=${timeTaken}ms, rotation=$rotation°, real=${currentScreenSize.width}x${currentScreenSize.height}, display=${displayWidth}x${displayHeight}, reader=$readerWidth x $readerHeight, bitmap=${width}x${height}, dpi=$currentDpi, orientation=$orientation")
+        Log.d("CaptureSession", "[$sessionId] grabFrame() success, time=${timeTaken}ms, ${width}x${height} ($orientation) letterboxed=$isLetterboxed")
+        DiagLog.log("[$sessionId][$caller] SUCCESS: time=${timeTaken}ms, rotation=$rotation°, real=${currentScreenSize.width}x${currentScreenSize.height}, display=${displayWidth}x${displayHeight}, reader=$readerWidth x $readerHeight, bitmap=${width}x${height}, dpi=$currentDpi, orientation=$orientation, contentBounds=${contentBounds.width()}x${contentBounds.height()} (${contentBounds.left},${contentBounds.top}-${contentBounds.right},${contentBounds.bottom}), LETTERBOXED=$isLetterboxed")
         Result.success(fullBitmap)
     }
 
@@ -252,26 +332,21 @@ class CaptureSession(
         Log.d("CaptureSession", "[$sessionId] resizeVirtualDisplay(): ${displayWidth}x${displayHeight}@${displayDpi} -> ${width}x${height}@${dpi}")
         DiagLog.log("[$sessionId] resizeVirtualDisplay: ${displayWidth}x${displayHeight}@${displayDpi} -> ${width}x${height}@${dpi}")
         
-        val proj = projection ?: return false
+        val vd = virtualDisplay ?: return false
         
         try {
+            // Resize the virtual display using resize() API
+            vd.resize(width, height, dpi)
+            
             // Close old image reader
             imageReader?.close()
+            
             // Create new image reader at new size
             val newReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
-            // Release old virtual display
-            virtualDisplay?.release()
-            // Create new virtual display with new reader
-            virtualDisplay = proj.createVirtualDisplay(
-                "reelvocab-capture",
-                width,
-                height,
-                dpi,
-                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-                newReader.surface,
-                null,
-                null
-            )
+            
+            // Update the surface on the virtual display
+            vd.setSurface(newReader.surface)
+            
             imageReader = newReader
             
             // Update tracked dimensions
@@ -279,11 +354,12 @@ class CaptureSession(
             displayHeight = height
             displayDpi = dpi
             
-            // Give it time to settle after recreating
+            // Give it time to settle after resizing
             delay(200)
             return true
         } catch (e: Exception) {
             Log.e("CaptureSession", "[$sessionId] resizeVirtualDisplay() exception: ${e.message}")
+            DiagLog.log("[$sessionId] resizeVirtualDisplay() exception: ${e.message}")
             return false
         }
     }
