@@ -39,6 +39,11 @@ fun needsResize(
     return existingWidth != currentWidth || existingHeight != currentHeight || existingDpi != currentDpi
 }
 
+// Pure function: get orientation as string for logging
+fun orientationOf(width: Int, height: Int): String {
+    return if (width > height) "landscape" else "portrait"
+}
+
 // Pure function: get orientation for frame
 fun orientationForFrame(frameWidth: Int, frameHeight: Int, displayRotation: Int): Int {
     return if (frameHeight >= frameWidth) {
