@@ -574,7 +574,7 @@ class CaptureSessionService : Service() {
     }
 
     private fun requestWordCapture(mode: WordCaptureMode? = null) {
-        Log.e("CAPTURE_DEBUG", "requestWordCapture called, mode=$mode, session=$session, sessionState=${session?.state}")
+        Log.e("CAPTURE_DEBUG", "requestWordCapture called, mode=$mode, session=$session")
         removeModeMenu()
         pendingWordMode = mode ?: CapturePreferences.wordCaptureMode(this)
             .takeUnless { it == WordCaptureMode.Ask }
