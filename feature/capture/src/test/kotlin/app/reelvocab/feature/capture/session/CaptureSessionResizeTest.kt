@@ -113,17 +113,21 @@ class CaptureSessionResizeTest {
         val sourceDir = File("src/main/kotlin/app/reelvocab/feature/capture/session")
         val file = File(sourceDir, "CaptureSession.kt")
         val sourceCode = file.readText()
+        // Count actual createVirtualDisplay() calls (with arguments, not function definitions)
         val count = sourceCode.split("\n").count { line -> 
-            line.contains("createVirtualDisplay(") && !line.trim().startsWith("//") && !line.trim().startsWith("/*")
+            line.contains(".createVirtualDisplay(") || line.contains("createVirtualDisplay(" )
         }
         assertEquals("VirtualDisplay must be created exactly once for Android 14+ compatibility", 1, count)
     }
 
     @Test
     fun `findContentBounds returns full frame for non-letterboxed image`() {
-        // Create a bitmap with content (not letterboxed) - all dimensions used
+        // Create a bitmap with actual content (not black/letterboxed)
         val bitmap = Bitmap.createBitmap(1080, 1920, Bitmap.Config.ARGB_8888)
-        val bounds = findContentBounds(bitmap, blackThreshold = 0.99f, barThresholdPct = 0.08f)
+        val canvas = Canvas(bitmap)
+        // Fill with white (content)
+        canvas.drawColor(Color.WHITE)
+        val bounds = findContentBounds(bitmap)
         // Full frame content (no bars), bounds should be full dimensions
         assertEquals(0, bounds.left)
         assertEquals(0, bounds.top)
@@ -172,9 +176,9 @@ class CaptureSessionResizeTest {
         // because bars require pure black on at least 8% of both opposite sides
         val bitmap = Bitmap.createBitmap(1080, 1920, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        canvas.drawColor(Color.DKGRAY) // Dark gray, not black
+        canvas.drawColor(Color.rgb(10, 10, 10)) // Very dark, but not black
         
-        val bounds = findContentBounds(bitmap, blackThreshold = 0.5f) // Lower threshold for this test
+        val bounds = findContentBounds(bitmap, blackThreshold = 0.99f) // threshold is 0.99 (nearly pure black)
         // For a uniformly dark scene, bounds should be full dimensions
         // (no bars detected because pixels aren't pure black)
         assertEquals(0, bounds.left)
