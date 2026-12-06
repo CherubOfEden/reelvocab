@@ -48,7 +48,6 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"
             android:noHistory="true"
-            android:screenOrientation="locked"
             android:taskAffinity="app.reelvocab.smartcapture"
             android:excludeFromRecents="true"
             android:theme="@style/Theme.ReelVocab.Capture"

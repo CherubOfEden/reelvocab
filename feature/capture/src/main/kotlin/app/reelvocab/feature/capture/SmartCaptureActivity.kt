@@ -38,6 +38,9 @@ import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
 
+import android.content.pm.ActivityInfo
+import app.reelvocab.core.common.DiagLog
+
 @AndroidEntryPoint
 class SmartCaptureActivity : ComponentActivity() {
 
@@ -67,14 +70,28 @@ class SmartCaptureActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         try {
-            super.onCreate(savedInstanceState)
-
             val imagePath = intent.getStringExtra(EXTRA_IMAGE_PATH) ?: run {
                 Log.e("SMARTCAP", "No image path")
                 finish()
                 return
             }
             this.imagePath = imagePath
+            
+            // Fix W3: Force orientation based on bitmap dimensions
+            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(imagePath, options)
+            val w = options.outWidth
+            val h = options.outHeight
+            requestedOrientation = if (w > h) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE 
+                                   else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+
+            val displayWidth = resources.displayMetrics.widthPixels
+            val displayHeight = resources.displayMetrics.heightPixels
+            val msg = "Bitmap: ${w}x${h} | Screen: ${displayWidth}x${displayHeight} | Requested Orientation: $requestedOrientation"
+            Log.e("DIAG_W3", msg)
+            DiagLog.log("DIAG_W3: $msg")
+
+            super.onCreate(savedInstanceState)
             val modeStr = intent.getStringExtra(EXTRA_MODE)
             captureMode = WordCaptureMode.fromStorage(modeStr) ?: WordCaptureMode.SmartCopy
             val isSmartOk = captureMode == WordCaptureMode.SmartOk
@@ -84,10 +101,6 @@ class SmartCaptureActivity : ComponentActivity() {
                 finish()
                 return
             }
-
-            // Get real display size
-            val displayWidth = resources.displayMetrics.widthPixels
-            val displayHeight = resources.displayMetrics.heightPixels
 
             Log.d("SMARTCAP", "mode=$captureMode bitmap=${bitmap.width}x${bitmap.height}, view=${displayWidth}x${displayHeight}")
 
@@ -149,6 +162,13 @@ class SmartCaptureActivity : ComponentActivity() {
                         }
                     } else if (ocrResult != null) {
                         Box(modifier = Modifier.fillMaxSize()) {
+                            // Debug strip
+                            Text(
+                                text = msg,
+                                modifier = Modifier.align(Alignment.TopCenter).background(Color.Yellow),
+                                color = Color.Black
+                            )
+
                             // Draw the image as the background
                             val image = remember(bitmap) {
                                 if (bitmap.isRecycled) return@remember null
@@ -160,7 +180,7 @@ class SmartCaptureActivity : ComponentActivity() {
                                     bitmap = img,
                                     contentDescription = null,
                                     modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.FillBounds
+                                    contentScale = ContentScale.Fit
                                 )
                             }
                             
