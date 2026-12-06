@@ -108,10 +108,7 @@ class CaptureSession(
         if (virtualDisplay != null && imageReader != null) {
             if (needsResize(displayWidth, displayHeight, displayDpi, currentScreenSize.width, currentScreenSize.height, currentDpi)) {
                 Log.d("CaptureSession", "[$sessionId] Screen size or DPI changed, resizing: $displayWidth x $displayHeight @ $displayDpi -> ${currentScreenSize.width} x ${currentScreenSize.height} @ $currentDpi")
-                if (!resizeVirtualDisplay(currentScreenSize.width, currentScreenSize.height, currentDpi)) {
-                    Log.d("CaptureSession", "[$sessionId] resizeVirtualDisplay() failed")
-                    // Fall through to try with current reader anyway
-                }
+                resizeVirtualDisplay(currentScreenSize.width, currentScreenSize.height, currentDpi)
             }
         }
         
@@ -251,7 +248,7 @@ class CaptureSession(
         return true
     }
     
-    private fun resizeVirtualDisplay(width: Int, height: Int, dpi: Int): Boolean {
+    private suspend fun resizeVirtualDisplay(width: Int, height: Int, dpi: Int): Boolean {
         Log.d("CaptureSession", "[$sessionId] resizeVirtualDisplay(): ${displayWidth}x${displayHeight}@${displayDpi} -> ${width}x${height}@${dpi}")
         DiagLog.log("[$sessionId] resizeVirtualDisplay: ${displayWidth}x${displayHeight}@${displayDpi} -> ${width}x${height}@${dpi}")
         
@@ -299,20 +296,16 @@ class CaptureSession(
             context.resources.displayMetrics.heightPixels
         )
         
-        val metrics = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            // R: use exact metrics for modern API
-            @Suppress("DEPRECATION")
-            android.view.Display.METRICS_ALL
-            val m = android.util.DisplayMetrics()
-            display.getRealMetrics(m)
-            Size(m.widthPixels, m.heightPixels)
+        val metrics = android.util.DisplayMetrics()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            display.getRealMetrics(metrics)
         } else {
             @Suppress("DEPRECATION")
-            Size(display.getRealSize())
+            display.getRealMetrics(metrics)
         }
         
-        Log.d("CaptureSession", "[$sessionId] getRealScreenSize(): $metrics")
-        return metrics
+        Log.d("CaptureSession", "[$sessionId] getRealScreenSize(): ${metrics.widthPixels}x${metrics.heightPixels}")
+        return Size(metrics.widthPixels, metrics.heightPixels)
     }
     
     private fun getDensityDpi(): Int {
