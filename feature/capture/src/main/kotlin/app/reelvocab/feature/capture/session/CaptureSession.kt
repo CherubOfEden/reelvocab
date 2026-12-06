@@ -168,9 +168,11 @@ class CaptureSession(
     }
 
     fun initializeFromProjection(proj: MediaProjection, caller: String = "initialize") {
+        Log.e("CAPTURE_DEBUG", "initializeFromProjection() called with projection=$proj")
         DiagLog.log("[$sessionId] $caller: initializeFromProjection")
         projection = proj
-        createVirtualDisplay()
+        val created = createVirtualDisplay()
+        Log.e("CAPTURE_DEBUG", "createVirtualDisplay() returned $created, vd=${virtualDisplay != null}, ir=${imageReader != null}")
         // Register callback to detect when system stops the projection
         projection?.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() {
@@ -193,6 +195,7 @@ class CaptureSession(
     }
 
     suspend fun grabFrame(caller: String = "grabFrame"): Result<CaptureResult> = withContext(Dispatchers.IO) {
+        Log.e("CAPTURE_DEBUG", "grabFrame() started, caller=$caller")
         val startTime = System.currentTimeMillis()
         DiagLog.log("[$sessionId] $caller: grabFrame, state=${state.name}")
         Log.d("CaptureSession", "[$sessionId] $caller: grabFrame() called")
@@ -209,6 +212,15 @@ class CaptureSession(
             if (needsResize(displayWidth, displayHeight, displayDpi, currentScreenSize.width, currentScreenSize.height, currentDpi)) {
                 Log.d("CaptureSession", "[$sessionId] Screen size or DPI changed, resizing: $displayWidth x $displayHeight @ $displayDpi -> ${currentScreenSize.width} x ${currentScreenSize.height} @ $currentDpi")
                 resizeVirtualDisplay(currentScreenSize.width, currentScreenSize.height, currentDpi)
+            }
+        }
+        
+        // If ImageReader not created yet, create the VirtualDisplay
+        if (virtualDisplay == null) {
+            Log.e("CAPTURE_DEBUG", "VirtualDisplay is null, calling createVirtualDisplay()")
+            if (!createVirtualDisplay()) {
+                Log.e("CAPTURE_DEBUG", "createVirtualDisplay() failed")
+                return@withContext Result.failure(IllegalStateException("Failed to create VirtualDisplay"))
             }
         }
         
@@ -326,36 +338,44 @@ class CaptureSession(
         val height = (screenSize.height / 2) * 2
         val dpi = getDensityDpi()
         
-        Log.d("CaptureSession", "[$sessionId] createVirtualDisplay(): setting size ${width}x${height} @ $dpi based on screen ${screenSize.width}x${screenSize.height}")
+        Log.e("CAPTURE_DEBUG", "createVirtualDisplay(): proj=$proj, screen=${screenSize.width}x${screenSize.height}, vd=${virtualDisplay != null}, ir=${imageReader != null}")
         
-        val reader = ImageReader.newInstance(
-            screenSize.width,
-            screenSize.height,
-            PixelFormat.RGBA_8888,
-            2
-        )
-        
-        virtualDisplay = proj.createVirtualDisplay(
-            "reelvocab-capture",
-            width,
-            height,
-            dpi,
-            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-            reader.surface,
-            null,
-            null
-        )
-        imageReader = reader
-        // Track the display size for resize detection
-        displayWidth = width
-        displayHeight = height
-        displayDpi = dpi
-        return true
+        try {
+            val reader = ImageReader.newInstance(
+                screenSize.width,
+                screenSize.height,
+                PixelFormat.RGBA_8888,
+                2
+            )
+            
+            Log.e("CAPTURE_DEBUG", "About to createVirtualDisplay for proj=$proj")
+            val vd = proj.createVirtualDisplay(
+                "reelvocab-capture",
+                width,
+                height,
+                dpi,
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                reader.surface,
+                null,
+                null
+            )
+            Log.e("CAPTURE_DEBUG", "createVirtualDisplay() succeeded, vd=$vd")
+            virtualDisplay = vd
+            imageReader = reader
+            // Track the display size for resize detection
+            displayWidth = width
+            displayHeight = height
+            displayDpi = dpi
+            return true
+        } catch (e: Exception) {
+            Log.e("CAPTURE_DEBUG", "createVirtualDisplay() failed", e)
+            return false
+        }
     }
     
     private suspend fun resizeVirtualDisplay(width: Int, height: Int, dpi: Int): Boolean {
-        Log.d("CaptureSession", "[$sessionId] resizeVirtualDisplay(): ${displayWidth}x${displayHeight}@${displayDpi} -> ${width}x${height}@${dpi}")
-        DiagLog.log("[$sessionId] resizeVirtualDisplay: ${displayWidth}x${displayHeight}@${displayDpi} -> ${width}x${height}@${dpi}")
+        Log.e("DIAG_W3_RESIZE", "Resizing VirtualDisplay to ${width}x${height}")
+        DiagLog.log("[$sessionId] resizeVirtualDisplay(): ${displayWidth}x${displayHeight}@${displayDpi} -> ${width}x${height}@${dpi}")
         
         val vd = virtualDisplay ?: return false
         

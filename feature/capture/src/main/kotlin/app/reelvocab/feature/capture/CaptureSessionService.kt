@@ -581,7 +581,12 @@ class CaptureSessionService : Service() {
         when {
             projection != null -> captureFrame()
             MediaProjectionTokenHolder.hasToken() -> {
-                startSession(MediaProjectionTokenHolder.resultCode, MediaProjectionTokenHolder.data!!)
+                Log.e("CAPTURE_DEBUG", "requestWordCapture(): calling startSession with captureImmediately=true")
+                startSession(
+                    MediaProjectionTokenHolder.resultCode,
+                    MediaProjectionTokenHolder.data!!,
+                    captureImmediately = true
+                )
             }
             else -> launchConsent()
         }
@@ -770,7 +775,7 @@ class CaptureSessionService : Service() {
         }
     }
 
-    private fun startSession(resultCode: Int, data: Intent) {
+    private fun startSession(resultCode: Int, data: Intent, captureImmediately: Boolean = false) {
         DiagLog.log("CaptureSessionService: startSession resultCode=$resultCode")
         Log.d("CaptureSessionService", "startSession: resultCode=$resultCode")
         wordConsentInFlight = false
@@ -811,10 +816,8 @@ class CaptureSessionService : Service() {
             initializeFromProjection(created)
         }
         
-        // Pass capture to the session - it owns the VirtualDisplay and handles resizing
-        pendingCapture?.let { pending ->
-            pendingCapture = null
-            captureFrame(pending.crop, pending.delayMs)
+        if (captureImmediately) {
+            captureFrame()
         }
     }
 
@@ -829,17 +832,20 @@ class CaptureSessionService : Service() {
     }
 
     private fun captureFrame(crop: android.graphics.RectF? = null, delayMs: Long = 0L) {
-        Log.d("CaptureSessionService", "captureFrame: mode=$pendingWordMode, delayMs=$delayMs")
+        Log.e("CAPTURE_DEBUG", "captureFrame() called")
+        Log.e("CAPTURE_DEBUG", "session=$session, capturing=$capturing, pendingCapture=$pendingCapture")
         if (capturing) return
         
         val currentSession = session
         if (currentSession == null) {
+            Log.e("CAPTURE_DEBUG", "No session!")
             if (projection != null) releaseProjection()
             pendingCapture = PendingCapture(crop, delayMs)
             launchConsent()
             return
         }
         pendingCapture = null
+        Log.e("CAPTURE_DEBUG", "Session found, calling captureFrameNow")
         if (captureRetries > MAX_CAPTURE_RETRIES) {
             captureRetries = 0
             restoreOverlays()
@@ -854,6 +860,7 @@ class CaptureSessionService : Service() {
         }
         val wait = maxOf(if (hideOverlays) OVERLAY_HIDE_DELAY_MS else 0L, delayMs)
         handler.postDelayed({
+            Log.e("CAPTURE_DEBUG", "Delayed captureFrameNow, generation=$generation, currentGen=$captureGeneration")
             if (generation == captureGeneration) captureFrameNow(currentSession, crop, generation)
         }, wait)
     }
@@ -863,15 +870,19 @@ class CaptureSessionService : Service() {
         crop: android.graphics.RectF?,
         generation: Long,
     ) {
+        Log.e("CAPTURE_DEBUG", "captureFrameNow() entered")
         if (generation != captureGeneration) {
             capturing = false
             return
         }
         val postCrop = crop == null && CapturePreferences.showCropOverlay(this)
         
+        Log.e("CAPTURE_DEBUG", "Calling session.grabFrame()")
         scope.launch {
             val result = currentSession.grabFrame()
+            Log.e("CAPTURE_DEBUG", "grabFrame() result=${result.status}, exception=${result.exceptionOrNull()}")
             if (result.isFailure || generation != captureGeneration) {
+                Log.e("CAPTURE_DEBUG", "grabFrame failed or generation changed")
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                     restoreOverlays()
                     capturing = false
@@ -882,6 +893,7 @@ class CaptureSessionService : Service() {
             
             val captureResult = result.getOrThrow()
             val fullBitmap = captureResult.bitmap
+            Log.e("CAPTURE_DEBUG", "Got bitmap: ${fullBitmap.width}x${fullBitmap.height}")
             val bitmap = cropBitmap(fullBitmap, crop)
             if (bitmap !== fullBitmap) fullBitmap.recycle()
 
@@ -913,6 +925,7 @@ class CaptureSessionService : Service() {
                 }
             }
 
+            Log.e("CAPTURE_DEBUG", "Launching UI activity")
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                 captureRetries = 0
                 val mode = pendingWordMode
