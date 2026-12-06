@@ -950,8 +950,8 @@ class CaptureSessionService : Service() {
             val mode = pendingWordMode
                 ?: CapturePreferences.wordCaptureMode(this).takeUnless { it == WordCaptureMode.Ask }
                 ?: WordCaptureMode.GuidedLines
-            
-                        if (mode.isSmart) {
+
+            if (mode.isSmart) {
                 val intent = SmartCaptureActivity.intent(this, file.absolutePath, mode.storage)
                     .addFlags(CaptureLaunch.intentFlags)
                 CaptureLaunch.logLaunch("SmartCaptureActivity", this)
