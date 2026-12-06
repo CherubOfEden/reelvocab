@@ -1,5 +1,9 @@
 # Status
-- S1: pending
+- S1: completed
+- S1b: completed
+- W1: W1, W2, S2 to S9 follow. (In progress)
+- W1: Capture size follows rotation (In progress)
+- W2: Capture screens must not rotate the phone (Pending)
 - S2: pending
 - S3: pending
 - S4: pending
