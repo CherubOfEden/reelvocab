@@ -1,6 +1,5 @@
 package app.reelvocab.feature.capture.session
 
-import android.graphics.Rect
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.io.File

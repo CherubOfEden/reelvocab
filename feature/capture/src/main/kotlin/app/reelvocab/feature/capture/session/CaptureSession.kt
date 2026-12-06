@@ -46,7 +46,12 @@ fun orientationOf(width: Int, height: Int): String {
 // Pure function: find content bounds (non-black area) in a bitmap
 // Returns Rect of content; if bars are detected (nearly pure black on at least 8% of both opposite sides),
 // the returned rect is the content area (bars are excluded)
-fun findContentBounds(bitmap: Bitmap, blackThreshold: Float = 0.99f, barThresholdPct: Float = 0.08f): Rect {
+data class ContentRect(val left: Int, val top: Int, val right: Int, val bottom: Int) {
+    fun width(): Int = right - left
+    fun height(): Int = bottom - top
+}
+
+fun findContentBounds(bitmap: Bitmap, blackThreshold: Float = 0.99f, barThresholdPct: Float = 0.08f): ContentRect {
     val width = bitmap.width
     val height = bitmap.height
     val pixels = IntArray(width * height)
@@ -54,15 +59,15 @@ fun findContentBounds(bitmap: Bitmap, blackThreshold: Float = 0.99f, barThreshol
     return findContentBounds(pixels, width, height, blackThreshold, barThresholdPct)
 }
 
-fun findContentBounds(pixels: IntArray, width: Int, height: Int, blackThreshold: Float = 0.99f, barThresholdPct: Float = 0.08f): Rect {
-    if (width == 0 || height == 0) return Rect(0, 0, 0, 0)
+fun findContentBounds(pixels: IntArray, width: Int, height: Int, blackThreshold: Float = 0.99f, barThresholdPct: Float = 0.08f): ContentRect {
+    if (width == 0 || height == 0) return ContentRect(0, 0, 0, 0)
     
     val left = findLeftBoundary(pixels, width, height, blackThreshold, barThresholdPct)
     val right = findRightBoundary(pixels, width, height, blackThreshold, barThresholdPct)
     val top = findTopBoundary(pixels, width, height, blackThreshold, barThresholdPct)
     val bottom = findBottomBoundary(pixels, width, height, blackThreshold, barThresholdPct)
     
-    return Rect(left, top, right, bottom)
+    return ContentRect(left, top, right, bottom)
 }
 
 private fun findLeftBoundary(pixels: IntArray, width: Int, height: Int, blackThreshold: Float, barThresholdPct: Float): Int {
