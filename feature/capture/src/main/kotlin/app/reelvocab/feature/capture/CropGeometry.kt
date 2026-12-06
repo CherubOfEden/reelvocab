@@ -17,17 +17,17 @@ internal fun realScreenSize(ctx: Context): Size {
     val result = if (Build.VERSION.SDK_INT >= 30) {
         val b = wm.maximumWindowMetrics.bounds
         val size = Size(b.width(), b.height())
-        Log.e("DIAG_W3", "realScreenSize: maximumWindowMetrics.bounds=${b.width()}x${b.height()}, result=${size.width()}x${size.height()}")
+        Log.e("DIAG_W3", "realScreenSize: maximumWindowMetrics.bounds=${b.width()}x${b.height()}, result=${size.width}x${size.height}")
         size
     } else {
         val p = Point()
         @Suppress("DEPRECATION")
         wm.defaultDisplay.getRealSize(p)
         val size = Size(p.x, p.y)
-        Log.e("DIAG_W3", "realScreenSize: getRealSize=${p.x}x${p.y}, result=${size.width()}x${size.height()}")
+        Log.e("DIAG_W3", "realScreenSize: getRealSize=${p.x}x${p.y}, result=${size.width}x${size.height}")
         size
     }
-    DiagLog.log("realScreenSize: ${result.width()}x${result.height()}")
+    DiagLog.log("realScreenSize: ${result.width}x${result.height}")
     return result
 }
 
