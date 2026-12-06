@@ -579,6 +579,10 @@ class CaptureSessionService : Service() {
             .takeUnless { it == WordCaptureMode.Ask }
             ?: WordCaptureMode.GuidedLines
         when {
+            session != null -> {
+                Log.e("CAPTURE_DEBUG", "session already exists, calling captureFrame()")
+                captureFrame()
+            }
             projection != null -> captureFrame()
             MediaProjectionTokenHolder.hasToken() -> {
                 Log.e("CAPTURE_DEBUG", "requestWordCapture(): calling startSession with captureImmediately=true")

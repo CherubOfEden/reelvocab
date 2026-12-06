@@ -176,6 +176,7 @@ class CaptureSession(
         // Register callback to detect when system stops the projection
         projection?.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() {
+                Log.e("CAPTURE_DEBUG", "MediaProjection.onStop() called")
                 DiagLog.log("[$sessionId] onStop: MediaProjection stopped")
                 Log.d("CaptureSession", "[$sessionId] MediaProjection.onStop() called")
                 listener.onSessionInvalid("System stopped screen capture")
@@ -195,7 +196,7 @@ class CaptureSession(
     }
 
     suspend fun grabFrame(caller: String = "grabFrame"): Result<CaptureResult> = withContext(Dispatchers.IO) {
-        Log.e("CAPTURE_DEBUG", "grabFrame() started, caller=$caller")
+        Log.e("CAPTURE_DEBUG", "grabFrame() started, caller=$caller, sessionId=$sessionId, vd=$virtualDisplay, ir=$imageReader")
         val startTime = System.currentTimeMillis()
         DiagLog.log("[$sessionId] $caller: grabFrame, state=${state.name}")
         Log.d("CaptureSession", "[$sessionId] $caller: grabFrame() called")
@@ -228,62 +229,70 @@ class CaptureSession(
             IllegalStateException("No image reader")
         )
         
-        // Discard images that don't match current screen size (old frames from before resize)
-        val readerWidth = reader.width
-        val readerHeight = reader.height
-        val readerDpi = displayDpi
-        var attemptCount = 0
-        val maxAttempts = 3
+        // ... (rest of grabFrame)
+        var image = try {
+            reader.acquireLatestImage()
+        } catch (e: Exception) {
+            Log.e("CAPTURE_DEBUG", "acquireLatestImage failed", e)
+            null
+        }
         
-        var image = reader.acquireLatestImage()
         while (image != null && (image.width != readerWidth || image.height != readerHeight)) {
             Log.d("CaptureSession", "[$sessionId] Discarding stale image ${image.width}x${image.height}, expected ${readerWidth}x${readerHeight}")
             image.close()
             if (++attemptCount >= maxAttempts) break
             delay(100)
-            image = reader.acquireLatestImage()
+            image = try { reader.acquireLatestImage() } catch (e: Exception) { null }
         }
         
         if (image == null) {
             delay(1500)
             attemptCount = 0
-            image = reader.acquireLatestImage()
+            image = try { reader.acquireLatestImage() } catch (e: Exception) { null }
         }
         
         if (image == null) {
             val timeTaken = System.currentTimeMillis() - startTime
+            Log.e("CAPTURE_DEBUG", "grabFrame() FAILED: no image after retry")
             Log.d("CaptureSession", "[$sessionId] grabFrame() failed: no image after retry")
             DiagLog.log("[$sessionId][$caller] FAILED: no_image, time=${timeTaken}ms, rotation=$rotation°, real=${currentScreenSize.width}x${currentScreenSize.height}, reader=${readerWidth}x${readerHeight}, dpi=$readerDpi/$currentDpi")
             return@withContext Result.failure(IllegalStateException("No image available"))
         }
         
-        val plane = image.planes[0]
-        val pixelStride = plane.pixelStride
-        val rowStride = plane.rowStride
-        val width = image.width
-        val height = image.height
-        val rowPadding = rowStride - pixelStride * width
-        
-        val padded = Bitmap.createBitmap(
-            width + rowPadding / pixelStride,
-            height,
-            Bitmap.Config.ARGB_8888
-        )
-        padded.copyPixelsFromBuffer(plane.buffer)
-        val fullBitmap = Bitmap.createBitmap(padded, 0, 0, width, height)
-        if (padded !== fullBitmap) padded.recycle()
-        
-        // Find content bounds to detect letterboxing
-        val contentBounds = findContentBounds(fullBitmap)
-        val isLetterboxed = contentBounds.left > 0 || contentBounds.top > 0 || 
-            contentBounds.right < width || contentBounds.bottom < height
-        
-        image.close()
-        val timeTaken = System.currentTimeMillis() - startTime
-        val orientation = orientationOf(width, height)
-        Log.d("CaptureSession", "[$sessionId] grabFrame() success, time=${timeTaken}ms, ${width}x${height} ($orientation) letterboxed=$isLetterboxed")
-        DiagLog.log("[$sessionId][$caller] SUCCESS: time=${timeTaken}ms, rotation=$rotation°, real=${currentScreenSize.width}x${currentScreenSize.height}, display=${displayWidth}x${displayHeight}, reader=$readerWidth x $readerHeight, bitmap=${width}x${height}, dpi=$currentDpi, orientation=$orientation, contentBounds=${contentBounds.width()}x${contentBounds.height()} (${contentBounds.left},${contentBounds.top}-${contentBounds.right},${contentBounds.bottom}), LETTERBOXED=$isLetterboxed")
-        Result.success(CaptureResult(fullBitmap, rotation))
+        try {
+            val plane = image.planes[0]
+            val pixelStride = plane.pixelStride
+            val rowStride = plane.rowStride
+            val width = image.width
+            val height = image.height
+            val rowPadding = rowStride - pixelStride * width
+            
+            val padded = Bitmap.createBitmap(
+                width + rowPadding / pixelStride,
+                height,
+                Bitmap.Config.ARGB_8888
+            )
+            padded.copyPixelsFromBuffer(plane.buffer)
+            val fullBitmap = Bitmap.createBitmap(padded, 0, 0, width, height)
+            if (padded !== fullBitmap) padded.recycle()
+            
+            // Find content bounds to detect letterboxing
+            val contentBounds = findContentBounds(fullBitmap)
+            val isLetterboxed = contentBounds.left > 0 || contentBounds.top > 0 || 
+                contentBounds.right < width || contentBounds.bottom < height
+            
+            image.close()
+            val timeTaken = System.currentTimeMillis() - startTime
+            val orientation = orientationOf(width, height)
+            Log.e("CAPTURE_DEBUG", "grabFrame() SUCCESS, bitmap=${width}x${height}")
+            Log.d("CaptureSession", "[$sessionId] grabFrame() success, time=${timeTaken}ms, ${width}x${height} ($orientation) letterboxed=$isLetterboxed")
+            DiagLog.log("[$sessionId][$caller] SUCCESS: time=${timeTaken}ms, rotation=$rotation°, real=${currentScreenSize.width}x${currentScreenSize.height}, display=${displayWidth}x${displayHeight}, reader=$readerWidth x $readerHeight, bitmap=${width}x${height}, dpi=$currentDpi, orientation=$orientation, contentBounds=${contentBounds.width()}x${contentBounds.height()} (${contentBounds.left},${contentBounds.top}-${contentBounds.right},${contentBounds.bottom}), LETTERBOXED=$isLetterboxed")
+            Result.success(CaptureResult(fullBitmap, rotation))
+        } catch (e: Exception) {
+            Log.e("CAPTURE_DEBUG", "Processing image failed", e)
+            image.close()
+            Result.failure(e)
+        }
     }
 
     suspend fun takeScreenshot(): Result<CaptureResult> {
