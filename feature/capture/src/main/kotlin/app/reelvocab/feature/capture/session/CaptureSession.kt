@@ -49,58 +49,58 @@ fun orientationOf(width: Int, height: Int): String {
 fun findContentBounds(bitmap: Bitmap, blackThreshold: Float = 0.99f, barThresholdPct: Float = 0.08f): Rect {
     val width = bitmap.width
     val height = bitmap.height
-    
+    val pixels = IntArray(width * height)
+    bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+    return findContentBounds(pixels, width, height, blackThreshold, barThresholdPct)
+}
+
+fun findContentBounds(pixels: IntArray, width: Int, height: Int, blackThreshold: Float = 0.99f, barThresholdPct: Float = 0.08f): Rect {
     if (width == 0 || height == 0) return Rect(0, 0, 0, 0)
     
-    // Sample pixels to find content bounds
-    val left = findLeftBoundary(bitmap, blackThreshold, barThresholdPct)
-    val right = findRightBoundary(bitmap, blackThreshold, barThresholdPct)
-    val top = findTopBoundary(bitmap, blackThreshold, barThresholdPct)
-    val bottom = findBottomBoundary(bitmap, blackThreshold, barThresholdPct)
+    val left = findLeftBoundary(pixels, width, height, blackThreshold, barThresholdPct)
+    val right = findRightBoundary(pixels, width, height, blackThreshold, barThresholdPct)
+    val top = findTopBoundary(pixels, width, height, blackThreshold, barThresholdPct)
+    val bottom = findBottomBoundary(pixels, width, height, blackThreshold, barThresholdPct)
     
     return Rect(left, top, right, bottom)
 }
 
-private fun findLeftBoundary(bitmap: Bitmap, blackThreshold: Float, barThresholdPct: Float): Int {
-    val height = bitmap.height
-    for (x in 0 until bitmap.width) {
-        val blackCount = (0 until height).count { y -> isNearlyBlack(bitmap.getPixel(x, y), blackThreshold) }
+private fun findLeftBoundary(pixels: IntArray, width: Int, height: Int, blackThreshold: Float, barThresholdPct: Float): Int {
+    for (x in 0 until width) {
+        val blackCount = (0 until height).count { y -> isNearlyBlack(pixels[y * width + x], blackThreshold) }
         if (blackCount.toFloat() / height < barThresholdPct) return x
     }
     return 0
 }
 
-private fun findRightBoundary(bitmap: Bitmap, blackThreshold: Float, barThresholdPct: Float): Int {
-    val height = bitmap.height
-    for (x in bitmap.width - 1 downTo 0) {
-        val blackCount = (0 until height).count { y -> isNearlyBlack(bitmap.getPixel(x, y), blackThreshold) }
+private fun findRightBoundary(pixels: IntArray, width: Int, height: Int, blackThreshold: Float, barThresholdPct: Float): Int {
+    for (x in width - 1 downTo 0) {
+        val blackCount = (0 until height).count { y -> isNearlyBlack(pixels[y * width + x], blackThreshold) }
         if (blackCount.toFloat() / height < barThresholdPct) return x + 1
     }
-    return bitmap.width
+    return width
 }
 
-private fun findTopBoundary(bitmap: Bitmap, blackThreshold: Float, barThresholdPct: Float): Int {
-    val width = bitmap.width
-    for (y in 0 until bitmap.height) {
-        val blackCount = (0 until width).count { x -> isNearlyBlack(bitmap.getPixel(x, y), blackThreshold) }
+private fun findTopBoundary(pixels: IntArray, width: Int, height: Int, blackThreshold: Float, barThresholdPct: Float): Int {
+    for (y in 0 until height) {
+        val blackCount = (0 until width).count { x -> isNearlyBlack(pixels[y * width + x], blackThreshold) }
         if (blackCount.toFloat() / width < barThresholdPct) return y
     }
     return 0
 }
 
-private fun findBottomBoundary(bitmap: Bitmap, blackThreshold: Float, barThresholdPct: Float): Int {
-    val width = bitmap.width
-    for (y in bitmap.height - 1 downTo 0) {
-        val blackCount = (0 until width).count { x -> isNearlyBlack(bitmap.getPixel(x, y), blackThreshold) }
+private fun findBottomBoundary(pixels: IntArray, width: Int, height: Int, blackThreshold: Float, barThresholdPct: Float): Int {
+    for (y in height - 1 downTo 0) {
+        val blackCount = (0 until width).count { x -> isNearlyBlack(pixels[y * width + x], blackThreshold) }
         if (blackCount.toFloat() / width < barThresholdPct) return y + 1
     }
-    return bitmap.height
+    return height
 }
 
 private fun isNearlyBlack(pixel: Int, threshold: Float): Boolean {
-    val r = Color.red(pixel)
-    val g = Color.green(pixel)
-    val b = Color.blue(pixel)
+    val r = (pixel shr 16) and 0xff
+    val g = (pixel shr 8) and 0xff
+    val b = pixel and 0xff
     val luminance = 0.299f * r + 0.587f * g + 0.114f * b
     return luminance / 255f >= threshold
 }
