@@ -12,8 +12,6 @@ import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
-import android.hardware.display.VirtualDisplay
-import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
@@ -91,7 +89,6 @@ class CaptureSessionService : Service() {
     private lateinit var windowManager: WindowManager
     private var pill: View? = null
     private var projection: MediaProjection? = null
-    private var virtualDisplay: VirtualDisplay? = null
     private var ghosting = false
     private var pillPosition = Pair(0, 0)
     private var session: app.reelvocab.feature.capture.session.CaptureSession? = null
@@ -115,7 +112,6 @@ class CaptureSessionService : Service() {
             pillPosition = Pair(params.x, params.y)
         }
     }
-    private var imageReader: ImageReader? = null
     private var capturing = false
     private var modeMenu: View? = null
     private var captureGeneration = 0L
@@ -815,27 +811,7 @@ class CaptureSessionService : Service() {
             initializeFromProjection(created)
         }
         
-        val screenSize = realScreenSize(this)
-        val reader = ImageReader.newInstance(
-            screenSize.width,
-            screenSize.height,
-            PixelFormat.RGBA_8888,
-            2,
-        )
-        val width = (screenSize.width / 2) * 2
-        val height = (screenSize.height / 2) * 2
-        virtualDisplay = created.createVirtualDisplay(
-            "reelvocab-capture",
-            width,
-            height,
-            resources.displayMetrics.densityDpi,
-            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-            reader.surface,
-            null,
-            null,
-        )
-        imageReader = reader
-        projection = created
+        // Pass capture to the session - it owns the VirtualDisplay and handles resizing
         pendingCapture?.let { pending ->
             pendingCapture = null
             captureFrame(pending.crop, pending.delayMs)
@@ -856,8 +832,8 @@ class CaptureSessionService : Service() {
         Log.d("CaptureSessionService", "captureFrame: mode=$pendingWordMode, delayMs=$delayMs")
         if (capturing) return
         
-        val reader = imageReader
-        if (reader == null) {
+        val currentSession = session
+        if (currentSession == null) {
             if (projection != null) releaseProjection()
             pendingCapture = PendingCapture(crop, delayMs)
             launchConsent()
@@ -878,12 +854,12 @@ class CaptureSessionService : Service() {
         }
         val wait = maxOf(if (hideOverlays) OVERLAY_HIDE_DELAY_MS else 0L, delayMs)
         handler.postDelayed({
-            if (generation == captureGeneration) captureFrameNow(reader, crop, generation)
+            if (generation == captureGeneration) captureFrameNow(currentSession, crop, generation)
         }, wait)
     }
 
     private fun captureFrameNow(
-        reader: ImageReader,
+        currentSession: app.reelvocab.feature.capture.session.CaptureSession,
         crop: android.graphics.RectF?,
         generation: Long,
     ) {
@@ -892,29 +868,20 @@ class CaptureSessionService : Service() {
             return
         }
         val postCrop = crop == null && CapturePreferences.showCropOverlay(this)
-        var image: android.media.Image? = null
-        try {
-            image = reader.acquireLatestImage()
-            if (image == null) {
-                restoreOverlays()
-                capturing = false
-                scheduleCaptureRetry(crop, generation)
-                return
+        
+        scope.launch {
+            val result = currentSession.grabFrame()
+            if (result.isFailure || generation != captureGeneration) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                    restoreOverlays()
+                    capturing = false
+                    scheduleCaptureRetry(crop, generation)
+                }
+                return@launch
             }
-            val plane = image.planes[0]
-            val pixelStride = plane.pixelStride
-            val rowStride = plane.rowStride
-            val width = image.width
-            val height = image.height
-            val rowPadding = rowStride - pixelStride * width
-            val padded = Bitmap.createBitmap(
-                width + rowPadding / pixelStride,
-                height,
-                Bitmap.Config.ARGB_8888,
-            )
-            padded.copyPixelsFromBuffer(plane.buffer)
-            val fullBitmap = Bitmap.createBitmap(padded, 0, 0, width, height)
-            if (padded !== fullBitmap) padded.recycle()
+            
+            val captureResult = result.getOrThrow()
+            val fullBitmap = captureResult.bitmap
             val bitmap = cropBitmap(fullBitmap, crop)
             if (bitmap !== fullBitmap) fullBitmap.recycle()
 
@@ -946,32 +913,27 @@ class CaptureSessionService : Service() {
                 }
             }
 
-            captureRetries = 0
-            val mode = pendingWordMode
-                ?: CapturePreferences.wordCaptureMode(this).takeUnless { it == WordCaptureMode.Ask }
-                ?: WordCaptureMode.GuidedLines
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                captureRetries = 0
+                val mode = pendingWordMode
+                    ?: CapturePreferences.wordCaptureMode(this@CaptureSessionService).takeUnless { it == WordCaptureMode.Ask }
+                    ?: WordCaptureMode.GuidedLines
 
-            if (mode.isSmart) {
-                val intent = SmartCaptureActivity.intent(this, file.absolutePath, mode.storage)
-                    .addFlags(CaptureLaunch.intentFlags)
-                CaptureLaunch.logLaunch("SmartCaptureActivity", this)
-                startActivity(intent)
-            } else {
-                val imageIntent = CaptureActivity.imageIntent(this, file.absolutePath, mode)
-                    .addFlags(CaptureLaunch.intentFlags)
-                if (postCrop) {
-                    imageIntent.putExtra(CaptureActivity.EXTRA_CROP_AFTER_CAPTURE, true)
+                if (mode.isSmart) {
+                    val intent = SmartCaptureActivity.intent(this@CaptureSessionService, file.absolutePath, mode.storage)
+                        .addFlags(CaptureLaunch.intentFlags)
+                    CaptureLaunch.logLaunch("SmartCaptureActivity", this@CaptureSessionService)
+                    startActivity(intent)
+                } else {
+                    val imageIntent = CaptureActivity.imageIntent(this@CaptureSessionService, file.absolutePath, mode)
+                        .addFlags(CaptureLaunch.intentFlags)
+                    if (postCrop) {
+                        imageIntent.putExtra(CaptureActivity.EXTRA_CROP_AFTER_CAPTURE, true)
+                    }
+                    CaptureLaunch.logLaunch("CaptureActivity", this@CaptureSessionService)
+                    startActivity(imageIntent)
                 }
-                CaptureLaunch.logLaunch("CaptureActivity", this)
-                startActivity(imageIntent)
             }
-        } catch (error: Exception) {
-            if (postCrop) restoreOverlays()
-            scheduleCaptureRetry(crop, generation)
-        } finally {
-            image?.close()
-            if (!postCrop) restoreOverlays()
-            capturing = false
         }
     }
 
@@ -1030,10 +992,6 @@ class CaptureSessionService : Service() {
         handler.removeCallbacks(consentTimeout)
         wordConsentInFlight = false
         pendingCapture = null
-        virtualDisplay?.release()
-        virtualDisplay = null
-        imageReader?.close()
-        imageReader = null
         projection = null
     }
 
