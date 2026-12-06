@@ -149,6 +149,9 @@ class CaptureSession(
     private val sessionId = UUID.randomUUID().toString().take(8)
     private val state = CaptureSessionState.Idle
     private var projection: MediaProjection? = null
+    
+    fun isProjectionValid(): Boolean = projection != null
+    
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
     // Track current virtual display size for resize detection

@@ -841,12 +841,40 @@ class CaptureSessionService : Service() {
         if (capturing) return
         
         val currentSession = session
-        if (currentSession == null) {
-            Log.e("CAPTURE_DEBUG", "No session!")
-            if (projection != null) releaseProjection()
-            pendingCapture = PendingCapture(crop, delayMs)
-            launchConsent()
-            return
+        if (currentSession == null || !currentSession.isProjectionValid()) {
+            Log.e("CAPTURE_DEBUG", "No session or invalid projection! session=$currentSession")
+            if (MediaProjectionTokenHolder.hasToken()) {
+                Log.e("CAPTURE_DEBUG", "Token found, re-initializing projection")
+                val manager = getSystemService(MediaProjectionManager::class.java)
+                val created = runCatching {
+                    manager.getMediaProjection(MediaProjectionTokenHolder.resultCode, MediaProjectionTokenHolder.data!!)
+                }.getOrNull()
+                if (created != null) {
+                    if (currentSession != null) {
+                        currentSession.initializeFromProjection(created, "reinitialize")
+                    } else {
+                        // Re-create session
+                        session = app.reelvocab.feature.capture.session.CaptureSession(
+                            context = this,
+                            scope = scope,
+                            listener = sessionListener,
+                            permissionPolicy = CapturePreferences.permissionPolicy(this),
+                        ).apply {
+                            initializeFromProjection(created, "recreate")
+                        }
+                    }
+                } else {
+                    if (projection != null) releaseProjection()
+                    pendingCapture = PendingCapture(crop, delayMs)
+                    launchConsent()
+                    return
+                }
+            } else {
+                if (projection != null) releaseProjection()
+                pendingCapture = PendingCapture(crop, delayMs)
+                launchConsent()
+                return
+            }
         }
         pendingCapture = null
         Log.e("CAPTURE_DEBUG", "Session found, calling captureFrameNow")
@@ -865,7 +893,7 @@ class CaptureSessionService : Service() {
         val wait = maxOf(if (hideOverlays) OVERLAY_HIDE_DELAY_MS else 0L, delayMs)
         handler.postDelayed({
             Log.e("CAPTURE_DEBUG", "Delayed captureFrameNow, generation=$generation, currentGen=$captureGeneration")
-            if (generation == captureGeneration) captureFrameNow(currentSession, crop, generation)
+            if (generation == captureGeneration) captureFrameNow(session!!, crop, generation)
         }, wait)
     }
 

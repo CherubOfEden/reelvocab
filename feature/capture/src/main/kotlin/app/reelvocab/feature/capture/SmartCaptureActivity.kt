@@ -299,7 +299,7 @@ onSave = {
             showCrashDialog(e)
             finish()
             CaptureSessionService.wordConsentFinished(this)
-            CaptureSessionService.releaseCapture(this)
+            // DO NOT call releaseCapture on crash either, session must survive
             CaptureSessionService.restoreOverlays(this)
         }
     }
