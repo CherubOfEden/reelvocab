@@ -129,6 +129,10 @@ class CaptureSessionService : Service() {
             ACTION_START_PILL -> {
                 startPillForeground()
                 if (!ensurePill()) stopEverything()
+                // If permission was granted at bubble-on time, start the session
+                if (MediaProjectionTokenHolder.hasToken()) {
+                    startSession(MediaProjectionTokenHolder.resultCode, MediaProjectionTokenHolder.data!!)
+                }
             }
 
             ACTION_START_SESSION -> {
@@ -1075,6 +1079,14 @@ class CaptureSessionService : Service() {
 
         fun startPill(context: Context) {
             if (CapturePreferences.permissionPolicy(context) == PermissionPolicy.OncePerSession) {
+                // Register callback to receive permission result
+                app.reelvocab.feature.capture.session.CapturePermissionResultHolder.setCallback { resultCode, data ->
+                    DiagLog.log("CaptureSessionService: permission callback result=$resultCode")
+                    if (resultCode == android.app.Activity.RESULT_OK && data != null) {
+                        // Permission granted, start the session
+                        startSession(resultCode, data)
+                    }
+                }
                 app.reelvocab.feature.capture.session.CapturePermissionActivity.requestPermission(context)
             }
             ContextCompat.startForegroundService(

@@ -17,6 +17,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 import app.reelvocab.feature.capture.PermissionPolicy
+import java.util.UUID
 
 interface CaptureSessionListener {
     fun onSessionInvalid(reason: String)
@@ -28,50 +29,51 @@ class CaptureSession(
     private val listener: CaptureSessionListener,
     private val permissionPolicy: PermissionPolicy = PermissionPolicy.OncePerSession
 ) {
+    private val sessionId = UUID.randomUUID().toString().take(8)
     private val state = CaptureSessionState.Idle
     private var projection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
 
-    fun start(resultCode: Int, data: android.content.Intent) {
-        Log.d("CaptureSession", "start() called with resultCode=$resultCode")
+    fun start(resultCode: Int, data: android.content.Intent, caller: String = "start") {
+        Log.d("CaptureSession", "[$sessionId] $caller: start() called with resultCode=$resultCode")
         val manager = context.getSystemService(android.media.projection.MediaProjectionManager::class.java)
         val proj = runCatching { manager.getMediaProjection(resultCode, data) }.getOrNull()
         if (proj == null) {
             listener.onSessionInvalid("Failed to create MediaProjection")
             return
         }
-        initializeFromProjection(proj)
+        initializeFromProjection(proj, caller)
     }
 
-    fun initializeFromProjection(proj: MediaProjection) {
-        app.reelvocab.core.common.DiagLog.log("CaptureSession: initializeFromProjection")
+    fun initializeFromProjection(proj: MediaProjection, caller: String = "initialize") {
+        DiagLog.log("[$sessionId] $caller: initializeFromProjection")
         projection = proj
         createVirtualDisplay()
         // Register callback to detect when system stops the projection
         projection?.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() {
-                app.reelvocab.core.common.DiagLog.log("CaptureSession: MediaProjection.onStop")
-                Log.d("CaptureSession", "MediaProjection.onStop() called")
+                DiagLog.log("[$sessionId] onStop: MediaProjection stopped")
+                Log.d("CaptureSession", "[$sessionId] MediaProjection.onStop() called")
                 listener.onSessionInvalid("System stopped screen capture")
                 release(ReleaseReason.SystemStop)
             }
         }, android.os.Handler(android.os.Looper.getMainLooper()))
     }
 
-    suspend fun ensure(): Result<Unit> = withContext(Dispatchers.IO) {
-        app.reelvocab.core.common.DiagLog.log("CaptureSession: ensure")
-        Log.d("CaptureSession", "ensure() called, state=${state.name}")
+    suspend fun ensure(caller: String = "ensure"): Result<Unit> = withContext(Dispatchers.IO) {
+        DiagLog.log("[$sessionId] $caller: ensure, state=${state.name}")
+        Log.d("CaptureSession", "[$sessionId] $caller: ensure() called, state=${state.name}")
         if (projection != null) {
-            Log.d("CaptureSession", "ensure() success, projection already exists")
+            Log.d("CaptureSession", "[$sessionId] $caller: ensure() success, projection already exists")
             return@withContext Result.success(Unit)
         }
         Result.success(Unit)
     }
 
-    suspend fun grabFrame(): Result<Bitmap> = withContext(Dispatchers.IO) {
-        app.reelvocab.core.common.DiagLog.log("CaptureSession: grabFrame")
-        Log.d("CaptureSession", "grabFrame() called")
+    suspend fun grabFrame(caller: String = "grabFrame"): Result<Bitmap> = withContext(Dispatchers.IO) {
+        DiagLog.log("[$sessionId] $caller: grabFrame")
+        Log.d("CaptureSession", "[$sessionId] $caller: grabFrame() called")
         val reader = imageReader ?: return@withContext Result.failure(
             IllegalStateException("No image reader")
         )
@@ -127,12 +129,12 @@ class CaptureSession(
     }
 
     fun release(reason: ReleaseReason) {
-        DiagLog.log("CaptureSession: release(reason=$reason)")
+        DiagLog.log("[$sessionId] release(reason=$reason)")
         if (!shouldRelease(reason)) {
-            Log.d("CaptureSession", "Skipping release for reason: $reason")
+            Log.d("CaptureSession", "[$sessionId] Skipping release for reason: $reason")
             return
         }
-        Log.d("CaptureSession", "release() called with reason=$reason")
+        Log.d("CaptureSession", "[$sessionId] release() called with reason=$reason")
         projection?.stop()
         projection = null
         virtualDisplay?.release()
@@ -146,7 +148,8 @@ class CaptureSession(
     }
 
     fun onSystemStop() {
-        Log.d("CaptureSession", "onSystemStop() called")
+        DiagLog.log("[$sessionId] onSystemStop")
+        Log.d("CaptureSession", "[$sessionId] onSystemStop() called")
         listener.onSessionInvalid("System stopped screen capture")
         release(ReleaseReason.SystemStop)
     }

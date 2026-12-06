@@ -49,6 +49,12 @@ object CapturePermissionResultHolder {
     }
     fun deliver(resultCode: Int, data: Intent?) {
         android.util.Log.d("CapturePermissionActivity", "deliver($resultCode)")
+        if (resultCode == RESULT_OK && data != null) {
+            // Store the token so future captures can use it without asking again
+            app.reelvocab.feature.capture.MediaProjectionTokenHolder.set(resultCode, data)
+        } else {
+            app.reelvocab.feature.capture.MediaProjectionTokenHolder.clear()
+        }
         callback?.invoke(resultCode, data)
         callback = null
     }
