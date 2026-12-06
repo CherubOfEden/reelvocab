@@ -1,6 +1,7 @@
 package app.reelvocab.feature.capture.session
 
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.PixelFormat
@@ -38,10 +39,6 @@ fun needsResize(
     return existingWidth != currentWidth || existingHeight != currentHeight || existingDpi != currentDpi
 }
 
-import android.content.pm.ActivityInfo
-
-// ... existing imports
-
 // Pure function: get orientation for frame
 fun orientationForFrame(frameWidth: Int, frameHeight: Int, displayRotation: Int): Int {
     return if (frameHeight >= frameWidth) {
@@ -61,6 +58,8 @@ data class ContentRect(val left: Int, val top: Int, val right: Int, val bottom: 
     fun width(): Int = right - left
     fun height(): Int = bottom - top
 }
+
+data class CaptureResult(val bitmap: Bitmap, val rotationDegrees: Int)
 
 fun findContentBounds(bitmap: Bitmap, blackThreshold: Float = 0.99f, barThresholdPct: Float = 0.08f): ContentRect {
     val width = bitmap.width
@@ -188,7 +187,7 @@ class CaptureSession(
         Result.success(Unit)
     }
 
-    suspend fun grabFrame(caller: String = "grabFrame"): Result<Bitmap> = withContext(Dispatchers.IO) {
+    suspend fun grabFrame(caller: String = "grabFrame"): Result<CaptureResult> = withContext(Dispatchers.IO) {
         val startTime = System.currentTimeMillis()
         DiagLog.log("[$sessionId] $caller: grabFrame, state=${state.name}")
         Log.d("CaptureSession", "[$sessionId] $caller: grabFrame() called")
@@ -267,19 +266,19 @@ class CaptureSession(
         val orientation = orientationOf(width, height)
         Log.d("CaptureSession", "[$sessionId] grabFrame() success, time=${timeTaken}ms, ${width}x${height} ($orientation) letterboxed=$isLetterboxed")
         DiagLog.log("[$sessionId][$caller] SUCCESS: time=${timeTaken}ms, rotation=$rotation°, real=${currentScreenSize.width}x${currentScreenSize.height}, display=${displayWidth}x${displayHeight}, reader=$readerWidth x $readerHeight, bitmap=${width}x${height}, dpi=$currentDpi, orientation=$orientation, contentBounds=${contentBounds.width()}x${contentBounds.height()} (${contentBounds.left},${contentBounds.top}-${contentBounds.right},${contentBounds.bottom}), LETTERBOXED=$isLetterboxed")
-        Result.success(fullBitmap)
+        Result.success(CaptureResult(fullBitmap, rotation))
     }
 
-    suspend fun takeScreenshot(): Result<Bitmap> {
+    suspend fun takeScreenshot(): Result<CaptureResult> {
         val result = ensure()
         if (result.isFailure) return Result.failure(result.exceptionOrNull()!!)
         return grabFrame()
     }
 
-    suspend fun takeSmartCopy(): Result<Bitmap> = takeScreenshot()
-    suspend fun takeSmartOk(): Result<Bitmap> = takeScreenshot()
-    suspend fun takeGuidedLines(): Result<Bitmap> = takeScreenshot()
-    suspend fun takeQuickWords(): Result<Bitmap> = takeScreenshot()
+    suspend fun takeSmartCopy(): Result<CaptureResult> = takeScreenshot()
+    suspend fun takeSmartOk(): Result<CaptureResult> = takeScreenshot()
+    suspend fun takeGuidedLines(): Result<CaptureResult> = takeScreenshot()
+    suspend fun takeQuickWords(): Result<CaptureResult> = takeScreenshot()
 
     fun shouldRelease(reason: ReleaseReason): Boolean {
         return when (reason) {
