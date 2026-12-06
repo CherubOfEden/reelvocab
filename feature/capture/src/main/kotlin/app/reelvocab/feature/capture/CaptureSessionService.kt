@@ -48,6 +48,27 @@ import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
 import kotlin.math.abs
+
+/**
+ * Helper object to provide intent flags for capture-related activities launched from services.
+ * These flags help prevent picture-in-picture entry and other unwanted behavior when
+ * the service launches activity over a playing video.
+ */
+object CaptureLaunch {
+    /**
+     * Intent flags to apply when launching capture activities from a service.
+     * FLAG_ACTIVITY_NO_USER_ACTION prevents the activity from being started by the user,
+     * which helps avoid triggering picture-in-picture.
+     * FLAG_ACTIVITY_NO_ANIMATION prevents activity animations (avoids visual glitches).
+     * FLAG_ACTIVITY_NEW_TASK is required when starting from a service context.
+     */
+    val intentFlags: Int get() = Intent.FLAG_ACTIVITY_NO_USER_ACTION or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_NEW_TASK
+    
+    fun logLaunch(activityName: String, context: Context) {
+        Log.d("CaptureLaunch", "Launching $activityName from service with flags=$intentFlags")
+        DiagLog.log("CaptureLaunch: launching $activityName with flags=$intentFlags")
+    }
+}
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -572,13 +593,13 @@ class CaptureSessionService : Service() {
 
     private fun openRecorder(mode: String) {
         removeModeMenu()
-        startActivity(
-            CaptureActivity.recordIntent(
-                context = this,
-                mode = mode,
-                launchSource = CaptureLaunchSource.Pip,
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
+        val intent = CaptureActivity.recordIntent(
+            context = this,
+            mode = mode,
+            launchSource = CaptureLaunchSource.Pip,
+        ).addFlags(CaptureLaunch.intentFlags)
+        CaptureLaunch.logLaunch("CaptureActivity", this)
+        startActivity(intent)
     }
 
     private fun openCaptureSettings() {
@@ -742,10 +763,10 @@ class CaptureSessionService : Service() {
         handler.removeCallbacks(consentTimeout)
         handler.postDelayed(consentTimeout, CONSENT_TIMEOUT_MS)
         runCatching {
-            startActivity(
-                CaptureActivity.consentIntent(this)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
+            val intent = CaptureActivity.consentIntent(this)
+                .addFlags(CaptureLaunch.intentFlags)
+            CaptureLaunch.logLaunch("CaptureActivity(Consent)", this)
+            startActivity(intent)
         }.onFailure {
             handler.removeCallbacks(consentTimeout)
             wordConsentInFlight = false
@@ -930,15 +951,18 @@ class CaptureSessionService : Service() {
                 ?: CapturePreferences.wordCaptureMode(this).takeUnless { it == WordCaptureMode.Ask }
                 ?: WordCaptureMode.GuidedLines
             
-            if (mode.isSmart) {
-                startActivity(SmartCaptureActivity.intent(this, file.absolutePath, mode.storage)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        if (mode.isSmart) {
+                val intent = SmartCaptureActivity.intent(this, file.absolutePath, mode.storage)
+                    .addFlags(CaptureLaunch.intentFlags)
+                CaptureLaunch.logLaunch("SmartCaptureActivity", this)
+                startActivity(intent)
             } else {
                 val imageIntent = CaptureActivity.imageIntent(this, file.absolutePath, mode)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .addFlags(CaptureLaunch.intentFlags)
                 if (postCrop) {
                     imageIntent.putExtra(CaptureActivity.EXTRA_CROP_AFTER_CAPTURE, true)
                 }
+                CaptureLaunch.logLaunch("CaptureActivity", this)
                 startActivity(imageIntent)
             }
         } catch (error: Exception) {

@@ -177,7 +177,8 @@ class RecordingService : Service() {
             launchSource = launchSource,
             audioSource = source,
             skipSourceDialog = true,
-        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ).addFlags(CaptureLaunch.intentFlags)
+        CaptureLaunch.logLaunch("CaptureActivity(Consent)", this)
         runCatching { startActivity(intent) }.onFailure {
             showToast(R.string.recording_screen_permission_required)
         }

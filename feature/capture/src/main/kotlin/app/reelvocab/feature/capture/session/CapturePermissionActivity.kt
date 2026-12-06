@@ -7,12 +7,14 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import app.reelvocab.feature.capture.CaptureLaunch
 
 class CapturePermissionActivity : ComponentActivity() {
     companion object {
         fun requestPermission(context: android.content.Context) {
             val intent = android.content.Intent(context, CapturePermissionActivity::class.java)
-            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            intent.addFlags(CaptureLaunch.intentFlags)
+            CaptureLaunch.logLaunch("CapturePermissionActivity", context)
             context.startActivity(intent)
         }
     }
