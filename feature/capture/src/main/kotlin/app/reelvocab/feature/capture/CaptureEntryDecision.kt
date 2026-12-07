@@ -78,6 +78,9 @@ fun captureEntryDecision(
     if (askInFlight) {
         return CaptureEntryAction.IgnoreBusy
     }
+    if (gateInFlight) {
+        return CaptureEntryAction.IgnoreBusy
+    }
     
     return when (state) {
         CaptureSessionState.Idle -> {
