@@ -213,6 +213,7 @@ class CaptureSessionService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        Log.e("BUBBLE_DEBUG", "SERVICE onDestroy", Throwable())
         Log.e("CAPTURE_DEBUG", "SERVICE DESTROYED")
         if (activeInstance === this) activeInstance = null
         cancelCapture()
@@ -323,7 +324,10 @@ class CaptureSessionService : Service() {
         }
 
         attachGestures(pillFrame, params, margin)
-        runCatching { windowManager.addView(pillFrame, params) }.onSuccess { pill = pillFrame }
+        runCatching { windowManager.addView(pillFrame, params) }.onSuccess { 
+            pill = pillFrame
+            Log.e("BUBBLE_DEBUG", "ADDING bubble view", Throwable())
+        }
         return pill != null
     }
 
@@ -877,6 +881,8 @@ class CaptureSessionService : Service() {
         val generation = captureGeneration
         val hideOverlays = pill != null || modeMenu != null
         if (hideOverlays) {
+            val newPillVisibility = View.GONE
+            Log.e("BUBBLE_DEBUG", "bubble visibility -> $newPillVisibility", Throwable())
             pill?.visibility = View.GONE
             modeMenu?.visibility = View.GONE
         }
@@ -997,8 +1003,12 @@ class CaptureSessionService : Service() {
     }
 
     private fun restoreOverlays() {
+        Log.e("BUBBLE_DEBUG", "restoreOverlays called")
         isRecordingModeCrop = false
+        val newPillVisibility = View.VISIBLE
+        Log.e("BUBBLE_DEBUG", "bubble visibility -> $newPillVisibility", Throwable())
         pill?.visibility = View.VISIBLE
+        val newMenuVisibility = View.VISIBLE
         modeMenu?.visibility = View.VISIBLE
     }
 
@@ -1042,11 +1052,13 @@ class CaptureSessionService : Service() {
 
     private fun removePill() {
         val current = pill ?: return
+        Log.e("BUBBLE_DEBUG", "REMOVING bubble view", Throwable())
         pill = null
         runCatching { windowManager.removeView(current) }
     }
 
     private fun stopEverything() {
+        Log.e("BUBBLE_DEBUG", "stopEverything called", Throwable())
         cancelCapture()
         releaseProjection()
         removePill()

@@ -118,6 +118,7 @@ class CaptureActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Log.e("BUBBLE_DEBUG", "CaptureActivity onCreate")
         super.onCreate(savedInstanceState)
         val imagePath = intent.getStringExtra(EXTRA_IMAGE_PATH)
         if (imagePath != null) {
@@ -155,13 +156,25 @@ class CaptureActivity : ComponentActivity() {
         requestConsent()
     }
 
+    override fun onResume() {
+        Log.e("BUBBLE_DEBUG", "CaptureActivity onResume")
+        super.onResume()
+    }
+
+    override fun onPause() {
+        Log.e("BUBBLE_DEBUG", "CaptureActivity onPause")
+        super.onPause()
+    }
+
     override fun onStop() {
+        Log.e("BUBBLE_DEBUG", "CaptureActivity onStop")
         super.onStop()
         if (isChangingConfigurations || isFinishing || awaitingExternalResult) return
         abandonTransientCapture()
     }
 
     override fun onDestroy() {
+        Log.e("BUBBLE_DEBUG", "CaptureActivity onDestroy", Throwable())
         capturedBitmap?.let { image ->
             capturedBitmap = null
             if (!image.isRecycled) image.recycle()

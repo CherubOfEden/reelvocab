@@ -69,6 +69,7 @@ class SmartCaptureActivity : ComponentActivity() {
     ) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Log.e("BUBBLE_DEBUG", "SmartCaptureActivity onCreate")
         try {
             val imagePath = intent.getStringExtra(EXTRA_IMAGE_PATH) ?: run {
                 Log.e("SMARTCAP", "No image path")
@@ -344,6 +345,7 @@ onSave = {
     }
     
     override fun onDestroy() {
+        Log.e("BUBBLE_DEBUG", "SmartCaptureActivity onDestroy", Throwable())
         Log.e("CAPTURE_DEBUG", "SmartCaptureActivity destroyed")
         super.onDestroy()
         imagePath?.let { File(it).delete() }
