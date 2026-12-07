@@ -288,8 +288,9 @@ onDismiss = {
                                     wordClass = wordClass,
                                     sourceTitle = "Smart Capture",
                                     timestampMs = System.currentTimeMillis(),
-                                )
-                                finish()
+                                ) {
+                                    finish()
+                                }
                             }
                         },
                              onLookup = viewModel::enrichSafely,
