@@ -39,6 +39,7 @@ import java.util.Locale
 import javax.inject.Inject
 
 import android.content.pm.ActivityInfo
+import android.view.WindowManager
 import app.reelvocab.core.common.DiagLog
 
 @AndroidEntryPoint
