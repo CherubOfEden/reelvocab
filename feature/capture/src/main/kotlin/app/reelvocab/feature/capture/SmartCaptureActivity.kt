@@ -39,6 +39,7 @@ import java.util.Locale
 import javax.inject.Inject
 
 import android.content.pm.ActivityInfo
+import android.view.WindowManager
 import app.reelvocab.core.common.DiagLog
 
 @AndroidEntryPoint
@@ -115,7 +116,7 @@ class SmartCaptureActivity : ComponentActivity() {
             insetsController.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
             insetsController.isAppearanceLightStatusBars = false
             insetsController.isAppearanceLightNavigationBars = false
-            window.attributes.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            window.attributes.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
 
             setContent {
                 ReelTheme {
