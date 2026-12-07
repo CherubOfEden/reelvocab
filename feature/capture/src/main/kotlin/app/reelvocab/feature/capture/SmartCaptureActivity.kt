@@ -102,9 +102,20 @@ class SmartCaptureActivity : ComponentActivity() {
             
             Log.d("SMARTCAP", "mode=$captureMode bitmap=${bitmap.width}x${bitmap.height}, view=${displayWidth}x${displayHeight}")
 
-            // Full-screen edge-to-edge setup
+            // Full-screen edge-to-edge setup - hide system bars completely to prevent them popping up on touch
+            window.setFlags(
+                android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN or
+                android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN or
+                android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+            )
             WindowCompat.setDecorFitsSystemWindows(window, false)
-            val insetsController = WindowInsetsControllerCompat(window, window.decorView)
+            val insetsController = WindowInsetsControllerCompat(window, window.decorView).apply {
+                hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
             insetsController.isAppearanceLightStatusBars = false
             insetsController.isAppearanceLightNavigationBars = false
             window.attributes.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
