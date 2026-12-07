@@ -103,6 +103,7 @@ fun SettingsScreen(
     onToggleFullScreenAlarm: (() -> Unit)? = null,
     onOpenFullScreenAlarmSettings: (() -> Unit)? = null,
     appVersion: String = "",
+    appVersionConfig: Int = 0,
     cloud: CloudSettingsUi = CloudSettingsUi(),
 onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
     onOpenDiag: (() -> Unit)? = null,
@@ -357,6 +358,14 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                     label = stringResource(R.string.settings_version_label),
                     value = appVersion,
                 )
+            }
+            if (appVersionConfig > 0) {
+                item {
+                    SettingsRow(
+                        label = "Build Config",
+                        value = "Config $appVersionConfig",
+                    )
+                }
             }
         }
         if (onOpenDiag != null) {

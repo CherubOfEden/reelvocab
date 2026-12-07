@@ -612,6 +612,7 @@ class CaptureSessionService : Service() {
         
         when (decision) {
             is CaptureEntryAction.Capture -> {
+                pendingWordMode = captureMode
                 DiagLog.log("CAPTURE_FRAME_ENTRY time=$now")
                 captureFrame()
             }
