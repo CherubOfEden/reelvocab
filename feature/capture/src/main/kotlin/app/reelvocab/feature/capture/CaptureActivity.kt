@@ -466,11 +466,13 @@ class CaptureActivity : ComponentActivity() {
                                 onDismiss = {
                                     capturedBitmap = null
                                     image.recycle()
+                                    CaptureSessionService.restoreOverlays(this@CaptureActivity)
                                     finishAndRemoveTask()
                                 },
                                 onSaved = {
                                     capturedBitmap = null
                                     image.recycle()
+                                    CaptureSessionService.restoreOverlays(this@CaptureActivity)
                                     finishAndRemoveTask()
                                 },
                             )
