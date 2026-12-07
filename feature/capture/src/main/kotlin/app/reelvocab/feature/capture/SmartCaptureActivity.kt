@@ -78,9 +78,9 @@ class SmartCaptureActivity : ComponentActivity() {
             }
             this.imagePath = imagePath
             
-            // Fix W3: Support both landscape sides (left and right)
-            // Use sensorLandscape to follow the device's natural orientation
-            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            // Use device's current orientation (no forced rotation)
+            // This allows the activity to match the current screen orientation
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
 
             val displayWidth = resources.displayMetrics.widthPixels
             val displayHeight = resources.displayMetrics.heightPixels
