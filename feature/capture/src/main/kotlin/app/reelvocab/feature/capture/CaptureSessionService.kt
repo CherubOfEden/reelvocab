@@ -425,14 +425,16 @@ class CaptureSessionService : Service() {
     }
 
     private fun onPillTapped() {
-        Log.e("CAPTURE_DEBUG", "onPillTapped entered, mode=${CapturePreferences.pipMode(this)}")
+        val now = System.currentTimeMillis()
+        val sid = session?.hashCode() ?: 0
+        DiagLog.log("BUBBLE_TAP time=$now session=$sid")
+        Log.e("CAPTURE_DEBUG", "BUBBLE_TAP time=$now session=$sid")
         removeModeMenu()
         when (CapturePreferences.pipMode(this)) {
             PipCaptureMode.WordsOnly -> {
-                Log.e("CAPTURE_DEBUG", "PIP menu clicked: mode=WordsOnly")
+                DiagLog.log("MENU_ITEM mode=WordsOnly time=$now")
                 startWordCapture()
             }
-
             PipCaptureMode.Video -> openRecorder(CaptureActivity.MODE_VIDEO)
             PipCaptureMode.Audio -> openRecorder(CaptureActivity.MODE_AUDIO)
             PipCaptureMode.All -> showModeMenu()
@@ -580,22 +582,22 @@ class CaptureSessionService : Service() {
     }
 
     private fun requestWordCapture(mode: WordCaptureMode? = null) {
-        Log.e("CAPTURE_DEBUG", "requestWordCapture entered: mode=$mode, session=$session, serviceAlive=true")
+        val now = System.currentTimeMillis()
+        DiagLog.log("REQUEST_WORD_CAPTURE ENTER mode=$mode time=$now session=${session?.hashCode()}, valid=${session?.isProjectionValid()}, capturing=$capturing")
+        Log.e("CAPTURE_DEBUG", "REQUEST_WORD_CAPTURE ENTER mode=$mode, capturing=$capturing, session=$session")
         removeModeMenu()
         pendingWordMode = mode ?: CapturePreferences.wordCaptureMode(this)
             .takeUnless { it == WordCaptureMode.Ask }
             ?: WordCaptureMode.GuidedLines
         when {
             session != null && session?.isProjectionValid() == true -> {
-                Log.e("CAPTURE_DEBUG", "session valid, calling captureFrame()")
+                DiagLog.log("CAPTURE_FRAME_ENTRY time=$now")
                 captureFrame()
             }
             else -> {
-                // Session is null or invalid - this shouldn't happen in normal flow
-                // If we reach here, the session's MediaProjection was somehow stopped
-                DiagLog.log("requestWordCapture: session invalid, checking if we can recover")
-                Log.e("CAPTURE_DEBUG", "Session invalid or null, cannot recover - showing error")
-                Toast.makeText(this, "Screen capture unavailable. Tap bubble to restart.", Toast.LENGTH_LONG).show()
+                DiagLog.log("SKIP session invalid or null, cannot recover")
+                Log.e("CAPTURE_DEBUG", "Session invalid or null, cannot recover")
+                Toast.makeText(this, "Screen capture unavailable", Toast.LENGTH_SHORT).show()
                 restoreOverlays()
             }
         }
@@ -785,7 +787,9 @@ class CaptureSessionService : Service() {
     }
 
     private fun startSession(resultCode: Int, data: Intent, captureImmediately: Boolean = false) {
-        Log.e("CAPTURE_DEBUG", "startSession entered, session=$session")
+        val now = System.currentTimeMillis()
+        DiagLog.log("START_SESSION ENTER resultCode=$resultCode captureImmediately=$captureImmediately time=$now session=${session?.hashCode()}")
+        Log.e("CAPTURE_DEBUG", "START_SESSION ENTER resultCode=$resultCode, captureImmediately=$captureImmediately, session=$session")
         DiagLog.log("CaptureSessionService: startSession resultCode=$resultCode")
         Log.d("CaptureSessionService", "startSession: resultCode=$resultCode")
         wordConsentInFlight = false
@@ -842,10 +846,13 @@ class CaptureSessionService : Service() {
     }
 
     private fun captureFrame(crop: android.graphics.RectF? = null, delayMs: Long = 0L) {
-        Log.e("CAPTURE_DEBUG", "captureFrame entered, session=$session")
-        Log.e("CAPTURE_DEBUG", "captureFrame() called")
-        Log.e("CAPTURE_DEBUG", "session=$session, capturing=$capturing, pendingCapture=$pendingCapture")
-        if (capturing) return
+        val now = System.currentTimeMillis()
+        DiagLog.log("CAPTURE_FRAME ENTER time=$now session=${session?.hashCode()}, valid=${session?.isProjectionValid()}, capturing=$capturing")
+        Log.e("CAPTURE_DEBUG", "CAPTURE_FRAME ENTER time=$now, session=$session, capturing=$capturing")
+        if (capturing) {
+            DiagLog.log("SKIP capturing=true, already in progress")
+            return
+        }
         
         val currentSession = session
         if (currentSession == null || !currentSession.isProjectionValid()) {
