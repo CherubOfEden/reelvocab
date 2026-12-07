@@ -344,6 +344,7 @@ onSave = {
     }
     
     override fun onDestroy() {
+        Log.e("CAPTURE_DEBUG", "SmartCaptureActivity destroyed")
         super.onDestroy()
         imagePath?.let { File(it).delete() }
         if (::bitmap.isInitialized && !bitmap.isRecycled) {

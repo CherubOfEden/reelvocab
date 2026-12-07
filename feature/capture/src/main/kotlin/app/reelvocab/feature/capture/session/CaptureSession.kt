@@ -325,6 +325,7 @@ class CaptureSession(
 
     fun release(reason: ReleaseReason): Boolean {
         DiagLog.log("[$sessionId] release(reason=$reason)")
+        Log.e("CAPTURE_DEBUG", "session.release called, reason=$reason", Throwable("release stacktrace"))
         if (!shouldRelease(reason)) {
             Log.d("CaptureSession", "[$sessionId] Skipping release for reason: $reason")
             return false

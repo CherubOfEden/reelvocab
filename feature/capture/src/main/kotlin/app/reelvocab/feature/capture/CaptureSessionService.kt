@@ -213,6 +213,7 @@ class CaptureSessionService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        Log.e("CAPTURE_DEBUG", "SERVICE DESTROYED")
         if (activeInstance === this) activeInstance = null
         cancelCapture()
         session?.release(app.reelvocab.feature.capture.session.ReleaseReason.ServiceDestroyed)
@@ -424,9 +425,13 @@ class CaptureSessionService : Service() {
     }
 
     private fun onPillTapped() {
+        Log.e("CAPTURE_DEBUG", "onPillTapped entered, mode=${CapturePreferences.pipMode(this)}")
         removeModeMenu()
         when (CapturePreferences.pipMode(this)) {
-            PipCaptureMode.WordsOnly -> startWordCapture()
+            PipCaptureMode.WordsOnly -> {
+                Log.e("CAPTURE_DEBUG", "PIP menu clicked: mode=WordsOnly")
+                startWordCapture()
+            }
 
             PipCaptureMode.Video -> openRecorder(CaptureActivity.MODE_VIDEO)
             PipCaptureMode.Audio -> openRecorder(CaptureActivity.MODE_AUDIO)
@@ -575,7 +580,7 @@ class CaptureSessionService : Service() {
     }
 
     private fun requestWordCapture(mode: WordCaptureMode? = null) {
-        Log.e("CAPTURE_DEBUG", "requestWordCapture called, mode=$mode, session=$session, valid=${session?.isProjectionValid()}")
+        Log.e("CAPTURE_DEBUG", "requestWordCapture entered: mode=$mode, session=$session, serviceAlive=true")
         removeModeMenu()
         pendingWordMode = mode ?: CapturePreferences.wordCaptureMode(this)
             .takeUnless { it == WordCaptureMode.Ask }
@@ -780,6 +785,7 @@ class CaptureSessionService : Service() {
     }
 
     private fun startSession(resultCode: Int, data: Intent, captureImmediately: Boolean = false) {
+        Log.e("CAPTURE_DEBUG", "startSession entered, session=$session")
         DiagLog.log("CaptureSessionService: startSession resultCode=$resultCode")
         Log.d("CaptureSessionService", "startSession: resultCode=$resultCode")
         wordConsentInFlight = false
@@ -836,6 +842,7 @@ class CaptureSessionService : Service() {
     }
 
     private fun captureFrame(crop: android.graphics.RectF? = null, delayMs: Long = 0L) {
+        Log.e("CAPTURE_DEBUG", "captureFrame entered, session=$session, sessionState=${session?.state}")
         Log.e("CAPTURE_DEBUG", "captureFrame() called")
         Log.e("CAPTURE_DEBUG", "session=$session, capturing=$capturing, pendingCapture=$pendingCapture")
         if (capturing) return
