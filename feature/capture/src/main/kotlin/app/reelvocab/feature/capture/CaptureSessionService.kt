@@ -838,10 +838,13 @@ class CaptureSessionService : Service() {
     private val sessionListener = object : app.reelvocab.feature.capture.session.CaptureSessionListener {
         override fun onSessionInvalid(reason: String) {
             Log.d("CaptureSessionService", "Session invalid: $reason")
+            DiagLog.log("CAPTURE_SESSION_INVALID: $reason")
             MediaProjectionTokenHolder.clear()
-            session?.release(app.reelvocab.feature.capture.session.ReleaseReason.SystemStop)
-            session = null
-            releaseCaptureSession()
+            // Clear the projection so the session knows it needs re-initialization
+            session?.discardForReconnect()
+            // Do NOT set session = null or call releaseCaptureSession()
+            // The PIP bubble must stay alive - on next capture, request permission again
+            restoreOverlays()
         }
     }
 

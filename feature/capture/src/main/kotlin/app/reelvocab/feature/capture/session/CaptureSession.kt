@@ -351,6 +351,21 @@ class CaptureSession(
         release(ReleaseReason.SystemStop)
     }
 
+    /**
+     * Discard projection and display resources without invalidating the session.
+     * Called when MediaProjection stops unexpectedly (e.g., Activity backgrounded).
+     * The PIP bubble stays alive; next capture will re-request permission.
+     */
+    fun discardForReconnect() {
+        Log.d("CaptureSession", "[$sessionId] discardForReconnect() called")
+        projection?.stop()
+        projection = null
+        virtualDisplay?.release()
+        virtualDisplay = null
+        imageReader?.close()
+        imageReader = null
+    }
+
     fun onSystemStop() {
         DiagLog.log("[$sessionId] onSystemStop")
         Log.d("CaptureSession", "[$sessionId] onSystemStop() called")
