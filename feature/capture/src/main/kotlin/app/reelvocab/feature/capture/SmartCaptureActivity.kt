@@ -81,11 +81,11 @@ class SmartCaptureActivity : ComponentActivity() {
             // Use device's current orientation (no forced rotation)
             // This allows the activity to match the current screen orientation
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-
+            
+            super.onCreate(savedInstanceState)
             val displayWidth = resources.displayMetrics.widthPixels
             val displayHeight = resources.displayMetrics.heightPixels
-
-            super.onCreate(savedInstanceState)
+            
             val modeStr = intent.getStringExtra(EXTRA_MODE)
             captureMode = WordCaptureMode.fromStorage(modeStr) ?: WordCaptureMode.SmartCopy
             val isSmartOk = captureMode == WordCaptureMode.SmartOk
