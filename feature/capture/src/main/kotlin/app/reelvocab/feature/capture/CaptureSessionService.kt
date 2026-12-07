@@ -180,6 +180,7 @@ class CaptureSessionService : Service() {
             ACTION_CROP_STARTED -> {
                 // Don't hide pill in recording mode - it will show ghost bubble later
                 if (!isRecordingModeCrop) {
+                    Log.e("BUBBLE_DEBUG", "bubble visibility -> ${View.GONE}", Throwable())
                     pill?.visibility = View.GONE
                 }
                 modeMenu?.visibility = View.GONE
@@ -1166,6 +1167,7 @@ class CaptureSessionService : Service() {
                 activeInstance?.isRecordingModeCrop = isRecording
                 // In recording mode, don't hide the pill - it will show ghost bubble
                 if (!isRecording) {
+                    Log.e("BUBBLE_DEBUG", "bubble visibility -> ${View.GONE}", Throwable())
                     activeInstance?.pill?.visibility = View.GONE
                 }
                 activeInstance?.modeMenu?.visibility = View.GONE
