@@ -591,21 +591,58 @@ class CaptureSessionService : Service() {
         DiagLog.log("REQUEST_WORD_CAPTURE ENTER mode=$mode time=$now session=${session?.hashCode()}, valid=${session?.isProjectionValid()}, capturing=$capturing")
         Log.e("CAPTURE_DEBUG", "REQUEST_WORD_CAPTURE ENTER mode=$mode, capturing=$capturing, session=$session")
         removeModeMenu()
-        pendingWordMode = mode ?: CapturePreferences.wordCaptureMode(this)
+        val captureMode = mode ?: CapturePreferences.wordCaptureMode(this)
             .takeUnless { it == WordCaptureMode.Ask }
             ?: WordCaptureMode.GuidedLines
-        when {
-            session != null && session?.isProjectionValid() == true -> {
+        
+        val state = when {
+            session?.isProjectionValid() == true -> CaptureSessionState.Ready
+            session == null -> CaptureSessionState.Idle
+            else -> CaptureSessionState.Invalid
+        }
+        
+        val decision = captureEntryDecision(
+            state = state,
+            hasValidSession = session?.isProjectionValid() == true,
+            mode = captureMode,
+            gateInFlight = capturing,
+            askInFlight = wordConsentInFlight,
+            policy = CapturePreferences.permissionPolicy(this)
+        )
+        
+        when (decision) {
+            is CaptureEntryAction.Capture -> {
                 DiagLog.log("CAPTURE_FRAME_ENTRY time=$now")
                 captureFrame()
             }
-            else -> {
-                DiagLog.log("SKIP session invalid or null, cannot recover")
-                Log.e("CAPTURE_DEBUG", "Session invalid or null, cannot recover")
-                Toast.makeText(this, "Screen capture unavailable", Toast.LENGTH_SHORT).show()
+            CaptureEntryAction.AskPermissionThenCapture -> {
+                pendingWordMode = captureMode
+                askForPermission()
+            }
+            CaptureEntryAction.WaitForPermission -> {
+                pendingWordMode = captureMode
+                askForPermission()
+            }
+            CaptureEntryAction.IgnoreBusy -> {
+                Log.e("CAPTURE_DEBUG", "Ignoring capture request, already in flight")
+                DiagLog.log("SKIP: already busy")
+            }
+        }
+    }
+
+    private fun askForPermission() {
+        Log.e("CAPTURE_DEBUG", "askForPermission()")
+        wordConsentInFlight = true
+        app.reelvocab.feature.capture.session.CapturePermissionResultHolder.setCallback { resultCode, data ->
+            wordConsentInFlight = false
+            if (resultCode == android.app.Activity.RESULT_OK && data != null) {
+                startSession(this, resultCode, data, captureImmediately = true)
+            } else {
+                Toast.makeText(this, "Screen capture needs your permission. Tap the capture again to allow it.", Toast.LENGTH_LONG).show()
                 restoreOverlays()
             }
         }
+        app.reelvocab.feature.capture.session.CapturePermissionActivity.requestPermission(this)
     }
 
     private fun openRecorder(mode: String) {
@@ -810,8 +847,15 @@ class CaptureSessionService : Service() {
             manager.getMediaProjection(resultCode, data)
         }.getOrNull()
         if (created == null) {
+            // MediaProjection token is invalid or expired (Android 14+) or permission denied
+            // Treat this gracefully: clear token, reset session, restore bubble, and prompt for fresh permission
+            DiagLog.log("START_SESSION: getMediaProjection returned null - token invalid/expired/denied")
+            Log.e("CAPTURE_DEBUG", "START_SESSION: getMediaProjection returned null, token invalid/expired/denied")
+            MediaProjectionTokenHolder.clear()
+            session = null
             pendingCapture = null
-            stopEverything()
+            restoreOverlays()
+            Toast.makeText(this, "Screen capture needs your permission. Tap the capture again to allow it.", Toast.LENGTH_LONG).show()
             return
         }
         created.registerCallback(
