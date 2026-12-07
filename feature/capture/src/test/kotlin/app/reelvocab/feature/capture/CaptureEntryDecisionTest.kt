@@ -82,7 +82,8 @@ class CaptureEntryDecisionTest {
             hasValidSession = false,
             mode = WordCaptureMode.SmartOk,
             gateInFlight = false,
-            askInFlight = true  // Dialog already showing
+            askInFlight = true,  // Dialog already showing
+            policy = PermissionPolicy.OncePerSession
         )
         
         assertEquals(CaptureEntryAction.IgnoreBusy, result)
@@ -95,7 +96,8 @@ class CaptureEntryDecisionTest {
             hasValidSession = true,
             mode = WordCaptureMode.QuickWords,
             gateInFlight = true,  // Another request is being processed
-            askInFlight = false
+            askInFlight = false,
+            policy = PermissionPolicy.OncePerSession
         )
         
         assertEquals(CaptureEntryAction.IgnoreBusy, result)
