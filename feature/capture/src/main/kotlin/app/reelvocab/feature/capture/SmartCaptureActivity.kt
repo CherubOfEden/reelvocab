@@ -39,7 +39,6 @@ import java.util.Locale
 import javax.inject.Inject
 
 import android.content.pm.ActivityInfo
-import android.view.WindowManager
 import app.reelvocab.core.common.DiagLog
 
 @AndroidEntryPoint
@@ -84,6 +83,7 @@ class SmartCaptureActivity : ComponentActivity() {
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             
             super.onCreate(savedInstanceState)
+            
             val displayWidth = resources.displayMetrics.widthPixels
             val displayHeight = resources.displayMetrics.heightPixels
             
@@ -103,21 +103,16 @@ class SmartCaptureActivity : ComponentActivity() {
             
             Log.d("SMARTCAP", "mode=$captureMode bitmap=${bitmap.width}x${bitmap.height}, view=${displayWidth}x${displayHeight}")
 
-            // Full-screen edge-to-edge setup - hide system bars completely to prevent them popping up on touch
+            // Full-screen edge-to-edge setup - hide system bars to prevent them from popping up during capture
             window.setFlags(
-                android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN or
-                android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-                android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN or
-                android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-                android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                WindowManager.LayoutParams.FLAG_FULLSCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                WindowManager.LayoutParams.FLAG_FULLSCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
             )
             WindowCompat.setDecorFitsSystemWindows(window, false)
-            val insetsController = WindowInsetsControllerCompat(window, window.decorView).apply {
-                hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
-                // Use SHOW_BARS_BY_SWIPE to allow hiding even with swipe gestures
-                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_BARS_BY_SWIPE
-            }
+            val insetsController = WindowInsetsControllerCompat(window, window.decorView)
+            insetsController.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
             insetsController.isAppearanceLightStatusBars = false
             insetsController.isAppearanceLightNavigationBars = false
             window.attributes.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES

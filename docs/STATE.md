@@ -8,7 +8,7 @@
 - F1: implemented, needs phone test - PR #12, headSha=8aac9c9
 - F2: implemented, needs phone test - PR #12, headSha=2275dfa (plus 59b5585, d4a3516)
 - F4: reverted - broke portrait capture
-- F5: implemented, needs phone test - PR #12, headSha=ff3a0dc
+- F5: implemented, needs phone test - PR #12, headSha=
 - S2: pending
 - S3: pending
 - S4: pending
