@@ -4,6 +4,7 @@
 - W1b: implemented (needs phone test)
 - W2: implemented, needs phone test
 - W4: implemented, needs phone test - PR #12, headSha=7d8a49a
+- W5: implemented, needs phone test
 - S2: pending
 - S3: pending
 - S4: pending
