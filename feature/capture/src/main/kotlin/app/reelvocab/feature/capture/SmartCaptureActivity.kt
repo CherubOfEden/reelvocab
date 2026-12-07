@@ -78,21 +78,12 @@ class SmartCaptureActivity : ComponentActivity() {
             }
             this.imagePath = imagePath
             
-            // Fix W3: Force orientation based on bitmap dimensions and display configuration
-            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(imagePath, options)
-            val w = options.outWidth
-            val h = options.outHeight
-            
-            val isScreenLandscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-            requestedOrientation = if (isScreenLandscape || w > h) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE 
-                                   else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            // Fix W3: Support both landscape sides (left and right)
+            // Use sensorLandscape to follow the device's natural orientation
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
 
             val displayWidth = resources.displayMetrics.widthPixels
             val displayHeight = resources.displayMetrics.heightPixels
-            val msg = "Bitmap: ${w}x${h} | Screen: ${displayWidth}x${displayHeight} | Requested Orientation: $requestedOrientation"
-            Log.e("DIAG_W3", msg)
-            DiagLog.log("DIAG_W3: $msg")
 
             super.onCreate(savedInstanceState)
             val modeStr = intent.getStringExtra(EXTRA_MODE)
@@ -104,7 +95,11 @@ class SmartCaptureActivity : ComponentActivity() {
                 finish()
                 return
             }
-
+            
+            val msg = "Bitmap: ${bitmap.width}x${bitmap.height} | Screen: ${displayWidth}x${displayHeight} | Requested Orientation: sensorLandscape"
+            Log.e("DIAG_W3", msg)
+            DiagLog.log("DIAG_W3: $msg")
+            
             Log.d("SMARTCAP", "mode=$captureMode bitmap=${bitmap.width}x${bitmap.height}, view=${displayWidth}x${displayHeight}")
 
             // Full-screen edge-to-edge setup
