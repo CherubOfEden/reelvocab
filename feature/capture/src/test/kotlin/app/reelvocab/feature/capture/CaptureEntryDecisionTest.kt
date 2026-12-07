@@ -122,7 +122,7 @@ class CaptureEntryDecisionTest {
                 policy = PermissionPolicy.OncePerSession
             )
             
-            assertEquals(CaptureEntryAction.Capture(mode), result, "Failed for mode: $mode")
+            assertEquals(CaptureEntryAction.Capture(mode), result)
         }
     }
 }
