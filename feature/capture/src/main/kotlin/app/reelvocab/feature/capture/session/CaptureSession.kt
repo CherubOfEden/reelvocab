@@ -182,15 +182,8 @@ class CaptureSession(
                 Log.e("CAPTURE_DEBUG", "MediaProjection.onStop() called!", Throwable("onStop fired from MediaProjection"))
                 DiagLog.log("[$sessionId] onStop: MediaProjection stopped")
                 Log.d("CaptureSession", "[$sessionId] MediaProjection.onStop() called")
-                // Don't invalidate the entire session - just clear the token and mark as stopped
-                // The PIP bubble should remain alive; a new capture will re-request permission
-                MediaProjectionTokenHolder.clear()
-                releaseResources()
-                // Do NOT call listener.onSessionInvalid() here - that would destroy the session
-                // Instead, mark the session as stopped so future captures can re-initialize
-                projection = null
-                virtualDisplay = null
-                imageReader = null
+                listener.onSessionInvalid("System stopped screen capture")
+                release(ReleaseReason.SystemStop)
             }
         }, android.os.Handler(android.os.Looper.getMainLooper()))
     }
