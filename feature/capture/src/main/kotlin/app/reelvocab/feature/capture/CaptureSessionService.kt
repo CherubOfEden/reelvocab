@@ -842,7 +842,7 @@ class CaptureSessionService : Service() {
     }
 
     private fun captureFrame(crop: android.graphics.RectF? = null, delayMs: Long = 0L) {
-        Log.e("CAPTURE_DEBUG", "captureFrame entered, session=$session, sessionState=${session?.state}")
+        Log.e("CAPTURE_DEBUG", "captureFrame entered, session=$session")
         Log.e("CAPTURE_DEBUG", "captureFrame() called")
         Log.e("CAPTURE_DEBUG", "session=$session, capturing=$capturing, pendingCapture=$pendingCapture")
         if (capturing) return
