@@ -898,73 +898,79 @@ class CaptureSessionService : Service() {
         
         Log.e("CAPTURE_DEBUG", "Calling session.grabFrame()")
         scope.launch {
-            val result = currentSession.grabFrame()
-            Log.e("CAPTURE_DEBUG", "grabFrame() isSuccess=${result.isSuccess}, exception=${result.exceptionOrNull()}")
-            if (result.isFailure || generation != captureGeneration) {
-                Log.e("CAPTURE_DEBUG", "grabFrame failed or generation changed")
+            try {
+                val result = currentSession.grabFrame()
+                Log.e("CAPTURE_DEBUG", "grabFrame() isSuccess=${result.isSuccess}, exception=${result.exceptionOrNull()}")
+                if (result.isFailure || generation != captureGeneration) {
+                    Log.e("CAPTURE_DEBUG", "grabFrame failed or generation changed")
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        restoreOverlays()
+                        capturing = false
+                        scheduleCaptureRetry(crop, generation)
+                    }
+                    return@launch
+                }
+                
+                val captureResult = result.getOrThrow()
+                val fullBitmap = captureResult.bitmap
+                Log.e("CAPTURE_DEBUG", "Got bitmap: ${fullBitmap.width}x${fullBitmap.height}")
+                val bitmap = cropBitmap(fullBitmap, crop)
+                if (bitmap !== fullBitmap) fullBitmap.recycle()
+
+                val capturedAt = System.currentTimeMillis()
+                val file = File(cacheDir, "capture_$capturedAt.png")
+                FileOutputStream(file).use { output ->
+                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+                }
+                bitmap.recycle()
+                if (!postCrop) {
+                    runCatching {
+                        val vaultDir = File(filesDir, "vault").apply { mkdirs() }
+                        val saved = File(vaultDir, "capture_$capturedAt.png")
+                        file.copyTo(saved, overwrite = true)
+                        scope.launch {
+                            vault.add(
+                                VaultItem(
+                                    id = "capture_$capturedAt",
+                                    uri = "file://${saved.absolutePath}",
+                                    title = "Capture " + SimpleDateFormat(
+                                        "MMM d, HH:mm",
+                                        Locale.getDefault(),
+                                    ).format(Date(capturedAt)),
+                                    kind = VaultKind.Image,
+                                    createdAtEpochMs = capturedAt,
+                                ),
+                            )
+                        }
+                    }
+                }
+
+                Log.e("CAPTURE_DEBUG", "Launching UI activity")
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                    restoreOverlays()
-                    capturing = false
-                    scheduleCaptureRetry(crop, generation)
-                }
-                return@launch
-            }
-            
-            val captureResult = result.getOrThrow()
-            val fullBitmap = captureResult.bitmap
-            Log.e("CAPTURE_DEBUG", "Got bitmap: ${fullBitmap.width}x${fullBitmap.height}")
-            val bitmap = cropBitmap(fullBitmap, crop)
-            if (bitmap !== fullBitmap) fullBitmap.recycle()
+                    captureRetries = 0
+                    val mode = pendingWordMode
+                        ?: CapturePreferences.wordCaptureMode(this@CaptureSessionService).takeUnless { it == WordCaptureMode.Ask }
+                        ?: WordCaptureMode.GuidedLines
 
-            val capturedAt = System.currentTimeMillis()
-            val file = File(cacheDir, "capture_$capturedAt.png")
-            FileOutputStream(file).use { output ->
-                bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
-            }
-            bitmap.recycle()
-            if (!postCrop) {
-                runCatching {
-                    val vaultDir = File(filesDir, "vault").apply { mkdirs() }
-                    val saved = File(vaultDir, "capture_$capturedAt.png")
-                    file.copyTo(saved, overwrite = true)
-                    scope.launch {
-                        vault.add(
-                            VaultItem(
-                                id = "capture_$capturedAt",
-                                uri = "file://${saved.absolutePath}",
-                                title = "Capture " + SimpleDateFormat(
-                                    "MMM d, HH:mm",
-                                    Locale.getDefault(),
-                                ).format(Date(capturedAt)),
-                                kind = VaultKind.Image,
-                                createdAtEpochMs = capturedAt,
-                            ),
-                        )
+                    if (mode.isSmart) {
+                        val intent = SmartCaptureActivity.intent(this@CaptureSessionService, file.absolutePath, mode.storage)
+                            .addFlags(CaptureLaunch.intentFlags)
+                        CaptureLaunch.logLaunch("SmartCaptureActivity", this@CaptureSessionService)
+                        startActivity(intent)
+                    } else {
+                        val imageIntent = CaptureActivity.imageIntent(this@CaptureSessionService, file.absolutePath, mode)
+                            .addFlags(CaptureLaunch.intentFlags)
+                        if (postCrop) {
+                            imageIntent.putExtra(CaptureActivity.EXTRA_CROP_AFTER_CAPTURE, true)
+                        }
+                        CaptureLaunch.logLaunch("CaptureActivity", this@CaptureSessionService)
+                        startActivity(imageIntent)
                     }
                 }
-            }
-
-            Log.e("CAPTURE_DEBUG", "Launching UI activity")
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                captureRetries = 0
-                val mode = pendingWordMode
-                    ?: CapturePreferences.wordCaptureMode(this@CaptureSessionService).takeUnless { it == WordCaptureMode.Ask }
-                    ?: WordCaptureMode.GuidedLines
-
-                if (mode.isSmart) {
-                    val intent = SmartCaptureActivity.intent(this@CaptureSessionService, file.absolutePath, mode.storage)
-                        .addFlags(CaptureLaunch.intentFlags)
-                    CaptureLaunch.logLaunch("SmartCaptureActivity", this@CaptureSessionService)
-                    startActivity(intent)
-                } else {
-                    val imageIntent = CaptureActivity.imageIntent(this@CaptureSessionService, file.absolutePath, mode)
-                        .addFlags(CaptureLaunch.intentFlags)
-                    if (postCrop) {
-                        imageIntent.putExtra(CaptureActivity.EXTRA_CROP_AFTER_CAPTURE, true)
-                    }
-                    CaptureLaunch.logLaunch("CaptureActivity", this@CaptureSessionService)
-                    startActivity(imageIntent)
-                }
+            } finally {
+                // ALWAYS reset capturing flag, even if exception is thrown
+                capturing = false
+                Log.e("CAPTURE_DEBUG", "Capturing flag reset to false in finally")
             }
         }
     }
