@@ -192,6 +192,7 @@ fun SmartDefinitionPanel(
     panelVisible: Boolean,
     onDismiss: () -> Unit,
     onSave: (String, String?, String?, String?, String?, List<String>, List<String>, String?, String?, app.reelvocab.core.domain.model.WordClass?) -> Unit,
+    onSaveAndClose: ((String, String?, String?, String?, String?, List<String>, List<String>, String?, String?, app.reelvocab.core.domain.model.WordClass?) -> Unit)? = null,
     onLookup: suspend (String, String) -> Enrichment?,
     onTranslate: suspend (String, String, String) -> app.reelvocab.core.domain.model.TranslationResult?,
 ) {
@@ -701,19 +702,35 @@ fun SmartDefinitionPanel(
                 onClick = {
                     val combinedDefinition = lookupUiState.definitions.joinToString("\n") { "${it.number}. ${it.definition}" }
                     val firstExample = lookupUiState.examples.values.flatten().firstOrNull()
-                    onSave(
-                        text,
-                        combinedDefinition.ifBlank { null },
-                        transState.translation.ifBlank { null },
-                        lookupUiState.text, // headword from AI
-                        firstExample,
-                        lookupUiState.synonyms,
-                        lookupUiState.antonyms,
-                        selectedWords.firstOrNull()?.line, // context line
-                        lookupUiState.ipa,
-                        lookupUiState.wordClass
-                    )
-                    onDismiss()
+                    
+                    if (onSaveAndClose != null) {
+                        onSaveAndClose(
+                            text,
+                            combinedDefinition.ifBlank { null },
+                            transState.translation.ifBlank { null },
+                            lookupUiState.text, // headword from AI
+                            firstExample,
+                            lookupUiState.synonyms,
+                            lookupUiState.antonyms,
+                            selectedWords.firstOrNull()?.line, // context line
+                            lookupUiState.ipa,
+                            lookupUiState.wordClass
+                        )
+                    } else {
+                        onSave(
+                            text,
+                            combinedDefinition.ifBlank { null },
+                            transState.translation.ifBlank { null },
+                            lookupUiState.text, // headword from AI
+                            firstExample,
+                            lookupUiState.synonyms,
+                            lookupUiState.antonyms,
+                            selectedWords.firstOrNull()?.line, // context line
+                            lookupUiState.ipa,
+                            lookupUiState.wordClass
+                        )
+                        onDismiss()
+                    }
                     controller.reset()
                 },
                 enabled = text.isNotBlank(),

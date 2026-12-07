@@ -234,7 +234,7 @@ class SmartCaptureActivity : ComponentActivity() {
                         SmartDefinitionPanel(
                             selectedWords = selectedWords,
                             panelVisible = panelVisible,
-                            onDismiss = { 
+onDismiss = { 
                                 panelVisible = false
                                 if (!isSmartOk) {
                                     viewModel.dismissSelection()
@@ -242,7 +242,8 @@ class SmartCaptureActivity : ComponentActivity() {
                                     viewModel.dismissMultiSelection()
                                 }
                             },
-onSave = { 
+                            onSave = { _, _, _, _, _, _, _, _, _, _ -> },
+                            onSaveAndClose = { 
                             editedText: String, 
                             editedDefinition: String?, 
                             translation: String?,
@@ -269,7 +270,7 @@ onSave = {
                                     sourceTitle = "Smart Capture",
                                     timestampMs = System.currentTimeMillis(),
                                 ) {
-                                    // Don't finish - panel will handle closing
+                                    finish()
                                 }
                             } else {
                                 val word = selectedWords.firstOrNull() ?: return@SmartDefinitionPanel
@@ -282,14 +283,13 @@ onSave = {
                                     example = example,
                                     synonyms = synonyms,
                                     antonyms = antonyms,
-                                    contextLine = contextLine ?: word.line,
+                                    contextLine = contextLine,
                                     ipa = ipa,
                                     wordClass = wordClass,
                                     sourceTitle = "Smart Capture",
                                     timestampMs = System.currentTimeMillis(),
-                                ) {
-                                    // Don't finish - panel will handle closing
-                                }
+                                )
+                                finish()
                             }
                         },
                              onLookup = viewModel::enrichSafely,
