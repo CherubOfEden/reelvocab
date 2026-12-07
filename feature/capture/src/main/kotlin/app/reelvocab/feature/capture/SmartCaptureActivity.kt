@@ -96,7 +96,7 @@ class SmartCaptureActivity : ComponentActivity() {
                 return
             }
             
-            val msg = "Bitmap: ${bitmap.width}x${bitmap.height} | Screen: ${displayWidth}x${displayHeight} | Requested Orientation: sensorLandscape"
+            val msg = "Bitmap: ${bitmap.width}x${bitmap.height} | Screen: ${displayWidth}x${displayHeight} | Requested Orientation: unspecified"
             Log.e("DIAG_W3", msg)
             DiagLog.log("DIAG_W3: $msg")
             
@@ -114,7 +114,8 @@ class SmartCaptureActivity : ComponentActivity() {
             WindowCompat.setDecorFitsSystemWindows(window, false)
             val insetsController = WindowInsetsControllerCompat(window, window.decorView).apply {
                 hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
-                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                // Use SHOW_BARS_BY_SWIPE to allow hiding even with swipe gestures
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_BARS_BY_SWIPE
             }
             insetsController.isAppearanceLightStatusBars = false
             insetsController.isAppearanceLightNavigationBars = false

@@ -132,6 +132,12 @@ class CaptureActivity : ComponentActivity() {
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
         )
         
+        // Also hide bars via insetsController
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_BARS_BY_SWIPE
+        }
+        
         val imagePath = intent.getStringExtra(EXTRA_IMAGE_PATH)
         if (imagePath != null) {
             showCapture(imagePath)
@@ -268,6 +274,7 @@ class CaptureActivity : ComponentActivity() {
         window.isNavigationBarContrastEnforced = false
         val insetsController = WindowCompat.getInsetsController(window, window.decorView).apply {
             hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_BARS_BY_SWIPE
         }
         if (CaptureSessionService.isRunning) {
             CaptureSessionService.cropOverlayStarted(this, isRecording = isRecordingModeCrop)
@@ -448,6 +455,12 @@ class CaptureActivity : ComponentActivity() {
             WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
         )
+        
+        // Also hide bars via insetsController
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_BARS_BY_SWIPE
+        }
         
         imageCropHidesOverlays = intent.getBooleanExtra(EXTRA_CROP_AFTER_CAPTURE, false)
         val captureMode = WordCaptureMode.fromStorage(
