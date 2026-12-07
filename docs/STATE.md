@@ -6,7 +6,8 @@
 - W4: implemented, needs phone test - PR #12, headSha=7d8a49a
 - W5: implemented, needs phone test
 - F1: implemented, needs phone test - PR #12, headSha=8aac9c9
-- F2: implemented, needs phone test - PR #12, headSha=59b5585
+- F2: implemented, needs phone test - PR #12, headSha=2275dfa
+- F4: implemented, needs phone test - PR #12, headSha=e75021f
 - S2: pending
 - S3: pending
 - S4: pending
