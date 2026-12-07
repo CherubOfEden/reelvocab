@@ -574,26 +574,24 @@ class CaptureSessionService : Service() {
     }
 
     private fun requestWordCapture(mode: WordCaptureMode? = null) {
-        Log.e("CAPTURE_DEBUG", "requestWordCapture called, mode=$mode, session=$session")
+        Log.e("CAPTURE_DEBUG", "requestWordCapture called, mode=$mode, session=$session, valid=${session?.isProjectionValid()}")
         removeModeMenu()
         pendingWordMode = mode ?: CapturePreferences.wordCaptureMode(this)
             .takeUnless { it == WordCaptureMode.Ask }
             ?: WordCaptureMode.GuidedLines
         when {
-            session != null -> {
-                Log.e("CAPTURE_DEBUG", "session already exists, calling captureFrame()")
+            session != null && session?.isProjectionValid() == true -> {
+                Log.e("CAPTURE_DEBUG", "session valid, calling captureFrame()")
                 captureFrame()
             }
-            projection != null -> captureFrame()
-            MediaProjectionTokenHolder.hasToken() -> {
-                Log.e("CAPTURE_DEBUG", "requestWordCapture(): calling startSession with captureImmediately=true")
-                startSession(
-                    MediaProjectionTokenHolder.resultCode,
-                    MediaProjectionTokenHolder.data!!,
-                    captureImmediately = true
-                )
+            else -> {
+                // Session is null or invalid - this shouldn't happen in normal flow
+                // If we reach here, the session's MediaProjection was somehow stopped
+                DiagLog.log("requestWordCapture: session invalid, checking if we can recover")
+                Log.e("CAPTURE_DEBUG", "Session invalid or null, cannot recover - showing error")
+                Toast.makeText(this, "Screen capture unavailable. Tap bubble to restart.", Toast.LENGTH_LONG).show()
+                restoreOverlays()
             }
-            else -> launchConsent()
         }
     }
 
@@ -843,40 +841,13 @@ class CaptureSessionService : Service() {
         
         val currentSession = session
         if (currentSession == null || !currentSession.isProjectionValid()) {
-            Log.e("CAPTURE_DEBUG", "No session or invalid projection! session=$currentSession")
-            if (MediaProjectionTokenHolder.hasToken()) {
-                Log.e("CAPTURE_DEBUG", "Token found, re-initializing projection")
-                val manager = getSystemService(MediaProjectionManager::class.java)
-                val created = runCatching {
-                    manager.getMediaProjection(MediaProjectionTokenHolder.resultCode, MediaProjectionTokenHolder.data!!)
-                }.getOrNull()
-                if (created != null) {
-                    if (currentSession != null) {
-                        currentSession.initializeFromProjection(created, "reinitialize")
-                    } else {
-                        // Re-create session
-                        session = app.reelvocab.feature.capture.session.CaptureSession(
-                            context = this,
-                            scope = scope,
-                            listener = sessionListener,
-                            permissionPolicy = CapturePreferences.permissionPolicy(this),
-                        ).apply {
-                            initializeFromProjection(created, "recreate")
-                        }
-                    }
-                } else {
-                    if (projection != null) releaseProjection()
-                    pendingCapture = PendingCapture(crop, delayMs)
-                    launchConsent()
-                    return
-                }
-            } else {
-                if (projection != null) releaseProjection()
-                pendingCapture = PendingCapture(crop, delayMs)
-                launchConsent()
-                return
-            }
+            Log.e("CAPTURE_DEBUG", "No valid session for capture!")
+            DiagLog.log("CAPTURE_DEBUG: No valid session, cannot capture")
+            restoreOverlays()
+            Toast.makeText(this, "Screen capture unavailable", Toast.LENGTH_SHORT).show()
+            return
         }
+        
         pendingCapture = null
         Log.e("CAPTURE_DEBUG", "Session found, calling captureFrameNow")
         if (captureRetries > MAX_CAPTURE_RETRIES) {
