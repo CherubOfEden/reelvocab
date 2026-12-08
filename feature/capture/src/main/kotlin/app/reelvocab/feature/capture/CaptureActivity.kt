@@ -94,10 +94,9 @@ class CaptureActivity : ComponentActivity() {
         }
 
         if (result.resultCode == RESULT_OK && data != null) {
-            // Fresh recording flow: permission granted
+            // Fresh recording consent granted. Pass it straight to the recorder via the
+            // start intent; do not stash it in the shared token holder.
             awaitRecordingResult = false
-            // Store the permission data for RecordingService to use (via MediaProjectionTokenHolder)
-            MediaProjectionTokenHolder.set(result.resultCode, data)
             startRecordingService(result.resultCode, data, selectedAudioSource)
         } else if (awaitRecordingResult) {
             // User denied recording permission or this was a fresh recording attempt
@@ -388,6 +387,12 @@ class CaptureActivity : ComponentActivity() {
             return
         }
         
+        // Microphone-only audio needs no screen capture; start it directly.
+        if (mode == MODE_AUDIO && source == AudioSourceMode.Microphone) {
+            startRecordingService(0, null, source)
+            return
+        }
+
         // Request FRESH screen capture permission (bypasses any stale session)
         awaitRecordingResult = true
         awaitingExternalResult = true

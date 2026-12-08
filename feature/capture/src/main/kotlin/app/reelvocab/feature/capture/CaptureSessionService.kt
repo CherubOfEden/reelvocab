@@ -671,6 +671,9 @@ class CaptureSessionService : Service() {
 
     private fun openRecorder(mode: String) {
         removeModeMenu()
+        // Drop the word-capture projection before the recorder obtains its own fresh
+        // consent, so the two flows never hold a MediaProjection at the same time.
+        releaseProjection()
         val intent = CaptureActivity.recordIntent(
             context = this,
             mode = mode,

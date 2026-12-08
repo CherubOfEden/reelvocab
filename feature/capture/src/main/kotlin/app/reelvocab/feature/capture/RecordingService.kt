@@ -144,46 +144,22 @@ class RecordingService : Service() {
                 }
                 val sourceLaunch = CaptureLaunchSource.fromStorage(intent.getStringExtra(EXTRA_LAUNCH_SOURCE))
                 val crop = intent.readCropRect()
-                // Get resultCode from intent (or token holder as fallback)
-                // Use MediaProjectionTokenHolder as fallback if intent extra is null (IPC survival issue)
-                // When intent extras are lost due to IPC, the MediaProjectionTokenHolder stores
-                // both resultCode and data Intent to ensure projection works correctly
+                // The recorder obtains its own projection from the fresh consent passed in the
+                // start intent. It never reads or clears the shared MediaProjectionTokenHolder,
+                // so a word-capture session can no longer consume the recording's consent.
                 val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0)
-                val data = if (needsProjection && intentData == null) {
-                    val tokenData = MediaProjectionTokenHolder.data
-                    val tokenCode = MediaProjectionTokenHolder.resultCode
-                    if (tokenData != null && tokenCode != 0) {
-                        Log.d("RecordingService", "Using MediaProjectionTokenHolder fallback for projection data")
-                        // Use token holder data, but keep intent resultCode if it's valid
-                        tokenData
-                    } else {
-                        null
-                    }
-                } else {
-                    intentData
-                }
-                // If resultCode is 0 but we have data from token holder, use token holder's resultCode
-                val finalResultCode = if (needsProjection && resultCode == 0) {
-                    val tokenCode = MediaProjectionTokenHolder.resultCode
-                    if (tokenCode != 0) {
-                        Log.d("RecordingService", "Using MediaProjectionTokenHolder resultCode as fallback")
-                        tokenCode
-                    } else {
-                        0
-                    }
-                } else {
-                    resultCode
-                }
-                if (needsProjection && data == null) {
-                    DiagLog.log("RecordingService onStartCommand: missing projection data")
-                    Log.e("RecordingService", "Missing projection token for recording")
-                    Toast.makeText(this, R.string.recording_session_lost, Toast.LENGTH_LONG).show()
+                val data = intentData
+                val projectionRequired = mode == CaptureActivity.MODE_VIDEO
+                DiagLog.log("RS onStartCommand: mode=$mode resultCode=$resultCode dataNull=${data == null} projectionRequired=$projectionRequired")
+                if (projectionRequired && data == null) {
+                    DiagLog.log("RS FAIL step=onStartCommand reason=missing projection data")
+                    Toast.makeText(this, R.string.recording_permission_refused, Toast.LENGTH_LONG).show()
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
                     return START_NOT_STICKY
                 }
                 startRecording(
-                    resultCode = finalResultCode,
+                    resultCode = resultCode,
                     data = data,
                     mode = mode,
                     requestedSource = source,
@@ -261,7 +237,7 @@ class RecordingService : Service() {
             return
         }
 
-        val usesProjection = data != null
+        val usesProjection = data != null && resultCode != 0
         if (kind == RecordingKind.Video && !usesProjection) {
             showToast(R.string.recording_permission_refused)
             finishService()
@@ -269,45 +245,39 @@ class RecordingService : Service() {
         }
 
         if (CaptureSessionService.isRunning) {
+            // Release the word-capture session's projection synchronously (same process)
+            // so it does not hold a second active MediaProjection while we record.
             CaptureSessionService.recordingStarted(this)
         }
 
         launchSource = startFrom
-        
-        // Get projection from MediaProjectionTokenHolder (set by CaptureActivity before starting service)
-        // This avoids IPC issues with passing Intent extras
+
+        // Obtain the projection from the fresh consent passed in this start intent.
+        // This is the single owner of the recording's projection; the shared token
+        // holder is never read or cleared here.
+        val needsProjection = kind == RecordingKind.Video
         var projection: MediaProjection? = null
-        val tokenData = MediaProjectionTokenHolder.data
-        val tokenCode = MediaProjectionTokenHolder.resultCode
-        if (tokenData != null && tokenCode != 0) {
+        if (usesProjection && data != null) {
             val manager = getSystemService(MediaProjectionManager::class.java)
-            projection = runCatching { manager.getMediaProjection(tokenCode, tokenData) }.getOrNull()
+            projection = runCatching { manager.getMediaProjection(resultCode, data) }.getOrNull()
             projection?.registerCallback(
                 object : MediaProjection.Callback() {
                     override fun onStop() {
-                        MediaProjectionTokenHolder.clear()
-                        handler.post { stopRecording() }
+                        handler.post { if (!stoppingRecording) stopRecording() }
                     }
                 },
                 handler,
             )
+            DiagLog.log("RS getMediaProjection: source=intent result=${projection != null}")
+        } else {
+            DiagLog.log("RS getMediaProjection: source=none result=false")
         }
-        
-        // Reset the token holder after we've read it to prevent stale token usage
-        MediaProjectionTokenHolder.clear()
 
-        val needsProjection = kind == RecordingKind.Video
         if (kind == RecordingKind.Video && projection == null) {
-            // Try to get projection from the intent data as a fallback
-            if (data != null) {
-                val manager = getSystemService(MediaProjectionManager::class.java)
-                projection = runCatching { manager.getMediaProjection(resultCode, data) }.getOrNull()
-            }
-            if (projection == null) {
-                showToast(R.string.recording_session_lost)
-                finishService()
-                return
-            }
+            DiagLog.log("RS FAIL step=getMediaProjection reason=null for video")
+            showToast(R.string.recording_permission_refused)
+            finishService()
+            return
         }
 
         try {
@@ -522,11 +492,9 @@ class RecordingService : Service() {
             val stopped = runCatching { engine.stop() }.getOrDefault(false)
             runCatching { projection?.stop() }
             if (stopped && file != null && file.length() > 0L && kind != null) {
-                // FIX A1: Save the full video TO THE LIBRARY FIRST
-                // This ensures the recording is saved even if crop fails/crashes
-                if (kind == RecordingKind.Video) {
-                    saveRecording(file, null, startedAt, title, kind)
-                }
+                // Save the recording to the library first (both video and audio).
+                // This ensures the file is saved even if crop post-processing fails.
+                saveRecording(file, null, startedAt, title, kind)
 
                 // For video with crop, we need to post-process
                 if (kind == RecordingKind.Video && crop != null && crop.isNotFull()) {
@@ -658,11 +626,19 @@ class RecordingService : Service() {
                         }
                     }
                 } else {
-                    // Already saved above (audio or video without crop)
+                    // Already saved above (audio or video without crop). Always reset
+                    // state and stop the service so the next recording can start.
                     activeCrop = null
+                    recordingActive = false
+                    stoppingRecording = false
+                    finishService()
                 }
             } else {
                 runCatching { file?.delete() }
+                activeCrop = null
+                recordingActive = false
+                stoppingRecording = false
+                finishService()
             }
         }
     }
