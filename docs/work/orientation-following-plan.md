@@ -97,7 +97,32 @@ Recommendation:
 - If "full-screen at BOTH orientations, seamless, one file" is mandatory -> Option B is the only route, scoped as a separate R&D slice, with explicit compatibility caveats and longer save time. Not a small change; requires custom segmented encode + stitching; may be rejected by some players.
 - Otherwise keep Option A (upright letterbox); choose canvas = square of the long side so each orientation fills at least one dimension fully (less "tiny" than a portrait-only canvas).
 
-Decision: pending owner choice between A (ship-safe) and B (full-screen, higher risk).
+## "Flash full-screen then revert" observation
+Owner saw the other orientation briefly fill the screen during rotation, then snap back to the
+starting orientation. Verified in code: there is NO resize logic in the recording path
+(`grep` finds no `virtualDisplay.resize` / `onConfigurationChanged` in capture recording). The
+VirtualDisplay is created once with `VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR` at a fixed size
+(`RecordingEngine.kt:204-227`). The "flash" is a system-compositor transient during rotation,
+not a fixable in-app bug, and it cannot be held to make full-screen switching persistent within a
+fixed-resolution file.
+
+Decision (engineering call): Do NOT implement variable-resolution single-file switching.
+- Reliably producing "full portrait then full landscape" in ONE seamless video needs the file's
+  resolution to change mid-stream. Android's standard sink (MediaCodec + MediaMuxer/MP4) fixes a
+  track's dimensions at addTrack and cannot change them; doing it properly needs a native
+  stitching/remux library (ffmpeg/mp4parser) plus a player that tolerates mid-file size changes.
+  That is a large, risky dependency and would jeopardize the now-stable recording, with no
+  guarantee the Samsung gallery plays it smoothly.
+- The only native-only way to get full-screen in EACH orientation is segmented recording: finalize
+  a full-size clip at each orientation and start a new one on rotation -> each clip is full-screen
+  but it is multiple files/parts (or a playlist), not one seamless file.
+- Fixed-canvas letterbox (Option A) is the reliable ceiling, but it does NOT meet "full-screen in
+  both" because one fixed aspect always bars the other when played on the phone.
+
+Recommendation: keep the current upright behavior (no sideways content). If full-screen-per-
+orientation is required, scope a separate R&D slice using a native remux/stitch library (B), or a
+segmented "one recording, multiple full-size parts" UX. S10 full-screen-as-single-file: not
+feasible with standard Android APIs; not recommended in this slice.
 
 ## Test card (phone, after implementation)
 1. Build label verified in Settings.
