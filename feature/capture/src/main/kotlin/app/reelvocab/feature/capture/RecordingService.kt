@@ -41,6 +41,7 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.Transformer
 import dagger.hilt.android.AndroidEntryPoint
 import android.net.Uri
+import app.reelvocab.core.common.DiagLog
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
