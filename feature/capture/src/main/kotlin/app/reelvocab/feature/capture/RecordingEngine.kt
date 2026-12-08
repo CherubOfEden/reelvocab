@@ -378,12 +378,15 @@ class MediaRecordingEngine(
             .setAudioFormat(audioFormat)
             .setBufferSizeInBytes(bufferSize)
         if (playback) {
-            val capture = AudioPlaybackCaptureConfiguration.Builder(projection!!)
-                .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
-                .addMatchingUsage(AudioAttributes.USAGE_GAME)
-                .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
-                .build()
-            builder.setAudioPlaybackCaptureConfig(capture)
+            // Safe because we checked projection != null above
+            projection?.let { proj ->
+                val capture = AudioPlaybackCaptureConfiguration.Builder(proj)
+                    .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
+                    .addMatchingUsage(AudioAttributes.USAGE_GAME)
+                    .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
+                    .build()
+                builder.setAudioPlaybackCaptureConfig(capture)
+            } ?: return null
         } else {
             builder.setAudioSource(MediaRecorder.AudioSource.MIC)
         }

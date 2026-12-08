@@ -86,6 +86,20 @@ class RecordingService : Service() {
     private var countdownRemaining = 0
     private var countdownEngine: MediaRecordingEngine? = null
 
+    private var wakeLock: android.os.PowerManager.WakeLock? = null
+
+    private fun acquireWakeLock() {
+        if (wakeLock == null) {
+            val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+            wakeLock = pm.newWakeLock(android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK or android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP, "ReelVocab:RecordingService")
+        }
+        wakeLock?.acquire(10 * 60 * 1000L) // 10 minutes
+    }
+
+    private fun releaseWakeLock() {
+        wakeLock?.takeIf { it.isHeld }?.release()
+    }
+
     private val countdownRunnable = object : Runnable {
         override fun run() {
             val engine = countdownEngine ?: return
@@ -375,10 +389,12 @@ class RecordingService : Service() {
         if (stoppingRecording) return
         segmentStartRealtime = android.os.SystemClock.elapsedRealtime()
         isRecordingRunning = true
+        acquireWakeLock()
         try {
             engine.start()
         } catch (error: Throwable) {
             cancelCountdown()
+            releaseWakeLock()
             runCatching { recordingProjection?.stop() }
             runCatching { recordingFile?.delete() }
             clearRecordingState()
@@ -637,6 +653,7 @@ class RecordingService : Service() {
     }
 
     private fun finishService() {
+        releaseWakeLock()
         cancelCountdown()
         resetBubble()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
