@@ -13,11 +13,22 @@ object DiagLog {
     private val formatter = DateTimeFormatter.ofPattern("HH:mm:ss.SSS")
     private var logFile: File? = null
     private val executor = Executors.newSingleThreadExecutor()
-    private const val MAX_FILE_SIZE = 1024 * 1024 // 1 MB
-    private const val ROTATE_SIZE = 512 * 1024 // 500 KB
+    private const val MAX_FILE_SIZE = 200 * 1024 // 200 KB
+    private const val ROTATE_SIZE = 150 * 1024 // 150 KB
 
     fun init(context: Context) {
         logFile = File(context.filesDir, "diag.log")
+        checkPreviousCrash(context)
+    }
+
+    private fun checkPreviousCrash(context: Context) {
+        val files = context.filesDir.listFiles { _, name -> name.startsWith("crash_") }
+        files?.forEach { file ->
+            log("Previous crash detected: ${file.name}")
+            file.useLines { lines ->
+                lines.take(6).forEach { log("  $it") }
+            }
+        }
     }
 
     @Synchronized
