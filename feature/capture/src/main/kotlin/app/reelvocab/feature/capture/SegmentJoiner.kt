@@ -70,7 +70,7 @@ internal object SegmentJoiner {
         items: List<EditedMediaItem>,
         outputFile: File,
     ): Boolean {
-        val sequence = EditedMediaItemSequence.withAudioAndVideoFrom(items)
+        val sequence = EditedMediaItemSequence.Builder(items).build()
         val composition = Composition.Builder(listOf(sequence)).build()
 
         val thread = HandlerThread("rv-join").apply { start() }
