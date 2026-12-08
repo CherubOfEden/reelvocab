@@ -103,6 +103,7 @@ class CaptureActivity : ComponentActivity() {
             // getMediaProjection() here throws unless a MEDIA_PROJECTION FGS is already
             // running — so wait for RecordingService.foregroundReady first.
             awaitRecordingResult = false
+            RecordingService.prepare(this)
             createProjectionAndStart(result.resultCode, data)
         } else if (awaitRecordingResult) {
             // User denied recording permission; tear down the prepared foreground service.
@@ -440,11 +441,10 @@ class CaptureActivity : ComponentActivity() {
 
     private var awaitRecordingResult = false
 
-    // Starts the MEDIA_PROJECTION foreground service first, then shows the consent
-    // dialog. The result handler waits for foregroundReady before calling
-    // getMediaProjection(), which Android 14+ rejects without such a running FGS.
+    // Starts the MEDIA_PROJECTION foreground service (after consent) and then the caller
+    // waits for foregroundReady before calling getMediaProjection(), which the platform
+    // rejects unless such a running FGS exists.
     private fun launchRecordingConsent() {
-        RecordingService.prepare(this)
         awaitRecordingResult = true
         awaitingExternalResult = true
         consentLaunchTimeMs = SystemClock.elapsedRealtime()

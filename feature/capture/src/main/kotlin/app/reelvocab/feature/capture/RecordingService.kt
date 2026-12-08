@@ -126,11 +126,12 @@ class RecordingService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_PREPARE -> {
-                // Start a foreground service of type MEDIA_PROJECTION *before* the
-                // screen-capture consent is requested. On Android 14+ getMediaProjection()
-                // throws SecurityException unless such an FGS is already running, so the
-                // Activity waits for foregroundReady before creating the projection.
-                val notificationType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                // Start a foreground service of type MEDIA_PROJECTION *before* creating the
+                // MediaProjection. The platform (and this device) only allow
+                // getMediaProjection() when the app already has an FGS whose type includes
+                // FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION. CaptureSessionService does this
+                // unconditionally, so mirror that here instead of gating on SDK 34+.
+                val notificationType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
                 } else {
                     0
@@ -144,7 +145,7 @@ class RecordingService : Service() {
                     )
                 }
                 foregroundReady = prepared.isSuccess
-                DiagLog.log("RS prepare: media-projection FGS ready=${prepared.isSuccess} type=$notificationType ex=${prepared.exceptionOrNull()?.javaClass?.simpleName}: ${prepared.exceptionOrNull()?.message}")
+                DiagLog.log("RS prepare: media-projection FGS ready=${prepared.isSuccess} type=$notificationType sdk=${Build.VERSION.SDK_INT} ex=${prepared.exceptionOrNull()?.javaClass?.simpleName}: ${prepared.exceptionOrNull()?.message}")
             }
 
             ACTION_START_RECORDING -> {
@@ -152,7 +153,7 @@ class RecordingService : Service() {
                 val mode = intent.getStringExtra(EXTRA_RECORD_MODE) ?: CaptureActivity.MODE_AUDIO
                 val source = AudioSourceMode.fromStorage(intent.getStringExtra(EXTRA_AUDIO_SOURCE))
                 val needsProjection = mode == CaptureActivity.MODE_VIDEO || source != AudioSourceMode.Microphone
-                val notificationType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                val notificationType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     if (needsProjection) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0
                 } else 0
                 ServiceCompat.startForeground(this, NOTIFICATION_ID, buildRecordingNotification(if (mode == CaptureActivity.MODE_VIDEO) RecordingKind.Video else RecordingKind.Audio), notificationType)
@@ -731,7 +732,7 @@ class RecordingService : Service() {
         hasMic: Boolean,
     ) {
         var type = 0
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             if (usesProjection) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
             if (hasMic) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
         }
@@ -973,7 +974,8 @@ class RecordingService : Service() {
         @Volatile var foregroundReady: Boolean = false
 
         fun prepare(context: Context) {
-            DiagLog.log("RS.prepare: starting media-projection FGS before consent")
+            DiagLog.log("RS.prepare: starting media-projection FGS before getMediaProjection")
+            foregroundReady = false
             val intent = Intent(context, RecordingService::class.java).setAction(ACTION_PREPARE)
             ContextCompat.startForegroundService(context, intent)
         }
