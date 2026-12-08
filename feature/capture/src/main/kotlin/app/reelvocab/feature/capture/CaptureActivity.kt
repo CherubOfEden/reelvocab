@@ -185,6 +185,7 @@ class CaptureActivity : ComponentActivity() {
 
     override fun onDestroy() {
         Log.e("BUBBLE_DEBUG", "CaptureActivity onDestroy", Throwable())
+        CaptureSessionService.restoreOverlays(this)
         capturedBitmap?.let { image ->
             capturedBitmap = null
             if (!image.isRecycled) image.recycle()
