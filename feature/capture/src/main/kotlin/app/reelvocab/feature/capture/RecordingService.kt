@@ -174,7 +174,7 @@ class RecordingService : Service() {
                 val data = intentData
                 val projectionRequired = mode == CaptureActivity.MODE_VIDEO
                 DiagLog.log("RS onStartCommand: mode=$mode resultCode=$resultCode dataNull=${data == null} projectionRequired=$projectionRequired")
-                if (projectionRequired && data == null && !RecordingProjectionHolder.has()) {
+                if (projectionRequired && data == null && !RecordingProjectionHolder.has() && !RecordingConsentHolder.has()) {
                     DiagLog.log("RS FAIL step=onStartCommand reason=missing projection data")
                     Toast.makeText(this, R.string.recording_permission_refused, Toast.LENGTH_LONG).show()
                     stopForeground(STOP_FOREGROUND_REMOVE)
@@ -272,19 +272,27 @@ class RecordingService : Service() {
 
         launchSource = startFrom
 
-        // Obtain the projection. Prefer the live MediaProjection object created in
-        // CaptureActivity (same process); fall back to creating it from the consent
-        // Intent carried in the start intent.
+        // Obtain the projection. Prefer a live MediaProjection object created in
+        // CaptureActivity (same process); otherwise create it from the consent handed
+        // over through the same-process RecordingConsentHolder (mirrors the working
+        // CaptureSessionService path). The Intent-extra path is a last resort only.
         val needsProjection = kind == RecordingKind.Video
         var projection: MediaProjection? = RecordingProjectionHolder.take()
         if (projection != null) {
             DiagLog.log("RS getMediaProjection: source=activityHolder result=true")
-        } else if (hasConsent && data != null) {
-            val manager = getSystemService(MediaProjectionManager::class.java)
-            projection = runCatching { manager.getMediaProjection(resultCode, data) }.getOrNull()
-            DiagLog.log("RS getMediaProjection: source=intent result=${projection != null}")
         } else {
-            DiagLog.log("RS getMediaProjection: source=none result=false")
+            val consent = RecordingConsentHolder.take()
+            if (consent != null) {
+                val manager = getSystemService(MediaProjectionManager::class.java)
+                projection = runCatching { manager.getMediaProjection(consent.first, consent.second) }.getOrNull()
+                DiagLog.log("RS getMediaProjection: source=consentHolder result=${projection != null}")
+            } else if (hasConsent && data != null) {
+                val manager = getSystemService(MediaProjectionManager::class.java)
+                projection = runCatching { manager.getMediaProjection(resultCode, data) }.getOrNull()
+                DiagLog.log("RS getMediaProjection: source=intent result=${projection != null}")
+            } else {
+                DiagLog.log("RS getMediaProjection: source=none result=false")
+            }
         }
         projection?.registerCallback(
             object : MediaProjection.Callback() {

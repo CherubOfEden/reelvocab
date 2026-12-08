@@ -11,8 +11,6 @@ import android.graphics.RectF
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.view.WindowManager
@@ -96,18 +94,17 @@ class CaptureActivity : ComponentActivity() {
         }
 
         if (result.resultCode == RESULT_OK && data != null) {
-            // Fresh recording consent granted. Create the MediaProjection HERE, where the
-            // consent result was delivered, and hand the live object to RecordingService.
-            // Creating it in the service from a consent Intent that crossed the
-            // startForegroundService() boundary returns null on Android 14+/15, and
-            // getMediaProjection() here throws unless a MEDIA_PROJECTION FGS is already
-            // running — so wait for RecordingService.foregroundReady first.
+            // Fresh recording consent granted. Hand it to RecordingService through the
+            // same-process holder so its getMediaProjection() gets a live binder (an
+            // Intent extra loses it across the startForegroundService() boundary), then
+            // let the service start its MEDIA_PROJECTION FGS and create the projection.
             awaitRecordingResult = false
-            RecordingService.prepare(this)
-            createProjectionAndStart(result.resultCode, data)
+            RecordingConsentHolder.set(result.resultCode, data)
+            DiagLog.log("VIDEO handoff: consent stored in RecordingConsentHolder; service will create projection")
+            startRecordingService(result.resultCode, data, selectedAudioSource)
         } else if (awaitRecordingResult) {
-            // User denied recording permission; tear down the prepared foreground service.
-            RecordingService.stop(this)
+            // User denied recording permission.
+            RecordingConsentHolder.clear()
             RecordingProjectionHolder.clear()
             awaitRecordingResult = false
             Toast.makeText(this, R.string.capture_permission_refused, Toast.LENGTH_LONG).show()
@@ -116,43 +113,12 @@ class CaptureActivity : ComponentActivity() {
             Toast.makeText(this, R.string.recording_internal_fallback, Toast.LENGTH_LONG).show()
             startRecordingService(0, null, AudioSourceMode.Microphone)
         } else {
-            RecordingService.stop(this)
+            RecordingConsentHolder.clear()
             RecordingProjectionHolder.clear()
             Toast.makeText(this, R.string.recording_permission_refused, Toast.LENGTH_LONG)
                 .show()
             finish()
         }
-    }
-
-    private var awaitReadyTries = 0
-
-    // Wait (briefly) for the MEDIA_PROJECTION foreground service to come up, then create
-    // the MediaProjection in the Activity and hand it to RecordingService.
-    private fun createProjectionAndStart(resultCode: Int, data: Intent) {
-        if (!RecordingService.foregroundReady && awaitReadyTries < 60) {
-            awaitReadyTries++
-            if (awaitReadyTries == 1) {
-                DiagLog.log("VIDEO handoff: waiting for media-projection FGS before getMediaProjection")
-            }
-            Handler(Looper.getMainLooper()).postDelayed({ createProjectionAndStart(resultCode, data) }, 50)
-            return
-        }
-        awaitReadyTries = 0
-        var created: android.media.projection.MediaProjection? = null
-        var createError: Throwable? = null
-        try {
-            created = getSystemService(MediaProjectionManager::class.java)
-                .getMediaProjection(resultCode, data)
-        } catch (t: Throwable) {
-            createError = t
-        }
-        if (created != null) {
-            RecordingProjectionHolder.set(created)
-            DiagLog.log("VIDEO handoff: MediaProjection created in Activity (fgsReady=${RecordingService.foregroundReady}) and handed to service")
-        } else {
-            DiagLog.log("VIDEO handoff: Activity getMediaProjection null fgsReady=${RecordingService.foregroundReady} ex=${createError?.javaClass?.simpleName}: ${createError?.message}; service will retry with consent")
-        }
-        startRecordingService(resultCode, data, selectedAudioSource)
     }
 
     private val audioPermission = registerForActivityResult(
