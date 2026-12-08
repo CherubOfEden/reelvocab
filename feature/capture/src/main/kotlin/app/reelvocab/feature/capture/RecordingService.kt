@@ -71,7 +71,7 @@ class RecordingService : Service() {
 
     private val handler = Handler(Looper.getMainLooper())
 
-    private var recordingEngine: MediaRecordingEngine? = null
+    private var recordingEngine: RotationRecordingEngine? = null
     private var cropMask: CropMaskOverlay? = null
     private var activeCrop: android.graphics.RectF? = null
     private var recordingFile: File? = null
@@ -85,7 +85,7 @@ class RecordingService : Service() {
     private var recordingActive = false
     private var recordingPaused = false
     private var countdownRemaining = 0
-    private var countdownEngine: MediaRecordingEngine? = null
+    private var countdownEngine: RotationRecordingEngine? = null
 
     private var wakeLock: android.os.PowerManager.WakeLock? = null
 
@@ -359,7 +359,7 @@ class RecordingService : Service() {
         // Create recording engine with the valid projection
         val engine = try {
             Log.d("CROP", "received crop=$crop")
-            MediaRecordingEngine(
+            RotationRecordingEngine(
                 context = this,
                 kind = kind,
                 projection = projection,
@@ -427,7 +427,7 @@ class RecordingService : Service() {
         beginCountdown(engine)
     }
 
-    private fun beginCountdown(engine: MediaRecordingEngine) {
+    private fun beginCountdown(engine: RotationRecordingEngine) {
         countdownEngine = engine
         countdownRemaining = COUNTDOWN_SECONDS
         updateRecordingNotification(countdown = countdownRemaining)
@@ -444,7 +444,7 @@ class RecordingService : Service() {
     private var segmentStartRealtime = 0L
     private var isRecordingRunning = false
 
-    private fun startEngine(engine: MediaRecordingEngine) {
+    private fun startEngine(engine: RotationRecordingEngine) {
         if (stoppingRecording) return
         segmentStartRealtime = android.os.SystemClock.elapsedRealtime()
         isRecordingRunning = true
