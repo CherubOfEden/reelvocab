@@ -17,3 +17,4 @@
 - S7: cancelled
 - S8: cancelled
 - S9: pending
+- S10: planned - orientation-following video output (start portrait OR landscape, follow later rotations; max-canvas + GL rotate/letterbox). Plan: docs/work/orientation-following-plan.md
