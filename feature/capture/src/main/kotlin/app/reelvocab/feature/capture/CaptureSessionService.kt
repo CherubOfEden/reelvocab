@@ -93,6 +93,7 @@ class CaptureSessionService : Service() {
     private var ghosting = false
     private var pillPosition = Pair(0, 0)
     private var session: app.reelvocab.feature.capture.session.CaptureSession? = null
+    private var pauseBar: View? = null
     private var wakeLock: android.os.PowerManager.WakeLock? = null
 
     private fun acquireWakeLock() {
