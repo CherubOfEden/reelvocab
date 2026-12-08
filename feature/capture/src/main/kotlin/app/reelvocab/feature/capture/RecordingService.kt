@@ -144,11 +144,23 @@ class RecordingService : Service() {
                 }
                 val sourceLaunch = CaptureLaunchSource.fromStorage(intent.getStringExtra(EXTRA_LAUNCH_SOURCE))
                 val crop = intent.readCropRect()
+                // Get resultCode from intent (or token holder as fallback)
                 // Use MediaProjectionTokenHolder as fallback if intent extra is null (IPC survival issue)
-                val data = if (needsProjection && intentData == null) {
-                    val tokenData = MediaProjectionTokenHolder.data
+                // When intent extras are lost due to IPC, the MediaProjectionTokenHolder stores
+                // both resultCode and data Intent to ensure projection works correctly
+                val resultCode = if (needsProjection && intentData == null) {
                     val tokenCode = MediaProjectionTokenHolder.resultCode
-                    if (tokenData != null && tokenCode != 0) tokenData else null
+                    if (tokenCode != 0) {
+                        Log.d("RecordingService", "Using MediaProjectionTokenHolder fallback for projection data")
+                        tokenCode
+                    } else {
+                        0
+                    }
+                } else {
+                    intent.getIntExtra(EXTRA_RESULT_CODE, 0)
+                }
+                val data = if (needsProjection && intentData == null) {
+                    MediaProjectionTokenHolder.data
                 } else {
                     intentData
                 }
@@ -161,7 +173,7 @@ class RecordingService : Service() {
                     return START_NOT_STICKY
                 }
                 startRecording(
-                    resultCode = if (data != null) intent.getIntExtra(EXTRA_RESULT_CODE, 0) else 0,
+                    resultCode = resultCode,
                     data = data,
                     mode = mode,
                     requestedSource = source,
