@@ -94,9 +94,25 @@ class CaptureActivity : ComponentActivity() {
         }
 
         if (result.resultCode == RESULT_OK && data != null) {
-            // Fresh recording consent granted. Pass it straight to the recorder via the
-            // start intent; do not stash it in the shared token holder.
+            // Fresh recording consent granted. Create the MediaProjection HERE, where the
+            // consent result was delivered, and hand the live object to RecordingService.
+            // Creating it in the service from a consent Intent that crossed the
+            // startForegroundService() boundary returns null on Android 14+/15.
             awaitRecordingResult = false
+            var created: android.media.projection.MediaProjection? = null
+            var createError: Throwable? = null
+            try {
+                created = getSystemService(MediaProjectionManager::class.java)
+                    .getMediaProjection(result.resultCode, data)
+            } catch (t: Throwable) {
+                createError = t
+            }
+            if (created != null) {
+                RecordingProjectionHolder.set(created)
+                DiagLog.log("VIDEO handoff: MediaProjection created in Activity and handed to service")
+            } else {
+                DiagLog.log("VIDEO handoff: Activity getMediaProjection null ex=${createError?.javaClass?.simpleName}: ${createError?.message}; service will retry with consent")
+            }
             startRecordingService(result.resultCode, data, selectedAudioSource)
         } else if (awaitRecordingResult) {
             // User denied recording permission or this was a fresh recording attempt

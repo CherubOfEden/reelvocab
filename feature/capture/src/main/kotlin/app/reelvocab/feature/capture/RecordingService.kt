@@ -151,7 +151,7 @@ class RecordingService : Service() {
                 val data = intentData
                 val projectionRequired = mode == CaptureActivity.MODE_VIDEO
                 DiagLog.log("RS onStartCommand: mode=$mode resultCode=$resultCode dataNull=${data == null} projectionRequired=$projectionRequired")
-                if (projectionRequired && data == null) {
+                if (projectionRequired && data == null && !RecordingProjectionHolder.has()) {
                     DiagLog.log("RS FAIL step=onStartCommand reason=missing projection data")
                     Toast.makeText(this, R.string.recording_permission_refused, Toast.LENGTH_LONG).show()
                     stopForeground(STOP_FOREGROUND_REMOVE)
@@ -188,6 +188,7 @@ class RecordingService : Service() {
         runCatching { recordingProjection?.stop() }
         recordingProjection = null
         clearRecordingState()
+        RecordingProjectionHolder.clear()
         resetBubble()
         scope.cancel()
         extractionScope.cancel()
@@ -237,12 +238,7 @@ class RecordingService : Service() {
             return
         }
 
-        val usesProjection = data != null && resultCode != 0
-        if (kind == RecordingKind.Video && !usesProjection) {
-            showToast(R.string.recording_permission_refused)
-            finishService()
-            return
-        }
+        val hasConsent = data != null && resultCode != 0
 
         if (CaptureSessionService.isRunning) {
             // Release the word-capture session's projection synchronously (same process)
@@ -252,26 +248,28 @@ class RecordingService : Service() {
 
         launchSource = startFrom
 
-        // Obtain the projection from the fresh consent passed in this start intent.
-        // This is the single owner of the recording's projection; the shared token
-        // holder is never read or cleared here.
+        // Obtain the projection. Prefer the live MediaProjection object created in
+        // CaptureActivity (same process); fall back to creating it from the consent
+        // Intent carried in the start intent.
         val needsProjection = kind == RecordingKind.Video
-        var projection: MediaProjection? = null
-        if (usesProjection && data != null) {
+        var projection: MediaProjection? = RecordingProjectionHolder.take()
+        if (projection != null) {
+            DiagLog.log("RS getMediaProjection: source=activityHolder result=true")
+        } else if (hasConsent && data != null) {
             val manager = getSystemService(MediaProjectionManager::class.java)
             projection = runCatching { manager.getMediaProjection(resultCode, data) }.getOrNull()
-            projection?.registerCallback(
-                object : MediaProjection.Callback() {
-                    override fun onStop() {
-                        handler.post { if (!stoppingRecording) stopRecording() }
-                    }
-                },
-                handler,
-            )
             DiagLog.log("RS getMediaProjection: source=intent result=${projection != null}")
         } else {
             DiagLog.log("RS getMediaProjection: source=none result=false")
         }
+        projection?.registerCallback(
+            object : MediaProjection.Callback() {
+                override fun onStop() {
+                    handler.post { if (!stoppingRecording) stopRecording() }
+                }
+            },
+            handler,
+        )
 
         if (kind == RecordingKind.Video && projection == null) {
             DiagLog.log("RS FAIL step=getMediaProjection reason=null for video")
