@@ -93,7 +93,19 @@ class CaptureSessionService : Service() {
     private var ghosting = false
     private var pillPosition = Pair(0, 0)
     private var session: app.reelvocab.feature.capture.session.CaptureSession? = null
-    private var pauseBar: View? = null
+    private var wakeLock: android.os.PowerManager.WakeLock? = null
+
+    private fun acquireWakeLock() {
+        if (wakeLock == null) {
+            val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+            wakeLock = pm.newWakeLock(android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK or android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP, "ReelVocab:CaptureService")
+        }
+        wakeLock?.acquire(10 * 60 * 1000L /* 10 minutes */)
+    }
+
+    private fun releaseWakeLock() {
+        wakeLock?.takeIf { it.isHeld }?.release()
+    }
 
     private fun setGhostMode(enabled: Boolean) {
         val view = pill ?: return
