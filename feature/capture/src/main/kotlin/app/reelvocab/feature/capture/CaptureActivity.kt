@@ -411,6 +411,11 @@ class CaptureActivity : ComponentActivity() {
     // waits for foregroundReady before calling getMediaProjection(), which the platform
     // rejects unless such a running FGS exists.
     private fun launchRecordingConsent() {
+        // Release any live word-capture projection now, so it is fully stopped by the time
+        // the service creates the recording projection. Doing it at consent time (rather
+        // than inside the service) gives the async onStop time to land and avoids the race
+        // that made the first recording attempt fail after using word capture.
+        CaptureSessionService.releaseProjectionForRecording()
         awaitRecordingResult = true
         awaitingExternalResult = true
         consentLaunchTimeMs = SystemClock.elapsedRealtime()

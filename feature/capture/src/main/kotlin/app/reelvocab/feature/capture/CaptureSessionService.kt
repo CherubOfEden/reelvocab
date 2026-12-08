@@ -1297,6 +1297,19 @@ class CaptureSessionService : Service() {
             }
         }
 
+        /**
+         * Release the word-capture projection as soon as a recording consent flow begins,
+         * well before RecordingService creates its own MediaProjection. Stopping the word
+         * projection and creating the recording projection back-to-back races with the
+         * asynchronous onStop, which invalidates the new projection (recording then only
+         * works on the second attempt). Detaching early during the consent dialog avoids it.
+         */
+        fun releaseProjectionForRecording() {
+            val instance = activeInstance ?: return
+            DiagLog.log("CSP: detach word projection early for recording")
+            instance.detachForRecording()
+        }
+
         fun recordingStopped(context: Context) {
             context.startService(
                 Intent(context, CaptureSessionService::class.java)
