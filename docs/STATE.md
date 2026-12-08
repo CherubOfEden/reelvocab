@@ -9,7 +9,7 @@
 - F2: implemented, needs phone test - PR #12, headSha=2275dfa (plus 59b5585, d4a3516)
 - F4: reverted - broke portrait capture
 - F5: implemented, needs phone test - PR #12, headSha=
-- S2: implemented, needs phone test - config 10, single-owner projection + audio save + stop reset
+- S2: implemented, needs phone test - config 11, projection created in Activity + handed to recorder; audio save; stop reset
 - S3: pending
 - S4: pending
 - S5: pending
