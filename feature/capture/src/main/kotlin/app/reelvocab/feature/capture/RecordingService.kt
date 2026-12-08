@@ -869,6 +869,10 @@ class RecordingService : Service() {
         Toast.makeText(this, getString(message), Toast.LENGTH_LONG).show()
     }
 
+    private fun showToast(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    }
+
     private fun showMaskIfEnabled() {
         val crop = activeCrop
         if (!CapturePreferences.cropMaskEnabled(this)) {
