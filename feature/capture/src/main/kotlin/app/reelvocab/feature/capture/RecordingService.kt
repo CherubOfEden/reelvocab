@@ -979,6 +979,8 @@ class RecordingService : Service() {
             launchSource: CaptureLaunchSource,
             crop: android.graphics.RectF? = null,
         ) {
+            val caller = Throwable().stackTrace.getOrNull(1)?.let { "${it.className}.${it.methodName}:${it.lineNumber}" } ?: "unknown"
+            DiagLog.log("RS.start called by $caller")
             val intent = Intent(context, RecordingService::class.java)
                 .setAction(ACTION_START_RECORDING)
                 .putExtra(EXTRA_RESULT_CODE, resultCode)
@@ -987,6 +989,7 @@ class RecordingService : Service() {
                 .putExtra(EXTRA_LAUNCH_SOURCE, launchSource.storage)
                 .putCropRect(crop)
             if (data != null) intent.putExtra(EXTRA_DATA, data)
+            DiagLog.log("RS.start: about to call startForegroundService")
             ContextCompat.startForegroundService(context, intent)
         }
 

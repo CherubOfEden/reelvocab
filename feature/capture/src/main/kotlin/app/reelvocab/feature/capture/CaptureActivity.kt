@@ -73,7 +73,7 @@ class CaptureActivity : ComponentActivity() {
             mode == null -> "WordCapture"
             else -> "Recording(${mode})"
         }
-        DiagLog.log("Permission result: flow=$flowType component=CaptureActivity resultCode=${result.resultCode} dataNull=$dataIsNull timeDeltaMs=$timeDeltaMs")
+        DiagLog.log("Permission result: flow=$flowType component=CaptureActivity resultCode=${result.resultCode} dataNull=$dataIsNull timeDeltaMs=$timeDeltaMs"); DiagLog.log("VIDEO handoff: consent result received(${result.resultCode}, $dataIsNull)")
         awaitingExternalResult = false
         if (mode == null) {
             awaitingWordConsent = false
@@ -452,6 +452,8 @@ class CaptureActivity : ComponentActivity() {
         source: AudioSourceMode,
     ) {
         val mode = recordingMode ?: return
+        val dataNull = data == null
+        DiagLog.log("VIDEO handoff: calling RecordingService.start($mode) extras: resultCode=$resultCode, dataNull=$dataNull, audioSource=${source.storage}, crop=$recordingCrop")
         recordingLaunched = true
         RecordingService.start(
             context = this,
