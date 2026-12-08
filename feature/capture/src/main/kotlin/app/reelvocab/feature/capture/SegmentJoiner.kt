@@ -28,7 +28,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal object SegmentJoiner {
     private const val JOIN_TIMEOUT_MIN = 10L
 
-    private data class SegInfo(val file: File, val width: Int, val height: Int, val durationMs: Long)
+    private data class SegInfo(val file: File, val width: Int, val height: Int)
 
     @Suppress("UnstableApiUsage", "UnsafeOptInUsageError")
     fun join(context: Context, segments: List<File>, outputFile: File): Boolean {
@@ -134,11 +134,8 @@ internal object SegmentJoiner {
             val height = retriever.extractMetadata(
                 MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT,
             )?.toIntOrNull() ?: 0
-            val duration = retriever.extractMetadata(
-                MediaMetadataRetriever.METADATA_KEY_DURATION,
-            )?.toLongOrNull() ?: 0L
             if (width <= 0 || height <= 0) return null
-            SegInfo(file, width, height, duration)
+            SegInfo(file, width, height)
         } catch (error: Exception) {
             null
         } finally {
@@ -147,30 +144,12 @@ internal object SegmentJoiner {
     }
 
     private fun chooseTargetSize(infos: List<SegInfo>): Pair<Int, Int> {
-        var portraitMs = 0L
-        var landscapeMs = 0L
-        for (info in infos) {
-            if (info.height >= info.width) portraitMs += info.durationMs else landscapeMs += info.durationMs
-        }
-        val firstPortrait = infos.first().height >= infos.first().width
-        val choosePortrait = when {
-            portraitMs > landscapeMs -> true
-            landscapeMs > portraitMs -> false
-            else -> firstPortrait
-        }
-        var bestWidth = 0
-        var bestHeight = 0
-        for (info in infos) {
-            val isPortrait = info.height >= info.width
-            if (isPortrait == choosePortrait && info.width * info.height > bestWidth * bestHeight) {
-                bestWidth = info.width
-                bestHeight = info.height
-            }
-        }
-        if (bestWidth <= 0 || bestHeight <= 0) {
-            bestWidth = infos.first().width
-            bestHeight = infos.first().height
-        }
-        return (bestWidth / 2 * 2) to (bestHeight / 2 * 2)
+        // The orientation the recording STARTED in defines the output canvas so
+        // that the starting orientation always renders full-size. Any segment of
+        // the other orientation is scaled to fit with black bars.
+        val first = infos.first()
+        val width = (first.width / 2 * 2).coerceAtLeast(2)
+        val height = (first.height / 2 * 2).coerceAtLeast(2)
+        return width to height
     }
 }
