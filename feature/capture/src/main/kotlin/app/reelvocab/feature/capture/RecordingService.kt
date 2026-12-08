@@ -125,20 +125,24 @@ class RecordingService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START_RECORDING -> {
+                // IMMEDIATE FOREGROUND START (critical to prevent ForegroundServiceDidNotStartInTimeException)
+                val mode = intent.getStringExtra(EXTRA_RECORD_MODE) ?: CaptureActivity.MODE_AUDIO
+                val source = AudioSourceMode.fromStorage(intent.getStringExtra(EXTRA_AUDIO_SOURCE))
+                val needsProjection = mode == CaptureActivity.MODE_VIDEO || source != AudioSourceMode.Microphone
+                val notificationType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    if (needsProjection) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0
+                } else 0
+                ServiceCompat.startForeground(this, NOTIFICATION_ID, buildRecordingNotification(if (mode == CaptureActivity.MODE_VIDEO) RecordingKind.Video else RecordingKind.Audio), notificationType)
+                
+                // Now proceed with the rest of the initialization
                 val intentData = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     intent.getParcelableExtra(EXTRA_DATA, Intent::class.java)
                 } else {
                     @Suppress("DEPRECATION")
                     intent.getParcelableExtra<Intent>(EXTRA_DATA)
                 }
-                val mode = intent.getStringExtra(EXTRA_RECORD_MODE) ?: CaptureActivity.MODE_AUDIO
-                val source = AudioSourceMode.fromStorage(intent.getStringExtra(EXTRA_AUDIO_SOURCE))
-                val sourceLaunch = CaptureLaunchSource.fromStorage(
-                    intent.getStringExtra(EXTRA_LAUNCH_SOURCE),
-                )
+                val sourceLaunch = CaptureLaunchSource.fromStorage(intent.getStringExtra(EXTRA_LAUNCH_SOURCE))
                 val crop = intent.readCropRect()
-                val needsProjection =
-                    mode == CaptureActivity.MODE_VIDEO || source != AudioSourceMode.Microphone
                 // Use MediaProjectionTokenHolder as fallback if intent extra is null (IPC survival issue)
                 val data = if (needsProjection && intentData == null) {
                     val tokenData = MediaProjectionTokenHolder.data
@@ -148,8 +152,11 @@ class RecordingService : Service() {
                     intentData
                 }
                 if (needsProjection && data == null) {
-                    requestProjectionConsent(mode, source, sourceLaunch)
-                    finishService()
+                    DiagLog.log("RecordingService onStartCommand: missing projection data")
+                    Log.e("RecordingService", "Missing projection token for recording")
+                    Toast.makeText(this, R.string.recording_screen_permission_required, Toast.LENGTH_LONG).show()
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
                     return START_NOT_STICKY
                 }
                 startRecording(
