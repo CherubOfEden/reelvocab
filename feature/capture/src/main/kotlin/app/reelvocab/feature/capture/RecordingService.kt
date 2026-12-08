@@ -863,6 +863,7 @@ class RecordingService : Service() {
     }
 
     private fun clearRecordingState() {
+        recordingEngine = null
         recordingFile = null
         recordingProjection = null
         recordingKind = null
