@@ -148,21 +148,31 @@ class RecordingService : Service() {
                 // Use MediaProjectionTokenHolder as fallback if intent extra is null (IPC survival issue)
                 // When intent extras are lost due to IPC, the MediaProjectionTokenHolder stores
                 // both resultCode and data Intent to ensure projection works correctly
-                val resultCode = if (needsProjection && intentData == null) {
+                val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0)
+                val data = if (needsProjection && intentData == null) {
+                    val tokenData = MediaProjectionTokenHolder.data
+                    val tokenCode = MediaProjectionTokenHolder.resultCode
+                    if (tokenData != null && tokenCode != 0) {
+                        Log.d("RecordingService", "Using MediaProjectionTokenHolder fallback for projection data")
+                        // Use token holder data, but keep intent resultCode if it's valid
+                        tokenData
+                    } else {
+                        null
+                    }
+                } else {
+                    intentData
+                }
+                // If resultCode is 0 but we have data from token holder, use token holder's resultCode
+                val finalResultCode = if (needsProjection && resultCode == 0) {
                     val tokenCode = MediaProjectionTokenHolder.resultCode
                     if (tokenCode != 0) {
-                        Log.d("RecordingService", "Using MediaProjectionTokenHolder fallback for projection data")
+                        Log.d("RecordingService", "Using MediaProjectionTokenHolder resultCode as fallback")
                         tokenCode
                     } else {
                         0
                     }
                 } else {
-                    intent.getIntExtra(EXTRA_RESULT_CODE, 0)
-                }
-                val data = if (needsProjection && intentData == null) {
-                    MediaProjectionTokenHolder.data
-                } else {
-                    intentData
+                    resultCode
                 }
                 if (needsProjection && data == null) {
                     DiagLog.log("RecordingService onStartCommand: missing projection data")
@@ -173,7 +183,7 @@ class RecordingService : Service() {
                     return START_NOT_STICKY
                 }
                 startRecording(
-                    resultCode = resultCode,
+                    resultCode = finalResultCode,
                     data = data,
                     mode = mode,
                     requestedSource = source,
