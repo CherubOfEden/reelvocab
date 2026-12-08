@@ -167,7 +167,7 @@ class RecordingService : Service() {
                 if (needsProjection && data == null) {
                     DiagLog.log("RecordingService onStartCommand: missing projection data")
                     Log.e("RecordingService", "Missing projection token for recording")
-                    Toast.makeText(this, R.string.recording_screen_permission_required, Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, R.string.recording_session_lost, Toast.LENGTH_LONG).show()
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
                     return START_NOT_STICKY
@@ -222,7 +222,7 @@ class RecordingService : Service() {
         ).addFlags(CaptureLaunch.intentFlags)
         CaptureLaunch.logLaunch("CaptureActivity(Consent)", this)
         runCatching { startActivity(intent) }.onFailure {
-            showToast(R.string.recording_screen_permission_required)
+            showToast(getString(R.string.recording_start_failed, "Unable to open capture screen"))
         }
     }
 
@@ -253,7 +253,7 @@ class RecordingService : Service() {
 
         val usesProjection = data != null
         if (kind == RecordingKind.Video && !usesProjection) {
-            showToast(R.string.recording_screen_permission_required)
+            showToast(R.string.recording_permission_refused)
             finishService()
             return
         }
@@ -294,7 +294,7 @@ class RecordingService : Service() {
                 projection = runCatching { manager.getMediaProjection(resultCode, data) }.getOrNull()
             }
             if (projection == null) {
-                showToast(R.string.recording_screen_permission_required)
+                showToast(R.string.recording_session_lost)
                 finishService()
                 return
             }
@@ -304,7 +304,7 @@ class RecordingService : Service() {
             startRecordingForeground(kind, needsProjection && projection != null, hasMicPermission)
         } catch (error: Throwable) {
             Log.e("RecordingService", "Failed to start recording", error)
-            showToast(R.string.recording_start_failed)
+            showToast(getString(R.string.recording_start_failed, error.message ?: "Unknown error"))
             finishService()
             return
         }
@@ -404,7 +404,7 @@ class RecordingService : Service() {
             runCatching { projection?.stop() }
             runCatching { file.delete() }
             clearRecordingState()
-            showToast(R.string.recording_start_failed)
+            showToast(getString(R.string.recording_start_failed, error.message ?: "Unknown error"))
             finishService()
             return
         }
@@ -444,7 +444,7 @@ class RecordingService : Service() {
             runCatching { recordingFile?.delete() }
             clearRecordingState()
             Log.e("RecordingService", "Failed to start recording", error)
-            showToast(R.string.recording_start_failed)
+            showToast(getString(R.string.recording_start_failed, error.message ?: "Unknown error"))
             finishService()
             return
         }

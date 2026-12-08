@@ -11,6 +11,7 @@ import android.graphics.RectF
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.Log
 import android.view.WindowManager
 import android.widget.Toast
@@ -28,6 +29,7 @@ import app.reelvocab.core.domain.model.MediaVaultRepository
 import app.reelvocab.core.domain.model.VaultItem
 import app.reelvocab.core.domain.model.VaultKind
 import dagger.hilt.android.AndroidEntryPoint
+import app.reelvocab.core.common.DiagLog
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
@@ -55,6 +57,7 @@ class CaptureActivity : ComponentActivity() {
     private var recordingLaunched = false
     private var awaitingExternalResult = false
     private var awaitingWordConsent = false
+    private var consentLaunchTimeMs: Long = 0
     private var capturedBitmap by mutableStateOf<Bitmap?>(null)
     private var cropCapturedImage by mutableStateOf(false)
     private var imageCropHidesOverlays = false
@@ -62,9 +65,16 @@ class CaptureActivity : ComponentActivity() {
     private val consentLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { result ->
-        awaitingExternalResult = false
         val data = result.data
         val mode = recordingMode
+        val timeDeltaMs = SystemClock.elapsedRealtime() - consentLaunchTimeMs
+        val dataIsNull = data == null
+        val flowType = when {
+            mode == null -> "WordCapture"
+            else -> "Recording(${mode})"
+        }
+        DiagLog.log("Permission result: flow=$flowType component=CaptureActivity resultCode=${result.resultCode} dataNull=$dataIsNull timeDeltaMs=$timeDeltaMs")
+        awaitingExternalResult = false
         if (mode == null) {
             awaitingWordConsent = false
             CaptureSessionService.wordConsentFinished(this)
@@ -75,6 +85,9 @@ class CaptureActivity : ComponentActivity() {
                     data = data,
                     captureImmediately = true,
                 )
+            } else {
+                // Permission refused or dismissed for word capture
+                Toast.makeText(this, R.string.capture_permission_refused, Toast.LENGTH_LONG).show()
             }
             finish()
             return@registerForActivityResult
@@ -89,14 +102,13 @@ class CaptureActivity : ComponentActivity() {
         } else if (awaitRecordingResult) {
             // User denied recording permission or this was a fresh recording attempt
             awaitRecordingResult = false
-            Toast.makeText(this, R.string.recording_screen_permission_required, Toast.LENGTH_LONG)
-                .show()
+            Toast.makeText(this, R.string.capture_permission_refused, Toast.LENGTH_LONG).show()
             finish()
         } else if (mode == MODE_AUDIO && selectedAudioSource != AudioSourceMode.Microphone) {
             Toast.makeText(this, R.string.recording_internal_fallback, Toast.LENGTH_LONG).show()
             startRecordingService(0, null, AudioSourceMode.Microphone)
         } else {
-            Toast.makeText(this, R.string.recording_screen_permission_required, Toast.LENGTH_LONG)
+            Toast.makeText(this, R.string.recording_permission_refused, Toast.LENGTH_LONG)
                 .show()
             finish()
         }
@@ -379,6 +391,7 @@ class CaptureActivity : ComponentActivity() {
         // Request FRESH screen capture permission (bypasses any stale session)
         awaitRecordingResult = true
         awaitingExternalResult = true
+        consentLaunchTimeMs = SystemClock.elapsedRealtime()
         consentLauncher.launch(getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent())
     }
     
@@ -429,6 +442,7 @@ class CaptureActivity : ComponentActivity() {
         val manager = getSystemService(MediaProjectionManager::class.java)
         awaitingWordConsent = recordingMode == null
         awaitingExternalResult = true
+        consentLaunchTimeMs = SystemClock.elapsedRealtime()
         consentLauncher.launch(manager.createScreenCaptureIntent())
     }
 

@@ -662,7 +662,7 @@ class CaptureSessionService : Service() {
             if (resultCode == android.app.Activity.RESULT_OK && data != null) {
                 startSession(this, resultCode, data, captureImmediately = true)
             } else {
-                Toast.makeText(this, "Screen capture needs your permission. Tap the capture again to allow it.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, getString(R.string.capture_permission_refused), Toast.LENGTH_LONG).show()
                 restoreOverlays()
             }
         }
@@ -879,7 +879,7 @@ class CaptureSessionService : Service() {
             session = null
             pendingCapture = null
             restoreOverlays()
-            Toast.makeText(this, "Screen capture needs your permission. Tap the capture again to allow it.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.capture_permission_refused), Toast.LENGTH_LONG).show()
             return
         }
         created.registerCallback(
@@ -935,7 +935,7 @@ class CaptureSessionService : Service() {
             Log.e("CAPTURE_DEBUG", "No valid session for capture!")
             DiagLog.log("CAPTURE_DEBUG: No valid session, cannot capture")
             restoreOverlays()
-            Toast.makeText(this, "Screen capture unavailable", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.capture_session_lost), Toast.LENGTH_SHORT).show()
             return
         }
         
