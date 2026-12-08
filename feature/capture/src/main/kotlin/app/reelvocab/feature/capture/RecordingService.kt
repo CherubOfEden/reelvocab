@@ -125,7 +125,7 @@ class RecordingService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START_RECORDING -> {
-                val data = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val intentData = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     intent.getParcelableExtra(EXTRA_DATA, Intent::class.java)
                 } else {
                     @Suppress("DEPRECATION")
@@ -139,13 +139,21 @@ class RecordingService : Service() {
                 val crop = intent.readCropRect()
                 val needsProjection =
                     mode == CaptureActivity.MODE_VIDEO || source != AudioSourceMode.Microphone
+                // Use MediaProjectionTokenHolder as fallback if intent extra is null (IPC survival issue)
+                val data = if (needsProjection && intentData == null) {
+                    val tokenData = MediaProjectionTokenHolder.data
+                    val tokenCode = MediaProjectionTokenHolder.resultCode
+                    if (tokenData != null && tokenCode != 0) tokenData else null
+                } else {
+                    intentData
+                }
                 if (needsProjection && data == null) {
                     requestProjectionConsent(mode, source, sourceLaunch)
                     finishService()
                     return START_NOT_STICKY
                 }
                 startRecording(
-                    resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0),
+                    resultCode = if (data != null) intent.getIntExtra(EXTRA_RESULT_CODE, 0) else 0,
                     data = data,
                     mode = mode,
                     requestedSource = source,
@@ -235,25 +243,15 @@ class RecordingService : Service() {
         }
 
         launchSource = startFrom
-        try {
-            startRecordingForeground(kind, usesProjection, hasMicPermission)
-        } catch (error: Throwable) {
-            Log.e("RecordingService", "Failed to start recording", error)
-            showToast(R.string.recording_start_failed)
-            finishService()
-            return
-        }
-
+        
+        // Get projection from MediaProjectionTokenHolder (set by CaptureActivity before starting service)
+        // This avoids IPC issues with passing Intent extras
         var projection: MediaProjection? = null
-        if (data != null) {
-            MediaProjectionTokenHolder.set(resultCode, data)
+        val tokenData = MediaProjectionTokenHolder.data
+        val tokenCode = MediaProjectionTokenHolder.resultCode
+        if (tokenData != null && tokenCode != 0) {
             val manager = getSystemService(MediaProjectionManager::class.java)
-            projection = runCatching { manager.getMediaProjection(resultCode, data) }.getOrNull()
-            if (kind == RecordingKind.Video && projection == null) {
-                showToast(R.string.recording_screen_permission_required)
-                finishService()
-                return
-            }
+            projection = runCatching { manager.getMediaProjection(tokenCode, tokenData) }.getOrNull()
             projection?.registerCallback(
                 object : MediaProjection.Callback() {
                     override fun onStop() {
@@ -263,6 +261,32 @@ class RecordingService : Service() {
                 },
                 handler,
             )
+        }
+        
+        // Reset the token holder after we've read it to prevent stale token usage
+        MediaProjectionTokenHolder.clear()
+
+        val needsProjection = kind == RecordingKind.Video
+        if (kind == RecordingKind.Video && projection == null) {
+            // Try to get projection from the intent data as a fallback
+            if (data != null) {
+                val manager = getSystemService(MediaProjectionManager::class.java)
+                projection = runCatching { manager.getMediaProjection(resultCode, data) }.getOrNull()
+            }
+            if (projection == null) {
+                showToast(R.string.recording_screen_permission_required)
+                finishService()
+                return
+            }
+        }
+
+        try {
+            startRecordingForeground(kind, needsProjection && projection != null, hasMicPermission)
+        } catch (error: Throwable) {
+            Log.e("RecordingService", "Failed to start recording", error)
+            showToast(R.string.recording_start_failed)
+            finishService()
+            return
         }
 
         var source = requestedSource
@@ -298,6 +322,7 @@ class RecordingService : Service() {
             null
         }
 
+        // Create recording engine with the valid projection
         val engine = try {
             Log.d("CROP", "received crop=$crop")
             MediaRecordingEngine(

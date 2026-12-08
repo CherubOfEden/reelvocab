@@ -82,9 +82,13 @@ class CaptureActivity : ComponentActivity() {
 
         if (result.resultCode == RESULT_OK && data != null) {
             // Fresh recording flow: permission granted
+            awaitRecordingResult = false
+            // Store the permission data for RecordingService to use (via MediaProjectionTokenHolder)
+            MediaProjectionTokenHolder.set(result.resultCode, data)
             startRecordingService(result.resultCode, data, selectedAudioSource)
         } else if (awaitRecordingResult) {
             // User denied recording permission or this was a fresh recording attempt
+            awaitRecordingResult = false
             Toast.makeText(this, R.string.recording_screen_permission_required, Toast.LENGTH_LONG)
                 .show()
             finish()
