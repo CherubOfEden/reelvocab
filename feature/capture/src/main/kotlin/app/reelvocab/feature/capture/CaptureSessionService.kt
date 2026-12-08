@@ -167,13 +167,23 @@ class CaptureSessionService : Service() {
             }
 
             ACTION_START_SESSION -> {
-                val data = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val intentData = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     intent.getParcelableExtra(EXTRA_DATA, Intent::class.java)
                 } else {
                     @Suppress("DEPRECATION")
                     intent.getParcelableExtra<Intent>(EXTRA_DATA)
                 }
-                val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0)
+                // Use MediaProjectionTokenHolder as fallback if intent extra is null (IPC survival issue)
+                val resultCode = if (intentData == null && MediaProjectionTokenHolder.hasToken()) {
+                    MediaProjectionTokenHolder.resultCode
+                } else {
+                    intent.getIntExtra(EXTRA_RESULT_CODE, 0)
+                }
+                val data = if (intentData == null && MediaProjectionTokenHolder.hasToken()) {
+                    MediaProjectionTokenHolder.data
+                } else {
+                    intentData
+                }
                 val captureNow = intent.getBooleanExtra(EXTRA_CAPTURE_NOW, false)
                 val crop = intent.readCropRect()
                 if (data == null) {
