@@ -81,7 +81,13 @@ class CaptureActivity : ComponentActivity() {
         }
 
         if (result.resultCode == RESULT_OK && data != null) {
+            // Fresh recording flow: permission granted
             startRecordingService(result.resultCode, data, selectedAudioSource)
+        } else if (awaitRecordingResult) {
+            // User denied recording permission or this was a fresh recording attempt
+            Toast.makeText(this, R.string.recording_screen_permission_required, Toast.LENGTH_LONG)
+                .show()
+            finish()
         } else if (mode == MODE_AUDIO && selectedAudioSource != AudioSourceMode.Microphone) {
             Toast.makeText(this, R.string.recording_internal_fallback, Toast.LENGTH_LONG).show()
             startRecordingService(0, null, AudioSourceMode.Microphone)
@@ -104,7 +110,10 @@ class CaptureActivity : ComponentActivity() {
                 return@registerForActivityResult
             }
             Toast.makeText(this, R.string.recording_video_without_audio, Toast.LENGTH_LONG).show()
+            finish()
+            return@registerForActivityResult
         }
+        // Audio permission granted, continue to notification then projection
         requestNotificationThenProjection()
     }
 
@@ -325,7 +334,8 @@ class CaptureActivity : ComponentActivity() {
                 CapturePreferences.setAudioSource(this, choice)
                 sourceDialog = null
                 dialog.dismiss()
-                continueRecordingSetup()
+                // Start recording with FRESH permission request (no session dependency)
+                startFreshRecording()
             }
             .setNegativeButton(R.string.capture_cancel) { dialog, _ ->
                 sourceDialog = null
@@ -340,7 +350,39 @@ class CaptureActivity : ComponentActivity() {
         sourceDialog?.show()
     }
 
+    // New: Start recording with a guaranteed FRESH MediaProjection session.
+    // This ensures video/audio capture always gets a clean permission flow,
+    // independent of any previous "Word Capture" sessions.
+    private fun startFreshRecording() {
+        val mode = recordingMode ?: return
+        val source = selectedAudioSource
+        
+        // First, ensure audio permission is granted
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            awaitingExternalResult = true
+            audioPermission.launch(Manifest.permission.RECORD_AUDIO)
+            return
+        }
+        
+        // Then, check notification permission (required for foreground service)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            awaitingExternalResult = true
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+        
+        // Request FRESH screen capture permission (bypasses any stale session)
+        awaitRecordingResult = true
+        awaitingExternalResult = true
+        consentLauncher.launch(getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent())
+    }
+    
+    private var awaitRecordingResult = false
+
     private fun continueRecordingSetup() {
+        // DEPRECATED: This function is kept for other flows.
+        // New recording setup goes through startFreshRecording() instead.
         if (
             ContextCompat.checkSelfPermission(
                 this,
