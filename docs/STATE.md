@@ -10,7 +10,7 @@
 - F4: reverted - broke portrait capture
 - F5: implemented, needs phone test - PR #12, headSha=
 - S2: implemented, needs phone test - config 17, CaptureSessionService now stores the word projection so early detach actually stops it (fixes first-attempt race after word capture for video AND audio); internal/both audio keeps MEDIA_PROJECTION FGS type; consent via same-process holder
-- S2r: implemented, needs phone test - rotation-following video: records per-segment on orientation change (skipped while paused/crop), joins at stop via Media3 Transformer. Output canvas = FIRST segment's orientation/size (starting orientation always full-size); other-orientation pieces letterboxed to fit. Decisions: crop on => rotation disabled. Join off-main with timeout + copy-first fallback. Plan: docs/work/orientation-following-plan.md
+- S2r: implemented, needs phone test - rotation-following video: records per-segment on orientation change (skipped while paused/crop), joins at stop via Media3 Transformer (minority orientation letterboxed to majority size). Decisions: crop on => rotation disabled; output shape = greater total duration orientation, ties to first; other-orientation pieces scaled with black bars. Join off-main with timeout + copy-first fallback. Plan: docs/work/orientation-following-plan.md
 - S3: pending
 - S4: pending
 - S5: pending
