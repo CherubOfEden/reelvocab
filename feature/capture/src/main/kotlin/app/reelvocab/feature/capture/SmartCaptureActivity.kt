@@ -340,6 +340,13 @@ onDismiss = {
         }
     }
     
+    override fun onStop() {
+        super.onStop()
+        // If the activity is stopped without finishing (e.g. user navigates away),
+        // we must restore the PIP bubble so it remains accessible.
+        CaptureSessionService.restoreOverlays(this)
+    }
+    
     override fun finish() {
         CaptureSessionService.wordConsentFinished(this)
         // Session survives Cancel/Back/Save&Close - do NOT call releaseCapture
