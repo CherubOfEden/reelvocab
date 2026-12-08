@@ -17,7 +17,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
-        buildConfigField("int", "VERSION_CONFIG", "11")
+        buildConfigField("int", "VERSION_CONFIG", "12")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         val commitSha = System.getenv("GITHUB_SHA")?.take(7) ?: "local"
         buildConfigField("String", "BUILD_SHA", "\"$commitSha\"")

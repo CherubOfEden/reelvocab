@@ -11,6 +11,8 @@ import android.graphics.RectF
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.view.WindowManager
@@ -97,25 +99,15 @@ class CaptureActivity : ComponentActivity() {
             // Fresh recording consent granted. Create the MediaProjection HERE, where the
             // consent result was delivered, and hand the live object to RecordingService.
             // Creating it in the service from a consent Intent that crossed the
-            // startForegroundService() boundary returns null on Android 14+/15.
+            // startForegroundService() boundary returns null on Android 14+/15, and
+            // getMediaProjection() here throws unless a MEDIA_PROJECTION FGS is already
+            // running — so wait for RecordingService.foregroundReady first.
             awaitRecordingResult = false
-            var created: android.media.projection.MediaProjection? = null
-            var createError: Throwable? = null
-            try {
-                created = getSystemService(MediaProjectionManager::class.java)
-                    .getMediaProjection(result.resultCode, data)
-            } catch (t: Throwable) {
-                createError = t
-            }
-            if (created != null) {
-                RecordingProjectionHolder.set(created)
-                DiagLog.log("VIDEO handoff: MediaProjection created in Activity and handed to service")
-            } else {
-                DiagLog.log("VIDEO handoff: Activity getMediaProjection null ex=${createError?.javaClass?.simpleName}: ${createError?.message}; service will retry with consent")
-            }
-            startRecordingService(result.resultCode, data, selectedAudioSource)
+            createProjectionAndStart(result.resultCode, data)
         } else if (awaitRecordingResult) {
-            // User denied recording permission or this was a fresh recording attempt
+            // User denied recording permission; tear down the prepared foreground service.
+            RecordingService.stop(this)
+            RecordingProjectionHolder.clear()
             awaitRecordingResult = false
             Toast.makeText(this, R.string.capture_permission_refused, Toast.LENGTH_LONG).show()
             finish()
@@ -123,10 +115,43 @@ class CaptureActivity : ComponentActivity() {
             Toast.makeText(this, R.string.recording_internal_fallback, Toast.LENGTH_LONG).show()
             startRecordingService(0, null, AudioSourceMode.Microphone)
         } else {
+            RecordingService.stop(this)
+            RecordingProjectionHolder.clear()
             Toast.makeText(this, R.string.recording_permission_refused, Toast.LENGTH_LONG)
                 .show()
             finish()
         }
+    }
+
+    private var awaitReadyTries = 0
+
+    // Wait (briefly) for the MEDIA_PROJECTION foreground service to come up, then create
+    // the MediaProjection in the Activity and hand it to RecordingService.
+    private fun createProjectionAndStart(resultCode: Int, data: Intent) {
+        if (!RecordingService.foregroundReady && awaitReadyTries < 60) {
+            awaitReadyTries++
+            if (awaitReadyTries == 1) {
+                DiagLog.log("VIDEO handoff: waiting for media-projection FGS before getMediaProjection")
+            }
+            Handler(Looper.getMainLooper()).postDelayed({ createProjectionAndStart(resultCode, data) }, 50)
+            return
+        }
+        awaitReadyTries = 0
+        var created: android.media.projection.MediaProjection? = null
+        var createError: Throwable? = null
+        try {
+            created = getSystemService(MediaProjectionManager::class.java)
+                .getMediaProjection(resultCode, data)
+        } catch (t: Throwable) {
+            createError = t
+        }
+        if (created != null) {
+            RecordingProjectionHolder.set(created)
+            DiagLog.log("VIDEO handoff: MediaProjection created in Activity (fgsReady=${RecordingService.foregroundReady}) and handed to service")
+        } else {
+            DiagLog.log("VIDEO handoff: Activity getMediaProjection null fgsReady=${RecordingService.foregroundReady} ex=${createError?.javaClass?.simpleName}: ${createError?.message}; service will retry with consent")
+        }
+        startRecordingService(resultCode, data, selectedAudioSource)
     }
 
     private val audioPermission = registerForActivityResult(
@@ -410,13 +435,21 @@ class CaptureActivity : ComponentActivity() {
         }
 
         // Request FRESH screen capture permission (bypasses any stale session)
+        launchRecordingConsent()
+    }
+
+    private var awaitRecordingResult = false
+
+    // Starts the MEDIA_PROJECTION foreground service first, then shows the consent
+    // dialog. The result handler waits for foregroundReady before calling
+    // getMediaProjection(), which Android 14+ rejects without such a running FGS.
+    private fun launchRecordingConsent() {
+        RecordingService.prepare(this)
         awaitRecordingResult = true
         awaitingExternalResult = true
         consentLaunchTimeMs = SystemClock.elapsedRealtime()
         consentLauncher.launch(getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent())
     }
-    
-    private var awaitRecordingResult = false
 
     private fun continueRecordingSetup() {
         // DEPRECATED: This function is kept for other flows.
@@ -460,11 +493,15 @@ class CaptureActivity : ComponentActivity() {
     }
 
     private fun requestConsent() {
-        val manager = getSystemService(MediaProjectionManager::class.java)
         awaitingWordConsent = recordingMode == null
-        awaitingExternalResult = true
-        consentLaunchTimeMs = SystemClock.elapsedRealtime()
-        consentLauncher.launch(manager.createScreenCaptureIntent())
+        if (recordingMode != null) {
+            launchRecordingConsent()
+        } else {
+            val manager = getSystemService(MediaProjectionManager::class.java)
+            awaitingExternalResult = true
+            consentLaunchTimeMs = SystemClock.elapsedRealtime()
+            consentLauncher.launch(manager.createScreenCaptureIntent())
+        }
     }
 
     private fun startRecordingService(

@@ -125,6 +125,28 @@ class RecordingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
+            ACTION_PREPARE -> {
+                // Start a foreground service of type MEDIA_PROJECTION *before* the
+                // screen-capture consent is requested. On Android 14+ getMediaProjection()
+                // throws SecurityException unless such an FGS is already running, so the
+                // Activity waits for foregroundReady before creating the projection.
+                val notificationType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+                } else {
+                    0
+                }
+                val prepared = runCatching {
+                    ServiceCompat.startForeground(
+                        this,
+                        NOTIFICATION_ID,
+                        buildRecordingNotification(RecordingKind.Video),
+                        notificationType,
+                    )
+                }
+                foregroundReady = prepared.isSuccess
+                DiagLog.log("RS prepare: media-projection FGS ready=${prepared.isSuccess} type=$notificationType ex=${prepared.exceptionOrNull()?.javaClass?.simpleName}: ${prepared.exceptionOrNull()?.message}")
+            }
+
             ACTION_START_RECORDING -> {
                 // IMMEDIATE FOREGROUND START (critical to prevent ForegroundServiceDidNotStartInTimeException)
                 val mode = intent.getStringExtra(EXTRA_RECORD_MODE) ?: CaptureActivity.MODE_AUDIO
@@ -179,6 +201,7 @@ class RecordingService : Service() {
 
     override fun onDestroy() {
         if (activeInstance === this) activeInstance = null
+        foregroundReady = false
         cancelCountdown()
         val engine = recordingEngine
         recordingEngine = null
@@ -915,6 +938,7 @@ class RecordingService : Service() {
         private const val CHANNEL_ID = "recording_session"
         private const val NOTIFICATION_ID = 4203
         private const val ACTION_START_RECORDING = "app.reelvocab.recording.START"
+        private const val ACTION_PREPARE = "app.reelvocab.recording.PREPARE"
         private const val ACTION_PAUSE = "app.reelvocab.recording.PAUSE"
         private const val ACTION_RESUME = "app.reelvocab.recording.RESUME"
         private const val ACTION_STOP = "app.reelvocab.recording.STOP"
@@ -943,6 +967,16 @@ class RecordingService : Service() {
         }
 
         @Volatile private var activeInstance: RecordingService? = null
+
+        // True once the MEDIA_PROJECTION foreground service is running, i.e. it is
+        // safe for the Activity to call getMediaProjection() without a SecurityException.
+        @Volatile var foregroundReady: Boolean = false
+
+        fun prepare(context: Context) {
+            DiagLog.log("RS.prepare: starting media-projection FGS before consent")
+            val intent = Intent(context, RecordingService::class.java).setAction(ACTION_PREPARE)
+            ContextCompat.startForegroundService(context, intent)
+        }
 
         fun start(
             context: Context,
