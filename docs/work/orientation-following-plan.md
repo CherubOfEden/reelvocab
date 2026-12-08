@@ -83,6 +83,22 @@ Output: final rotation/letterbox matrix spec + canvas cap decision.
 - Audio path and timestamps unchanged (ms preserved through GL via SurfaceTexture).
 - Word capture, Smart/Guided, timer, W4 size logic: unaffected.
 
+## Full-screen switching (owner clarification) — hard constraint & options
+Owner wants each orientation to appear FULL-SCREEN in the output (portrait fills portrait edge-to-edge, landscape fills landscape edge-to-edge), i.e. the video should "become" the orientation the user switched to, not a small picture letterboxed inside the starting orientation.
+
+Hard constraint (must be stated plainly): a single video frame is ONE rectangle with ONE resolution for the whole file. "Full portrait" and "full landscape" are different shapes, so they cannot both be full-screen inside one fixed-resolution track. `MediaMuxer` fixes a track's width/height when `addTrack()` is called; it cannot change mid-file. Therefore true full-screen switching requires the file's resolution to CHANGE mid-stream.
+
+Options:
+- A) Upright letterbox in a fixed canvas (current S10 plan). Content is always faithful and upright, but the non-current orientation is smaller (bars). Robust, player-safe. Does NOT meet "full-screen both".
+- B) Segmented recording: finalize a clip at each orientation's full resolution, start a new encoder on rotation, then concatenate on save. Each clip is full-screen. To play as one file the container must tolerate a mid-file size change (H.264 SPS change / fragmented MP4 / WebM VP9 / TS). Android `MediaMuxer` MP4 cannot express this; concatenation must be custom (muxer writing new SPS) or via a media library. Extra save time; some galleries/players "jump" size, glitch, or refuse. Higher risk.
+- C) Fixed canvas + crop-FILL the off orientation so it fills but loses edges (not faithful; crops content). Not recommended.
+
+Recommendation:
+- If "full-screen at BOTH orientations, seamless, one file" is mandatory -> Option B is the only route, scoped as a separate R&D slice, with explicit compatibility caveats and longer save time. Not a small change; requires custom segmented encode + stitching; may be rejected by some players.
+- Otherwise keep Option A (upright letterbox); choose canvas = square of the long side so each orientation fills at least one dimension fully (less "tiny" than a portrait-only canvas).
+
+Decision: pending owner choice between A (ship-safe) and B (full-screen, higher risk).
+
 ## Test card (phone, after implementation)
 1. Build label verified in Settings.
 2. Start recording in PORTRAIT, rotate to LANDSCAPE and back during the take -> saved video shows content upright the whole time (bars where aspect differs).
