@@ -9,7 +9,7 @@
 - F2: implemented, needs phone test - PR #12, headSha=2275dfa (plus 59b5585, d4a3516)
 - F4: reverted - broke portrait capture
 - F5: implemented, needs phone test - PR #12, headSha=
-- S2: implemented, needs phone test - config 14, consent handed to service via same-process holder; service starts MEDIA_PROJECTION FGS then getMediaProjection (mirrors working word-capture path)
+- S2: implemented, needs phone test - config 15, internal/both audio keeps MEDIA_PROJECTION FGS type (was demoted to mic-only which broke AudioPlaybackCapture); video/audio consent handed via same-process holder
 - S3: pending
 - S4: pending
 - S5: pending

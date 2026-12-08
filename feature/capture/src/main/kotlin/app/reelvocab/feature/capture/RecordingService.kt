@@ -276,7 +276,11 @@ class RecordingService : Service() {
         // CaptureActivity (same process); otherwise create it from the consent handed
         // over through the same-process RecordingConsentHolder (mirrors the working
         // CaptureSessionService path). The Intent-extra path is a last resort only.
-        val needsProjection = kind == RecordingKind.Video
+        // Internal (playback) audio needs the MediaProjection too, so keep the
+        // MEDIA_PROJECTION foreground-service type for video AND for non-microphone audio.
+        // Dropping it (e.g. re-starting foreground with microphone-only) cancels the
+        // projection and breaks AudioPlaybackCapture.
+        val needsProjection = kind == RecordingKind.Video || requestedSource != AudioSourceMode.Microphone
         var projection: MediaProjection? = RecordingProjectionHolder.take()
         if (projection != null) {
             DiagLog.log("RS getMediaProjection: source=activityHolder result=true")
