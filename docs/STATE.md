@@ -9,7 +9,7 @@
 - F2: implemented, needs phone test - PR #12, headSha=2275dfa (plus 59b5585, d4a3516)
 - F4: reverted - broke portrait capture
 - F5: implemented, needs phone test - PR #12, headSha=
-- S2: implemented, needs phone test - config 16, word-capture projection released early at recording-consent time to avoid stop/create race (fixes "second try after word capture"); internal/both audio keeps MEDIA_PROJECTION FGS type; consent via same-process holder
+- S2: implemented, needs phone test - config 17, CaptureSessionService now stores the word projection so early detach actually stops it (fixes first-attempt race after word capture for video AND audio); internal/both audio keeps MEDIA_PROJECTION FGS type; consent via same-process holder
 - S3: pending
 - S4: pending
 - S5: pending

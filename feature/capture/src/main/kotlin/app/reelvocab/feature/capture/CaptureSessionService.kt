@@ -885,6 +885,11 @@ class CaptureSessionService : Service() {
             Toast.makeText(this, getString(R.string.capture_permission_refused), Toast.LENGTH_LONG).show()
             return
         }
+        // Keep a handle so releaseProjection()/detachForRecording() actually stop THIS
+        // projection. Previously the field was never assigned, so an early detach for
+        // recording stopped nothing and the system only killed the word projection when
+        // the recorder's new projection started — a race that made the first attempt fail.
+        projection = created
         created.registerCallback(
             object : MediaProjection.Callback() {
                 override fun onStop() {
@@ -1105,7 +1110,10 @@ class CaptureSessionService : Service() {
         captureGeneration += 1
         val current = projection
         projection = null
-        if (current != null) runCatching { current.stop() }
+        if (current != null) {
+            DiagLog.log("CSP: releaseProjection stopping live projection")
+            runCatching { current.stop() }
+        }
         releaseResources()
     }
 
