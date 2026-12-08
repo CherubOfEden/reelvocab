@@ -26,7 +26,6 @@ import java.nio.ByteBuffer
 import java.util.ArrayDeque
 import kotlin.math.sqrt
 import android.util.Log
-import app.reelvocab.core.common.DiagLog
 
 enum class RecordingKind { Video, Audio }
 
@@ -107,13 +106,6 @@ class MediaRecordingEngine(
                     listener.onAudioSourceChanged(requestedAudioSource, activeAudioSource)
                 }
             }
-            if (kind == RecordingKind.Video && projection != null) {
-                RotationManager.start(context) { width, height ->
-                    DiagLog.log(
-                        "ROTATION new=${width}x${height} encoder=${outputWidth}x${outputHeight}",
-                    )
-                }
-            }
         } catch (error: Throwable) {
             cleanup()
             throw error
@@ -156,7 +148,6 @@ class MediaRecordingEngine(
         finished = true
         stopping = true
         paused = false
-        RotationManager.stop()
         runCatching { virtualDisplay?.setSurface(null) }
         releaseCropRenderer()
         runCatching { videoCodec?.signalEndOfInputStream() }
