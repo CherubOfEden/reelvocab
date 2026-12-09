@@ -6,6 +6,7 @@ import android.content.Context
 object PlayerPreferences {
     private const val PREFS = "player_prefs"
     private const val KEY_AUTO_PLAY = "auto_play"
+    private const val KEY_SKIP_SECONDS = "skip_seconds"
 
     fun autoPlay(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -15,6 +16,17 @@ object PlayerPreferences {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_AUTO_PLAY, enabled)
+            .apply()
+    }
+
+    fun skipSeconds(context: Context): Int =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getInt(KEY_SKIP_SECONDS, 10)
+
+    fun setSkipSeconds(context: Context, seconds: Int) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(KEY_SKIP_SECONDS, seconds)
             .apply()
     }
 }

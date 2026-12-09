@@ -59,6 +59,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -81,6 +82,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -283,8 +285,13 @@ fun PlayerScreen(
     var durationMs by remember { mutableLongStateOf(0L) }
     var scrubbing by remember { mutableStateOf(false) }
     var scrubPositionMs by remember { mutableLongStateOf(0L) }
-    var skipSeconds by rememberSaveable { mutableIntStateOf(15) }
+    var skipSeconds by rememberSaveable { mutableIntStateOf(PlayerPreferences.skipSeconds(context)) }
     var showSkipDialog by remember { mutableStateOf(false) }
+    var skipFeedback by remember { mutableStateOf<SkipFeedback?>(null) }
+    val skipAccumulator = remember { SkipAccumulator() }
+    var lastSkipAtMs by remember { mutableLongStateOf(Long.MIN_VALUE) }
+    var lastSkipZone by remember { mutableStateOf<GestureZone?>(null) }
+    val skipAlpha = remember { Animatable(0f) }
     var gestureFeedback by remember { mutableStateOf<GestureFeedback?>(null) }
     var gestureFeedbackTick by remember { mutableIntStateOf(0) }
     var currentBrightness by remember(activity) { mutableFloatStateOf(startBrightness) }
@@ -438,6 +445,13 @@ fun PlayerScreen(
         }
     }
 
+    LaunchedEffect(skipFeedback) {
+        val feedback = skipFeedback ?: return@LaunchedEffect
+        skipAlpha.snapTo(1f)
+        skipAlpha.animateTo(0f, tween(700))
+        if (skipFeedback === feedback) skipFeedback = null
+    }
+
     var frame by remember { mutableStateOf<Bitmap?>(null) }
     var frameAtMs by remember { mutableLongStateOf(0L) }
     var frameTitle by remember { mutableStateOf(route.title) }
@@ -445,7 +459,12 @@ fun PlayerScreen(
     var menuOpen by remember { mutableStateOf(false) }
 
     val onDoubleTapSkip: (GestureZone) -> Unit = { zone ->
+        val now = System.currentTimeMillis()
+        val result = skipAccumulator.tap(zone, skipSeconds, now)
         seekRelative(if (zone == GestureZone.Right) skipSeconds else -skipSeconds)
+        lastSkipAtMs = now
+        lastSkipZone = zone
+        skipFeedback = SkipFeedback(zone, result.totalSeconds)
         interactionTick++
     }
     
@@ -571,8 +590,17 @@ fun PlayerScreen(
                             onDoubleTapSkip(zone)
                             Log.d("RVGESTURE", "doubleTap zone=$zone")
                         } else {
-                            controlsVisible = !controlsVisible
-                            Log.d("RVGESTURE", "tap")
+                            val zone = zoneFor(down.position.x, width)
+                            val now = System.currentTimeMillis()
+                            val continued = lastSkipZone == zone &&
+                                lastSkipAtMs != Long.MIN_VALUE &&
+                                now - lastSkipAtMs <= 700L
+                            if (continued) {
+                                onDoubleTapSkip(zone)
+                            } else {
+                                controlsVisible = !controlsVisible
+                            }
+                            Log.d("RVGESTURE", "tap zone=$zone continued=$continued")
                         }
                     }
                 },
@@ -772,6 +800,28 @@ fun PlayerScreen(
                 )
             }
         }
+
+        skipFeedback?.let { feedback ->
+            val sign = if (feedback.zone == GestureZone.Right) "+" else "−"
+            Box(
+                modifier = Modifier
+                    .align(
+                        if (feedback.zone == GestureZone.Right) Alignment.CenterEnd
+                        else Alignment.CenterStart,
+                    )
+                    .padding(horizontal = 56.dp)
+                    .size(132.dp)
+                    .alpha(skipAlpha.value)
+                    .background(Color.White.copy(alpha = 0.14f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "$sign${feedback.totalSeconds} s",
+                    style = ReelTheme.type.titleM,
+                    color = Color.White,
+                )
+            }
+        }
     }
 
     if (showSkipDialog) {
@@ -779,6 +829,7 @@ fun PlayerScreen(
             selectedSeconds = skipSeconds,
             onSelect = { seconds ->
                 skipSeconds = seconds
+                PlayerPreferences.setSkipSeconds(context, seconds)
                 showSkipDialog = false
                 interactionTick++
             },
@@ -1221,7 +1272,9 @@ private sealed interface GestureFeedback {
     data class Volume(val percent: Int) : GestureFeedback
 }
 
-private val SKIP_DURATION_OPTIONS = listOf(5, 10, 15, 20, 25, 30)
+private data class SkipFeedback(val zone: GestureZone, val totalSeconds: Int)
+
+private val SKIP_DURATION_OPTIONS = listOf(5, 10, 15)
 
 private fun audioWaveform(seed: Int): FloatArray {
     val count = 56

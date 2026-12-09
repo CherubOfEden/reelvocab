@@ -32,7 +32,7 @@ Feature P — Library player gestures:
 - [x] P1
 - [x] P2
 - [x] P3
-- [ ] P4
+- [x] P4
 - [ ] P5
 
 Feature N — Player navigation & indicators:
