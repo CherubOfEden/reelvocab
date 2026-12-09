@@ -190,6 +190,13 @@ fun PlayerScreen(
         }
         onDispose { videoPlayer?.release() }
     }
+    DisposableEffect(kind) {
+        if (kind == PlayerKind.Video) {
+            audioController?.pause()
+        } else if (kind == PlayerKind.Audio) {
+            audioController?.play()
+        }
+    }
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { }
