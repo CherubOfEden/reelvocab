@@ -35,6 +35,7 @@
     <string name="media_menu_portrait">Rotate to portrait</string>
     <string name="media_menu_landscape">Rotate to landscape</string>
     <string name="media_menu_auto_rotate">Follow device rotation</string>
+    <string name="media_menu_auto_play">Auto-play next item</string>
     <string name="media_menu_skip_duration">Skip duration (%1$ds)</string>
     <string name="media_skip_duration_title">Skip duration</string>
     <string name="media_skip_seconds">%1$d seconds</string>

@@ -1105,15 +1105,15 @@ private fun PlayerMenu(
                 onDismiss()
             },
         )
-        RepeatOption(
-            label = stringResource(R.string.media_menu_auto_play),
-            selected = autoPlay,
-            onClick = onToggleAutoPlay,
-        )
         RotationOption(
             label = stringResource(R.string.media_menu_portrait),
             selected = orientation == ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
             onClick = { onOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) },
+        )
+        RepeatOption(
+            label = stringResource(R.string.media_menu_auto_play),
+            selected = autoPlay,
+            onClick = onToggleAutoPlay,
         )
         RotationOption(
             label = stringResource(R.string.media_menu_landscape),
