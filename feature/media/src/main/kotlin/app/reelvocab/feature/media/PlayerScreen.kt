@@ -176,13 +176,13 @@ fun PlayerScreen(
     }
 
     val audioController = rememberPlaybackController(enabled = kind == PlayerKind.Audio ||
-        (kind == PlayerKind.Video && backgroundPlay))
+        (kind == PlayerKind.Video && PlayerPreferences.backgroundPlay(context)))
     val videoPlayer = remember(route.uri, kind) {
-        if (kind == PlayerKind.Video && !(kind == PlayerKind.Video && backgroundPlay))
+        if (kind == PlayerKind.Video && !(kind == PlayerKind.Video && PlayerPreferences.backgroundPlay(context)))
             ExoPlayer.Builder(context).build() else null
     }
     val player: Player? = if (kind == PlayerKind.Audio) audioController
-        else if (kind == PlayerKind.Video && backgroundPlay) audioController else videoPlayer
+        else if (kind == PlayerKind.Video && PlayerPreferences.backgroundPlay(context)) audioController else videoPlayer
     DisposableEffect(videoPlayer) {
         if (videoPlayer != null) {
             videoPlayer?.repeatMode = Player.REPEAT_MODE_OFF
@@ -195,7 +195,7 @@ fun PlayerScreen(
     ) { }
     LaunchedEffect(kind) {
         if (
-            kind == PlayerKind.Audio || (kind == PlayerKind.Video && backgroundPlay) &&
+            kind == PlayerKind.Audio || (kind == PlayerKind.Video && PlayerPreferences.backgroundPlay(context)) &&
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 ContextCompat.checkSelfPermission(
                     context,
@@ -272,7 +272,7 @@ fun PlayerScreen(
         if (kind == PlayerKind.Audio && exo.mediaItemCount > 0 && currentUri == expectedUri) {
             return@LaunchedEffect
         }
-        if ((kind == PlayerKind.Video && backgroundPlay) && exo.mediaItemCount > 0 && currentUri == expectedUri) {
+        if ((kind == PlayerKind.Video && PlayerPreferences.backgroundPlay(context)) && exo.mediaItemCount > 0 && currentUri == expectedUri) {
             return@LaunchedEffect
         }
         exo.setMediaItems(
@@ -315,9 +315,6 @@ fun PlayerScreen(
         mutableFloatStateOf(PlayerPreferences.slowMotionSpeed(context))
     }
     var showSlowMotionDialog by remember { mutableStateOf(false) }
-    var backgroundPlay by remember(context) {
-        mutableStateOf(PlayerPreferences.backgroundPlay(context))
-    }
     var skipFeedback by remember { mutableStateOf<SkipFeedback?>(null) }
     val skipAccumulator = remember { SkipAccumulator() }
     var lastSkipAtMs by remember { mutableLongStateOf(Long.MIN_VALUE) }
