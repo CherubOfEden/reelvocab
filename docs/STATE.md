@@ -25,6 +25,7 @@
 ## Queue
 Plan: docs/work/next-features-plan.md
 Protocol: one slice per message; the owner types next
+Order: N1, N2, N3, then P4, P5.
 
 Feature P — Library player gestures:
 - [x] P0
@@ -33,6 +34,11 @@ Feature P — Library player gestures:
 - [x] P3
 - [ ] P4
 - [ ] P5
+
+Feature N — Player navigation & indicators:
+- [x] N1 vertical indicators
+- [ ] N2 vault next/prev queue
+- [ ] N3 swipe navigation + auto-play
 
 Feature E — Media editor:
 - [ ] E0

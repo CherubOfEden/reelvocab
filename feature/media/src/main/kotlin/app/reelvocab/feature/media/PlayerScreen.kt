@@ -50,6 +50,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -674,14 +675,14 @@ fun PlayerScreen(
                 is GestureFeedback.Volume -> feedback.percent
                 is GestureFeedback.Brightness -> feedback.percent
             }
-            Row(
+            Column(
                 modifier = Modifier
                     .align(if (isVolume) Alignment.CenterEnd else Alignment.CenterStart)
                     .padding(horizontal = 24.dp)
-                    .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-                    .padding(horizontal = ReelTheme.spacing.m, vertical = ReelTheme.spacing.s),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s),
+                    .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
+                    .padding(horizontal = ReelTheme.spacing.s, vertical = ReelTheme.spacing.m),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s),
             ) {
                 Icon(
                     imageVector = if (isVolume) ReelIcons.Volume2 else ReelIcons.Sun,
@@ -690,15 +691,16 @@ fun PlayerScreen(
                 )
                 Box(
                     modifier = Modifier
-                        .width(72.dp)
-                        .height(4.dp)
-                        .background(Color.White.copy(alpha = 0.3f), RoundedCornerShape(2.dp)),
+                        .width(6.dp)
+                        .height(120.dp)
+                        .background(Color.White.copy(alpha = 0.3f), RoundedCornerShape(3.dp)),
+                    contentAlignment = Alignment.BottomCenter,
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth((percent / 100f).coerceIn(0f, 1f))
-                            .height(4.dp)
-                            .background(Color.White, RoundedCornerShape(2.dp)),
+                            .width(6.dp)
+                            .fillMaxHeight((percent / 100f).coerceIn(0f, 1f))
+                            .background(Color.White, RoundedCornerShape(3.dp)),
                     )
                 }
                 Text(
