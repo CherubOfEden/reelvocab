@@ -30,7 +30,7 @@ Feature P — Library player gestures:
 - [x] P0
 - [x] P1
 - [x] P2
-- [ ] P3
+- [x] P3
 - [ ] P4
 - [ ] P5
 

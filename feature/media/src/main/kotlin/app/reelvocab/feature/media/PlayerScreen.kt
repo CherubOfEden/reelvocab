@@ -15,6 +15,8 @@ import android.util.Log
 import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.net.Uri
+import android.provider.Settings
+import android.view.HapticFeedbackConstants
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -23,6 +25,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -46,6 +51,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -62,6 +68,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -79,6 +86,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -183,9 +191,31 @@ fun PlayerScreen(
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
-    val initialBrightness = remember(activity) {
-        activity?.window?.attributes?.screenBrightness ?: -1f
+    val startBrightness = remember(activity, context) {
+        val current = activity?.window?.attributes?.screenBrightness ?: BRIGHTNESS_OVERRIDE_NONE
+        if (current >= 0f) {
+            current
+        } else {
+            val system = runCatching {
+                Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS)
+            }.getOrDefault(128)
+            (system / 255f).coerceIn(0f, 1f)
+        }
     }
+    val audioManager = remember(context) {
+        context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    }
+    val volumeFixed = remember(audioManager) { audioManager?.isVolumeFixed ?: false }
+    val hapticView = LocalView.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    fun restoreBrightness() {
+        val w = activity?.window ?: return
+        val attributes = w.attributes
+        attributes.screenBrightness = BRIGHTNESS_OVERRIDE_NONE
+        w.attributes = attributes
+    }
+
     DisposableEffect(activity) {
         val window = activity?.window
         if (window != null) {
@@ -194,11 +224,19 @@ fun PlayerScreen(
         onDispose {
             if (window != null) {
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                val attributes = window.attributes
-                attributes.screenBrightness = initialBrightness
-                window.attributes = attributes
+            }
+            restoreBrightness()
+        }
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE) {
+                restoreBrightness()
             }
         }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     var orientation by rememberSaveable {
@@ -243,6 +281,26 @@ fun PlayerScreen(
     var skipSeconds by rememberSaveable { mutableIntStateOf(15) }
     var showSkipDialog by remember { mutableStateOf(false) }
     var gestureFeedback by remember { mutableStateOf<GestureFeedback?>(null) }
+    var gestureFeedbackTick by remember { mutableIntStateOf(0) }
+    var currentBrightness by remember(activity) { mutableFloatStateOf(startBrightness) }
+
+    fun applyBrightness(value: Float) {
+        val w = activity?.window ?: return
+        val attributes = w.attributes
+        attributes.screenBrightness = value
+        w.attributes = attributes
+        currentBrightness = value
+        gestureFeedback = GestureFeedback.Brightness((value * 100).roundToInt())
+        gestureFeedbackTick++
+    }
+
+    fun applyVolume(steps: Int, maxSteps: Int) {
+        val am = audioManager ?: return
+        am.setStreamVolume(AudioManager.STREAM_MUSIC, steps, 0)
+        val percent = if (maxSteps > 0) (steps * 100f / maxSteps).roundToInt() else 0
+        gestureFeedback = GestureFeedback.Volume(percent)
+        gestureFeedbackTick++
+    }
 
     fun refreshPlayerState() {
         val exo = player ?: return
@@ -333,6 +391,13 @@ fun PlayerScreen(
         }
     }
 
+    LaunchedEffect(gestureFeedbackTick) {
+        if (gestureFeedback != null) {
+            delay(800)
+            gestureFeedback = null
+        }
+    }
+
     var frame by remember { mutableStateOf<Bitmap?>(null) }
     var frameAtMs by remember { mutableLongStateOf(0L) }
     var frameTitle by remember { mutableStateOf(route.title) }
@@ -398,7 +463,42 @@ fun PlayerScreen(
                             val dy = slopChange.position.y - down.position.y
                             if (abs(dy) >= 1.5f * abs(dx)) {
                                 val zone = zoneFor(down.position.x, width)
-                                verticalDrag(down.id) { change -> change.consume() }
+                                val maxSteps = audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 0
+                                val startSteps = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0
+                                val dragStartBrightness = currentBrightness
+                                var lastBrightness = dragStartBrightness
+                                var lastSteps = startSteps
+                                verticalDrag(down.id) { change ->
+                                    change.consume()
+                                    val totalDy = change.position.y - down.position.y
+                                    when {
+                                        zone == GestureZone.Left && isVideo -> {
+                                            val target = brightnessAfter(dragStartBrightness, totalDy, height)
+                                            if (target != lastBrightness) {
+                                                applyBrightness(target)
+                                                if (target <= 0f || target >= 1f) {
+                                                    hapticView.performHapticFeedback(
+                                                        HapticFeedbackConstants.CLOCK_TICK,
+                                                    )
+                                                }
+                                                lastBrightness = target
+                                            }
+                                        }
+                                        zone == GestureZone.Right && playable && !volumeFixed && maxSteps > 0 -> {
+                                            val target = volumeStepsAfter(startSteps, totalDy, height, maxSteps)
+                                            if (target != lastSteps) {
+                                                applyVolume(target, maxSteps)
+                                                if (target == 0 || target == maxSteps) {
+                                                    hapticView.performHapticFeedback(
+                                                        HapticFeedbackConstants.CLOCK_TICK,
+                                                    )
+                                                }
+                                                lastSteps = target
+                                            }
+                                        }
+                                        else -> Unit
+                                    }
+                                }
                                 Log.d("RVGESTURE", "vertical zone=$zone dy=${dy.toInt()}")
                             } else {
                                 horizontalDrag(down.id) { change -> change.consume() }
@@ -570,10 +670,14 @@ fun PlayerScreen(
 
         gestureFeedback?.let { feedback ->
             val isVolume = feedback is GestureFeedback.Volume
+            val percent = when (feedback) {
+                is GestureFeedback.Volume -> feedback.percent
+                is GestureFeedback.Brightness -> feedback.percent
+            }
             Row(
                 modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(bottom = 120.dp)
+                    .align(if (isVolume) Alignment.CenterEnd else Alignment.CenterStart)
+                    .padding(horizontal = 24.dp)
                     .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
                     .padding(horizontal = ReelTheme.spacing.m, vertical = ReelTheme.spacing.s),
                 verticalAlignment = Alignment.CenterVertically,
@@ -584,6 +688,19 @@ fun PlayerScreen(
                     contentDescription = null,
                     tint = Color.White,
                 )
+                Box(
+                    modifier = Modifier
+                        .width(72.dp)
+                        .height(4.dp)
+                        .background(Color.White.copy(alpha = 0.3f), RoundedCornerShape(2.dp)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth((percent / 100f).coerceIn(0f, 1f))
+                            .height(4.dp)
+                            .background(Color.White, RoundedCornerShape(2.dp)),
+                    )
+                }
                 Text(
                     text = when (feedback) {
                         is GestureFeedback.Volume ->
@@ -1027,6 +1144,7 @@ private fun ImagePlayer(uri: String) {
 }
 
 private const val MAX_IMAGE_DIMENSION = 2_048
+private val BRIGHTNESS_OVERRIDE_NONE = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
 
 private enum class PlayerKind { Video, Image, Audio }
 
