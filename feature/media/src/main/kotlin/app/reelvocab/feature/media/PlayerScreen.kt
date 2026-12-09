@@ -614,20 +614,10 @@ fun PlayerScreen(
                                     player?.setPlaybackSpeed(1f)
                                 }
                                 else -> {
-                                    val stepMs = (fastForwardSpeed * 100f).toLong()
-                                        .coerceAtLeast(100L)
-                                    while (true) {
-                                        val event = withTimeoutOrNull(100L) {
-                                            awaitPointerEvent()
-                                        }
-                                        if (event != null) {
-                                            val change = event.changes.firstOrNull {
-                                                it.id == down.id
-                                            }
-                                            if (change == null || !change.pressed) break
-                                        }
-                                        seekByMs(-stepMs)
-                                    }
+                                    // Left zone: fast rewind with speed change (like fast forward)
+                                    player?.setPlaybackSpeed(fastForwardSpeed)
+                                    waitForUpOrCancellation()
+                                    player?.setPlaybackSpeed(1f)
                                 }
                             }
                             Log.d("RVGESTURE", "longPress zone=$zone middle=$middle")
