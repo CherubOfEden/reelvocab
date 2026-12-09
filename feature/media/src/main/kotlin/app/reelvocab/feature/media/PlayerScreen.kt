@@ -291,7 +291,9 @@ fun PlayerScreen(
         )
         exo.prepare()
         exo.playWhenReady = true
-        exo.pauseAtEndOfMediaItems = true
+        if (exo is ExoPlayer) {
+            exo.pauseAtEndOfMediaItems = true
+        }
     }
 
     var currentTitle by remember { mutableStateOf(tracks.getOrNull(startIndex)?.title ?: route.title) }
