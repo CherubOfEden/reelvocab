@@ -35,7 +35,7 @@ Feature P — Library player gestures:
 - [ ] P5
 
 Feature E — Media editor:
-- [ ] E0
+- [x] E0
 - [ ] E1
 - [ ] E2
 - [ ] E3
@@ -66,3 +66,12 @@ Feature B — Rest of Phase 5:
 - [ ] B7
 - [ ] B8
 - [ ] B9
+
+## Feature E trace (E0)
+- Layout: MediaEditorScreen.kt:110-115 outer Column fillMaxSize; :168-174 content Column fillMaxSize + verticalScroll; :175-184 EditorPreview has no height/weight.
+- VideoPreview MediaEditorScreen.kt:349-353 Column fillMaxSize + Box fillMaxSize + weight(1f); inside verticalScroll the scroll gives unbounded height so fillMaxSize/weight collapse to 0 -> preview has zero height. H1 TRUE.
+- Player is composed: MediaEditorScreen.kt:357-368 AndroidView(PlayerView). H2 FALSE. Controls are separate scroll children, not full-screen: H3 FALSE. H4 FALSE.
+- Trim: MediaEditorScreen.kt:187-191 TrimControls; startMs/endMs in MediaEditorViewModel.kt.
+- Export: MediaEditorViewModel.kt:167 export; :177 startTransformer uses Transformer/Composition/EditedMediaItem + ClippingConfiguration (media3 1.5.0).
+- media3 1.5.0 (libs.versions.toml:15); coil-compose + VideoFrameDecoder available in feature/media.
+- feature/media cannot import feature/capture; E6 will copy the crop composables into core:designsystem.
