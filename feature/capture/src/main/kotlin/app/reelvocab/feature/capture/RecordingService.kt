@@ -41,6 +41,7 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.Transformer
 import dagger.hilt.android.AndroidEntryPoint
 import android.net.Uri
+import app.reelvocab.core.common.DiagLog
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -86,6 +87,20 @@ class RecordingService : Service() {
     private var countdownRemaining = 0
     private var countdownEngine: MediaRecordingEngine? = null
 
+    private var wakeLock: android.os.PowerManager.WakeLock? = null
+
+    private fun acquireWakeLock() {
+        if (wakeLock == null) {
+            val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+            wakeLock = pm.newWakeLock(android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK or android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP, "ReelVocab:RecordingService")
+        }
+        wakeLock?.acquire(10 * 60 * 1000L) // 10 minutes
+    }
+
+    private fun releaseWakeLock() {
+        wakeLock?.takeIf { it.isHeld }?.release()
+    }
+
     private val countdownRunnable = object : Runnable {
         override fun run() {
             val engine = countdownEngine ?: return
@@ -110,28 +125,64 @@ class RecordingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
+            ACTION_PREPARE -> {
+                // Start a foreground service of type MEDIA_PROJECTION *before* creating the
+                // MediaProjection. The platform (and this device) only allow
+                // getMediaProjection() when the app already has an FGS whose type includes
+                // FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION. CaptureSessionService does this
+                // unconditionally, so mirror that here instead of gating on SDK 34+.
+                val notificationType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+                } else {
+                    0
+                }
+                val prepared = runCatching {
+                    ServiceCompat.startForeground(
+                        this,
+                        NOTIFICATION_ID,
+                        buildRecordingNotification(RecordingKind.Video),
+                        notificationType,
+                    )
+                }
+                foregroundReady = prepared.isSuccess
+                DiagLog.log("RS prepare: media-projection FGS ready=${prepared.isSuccess} type=$notificationType sdk=${Build.VERSION.SDK_INT} ex=${prepared.exceptionOrNull()?.javaClass?.simpleName}: ${prepared.exceptionOrNull()?.message}")
+            }
+
             ACTION_START_RECORDING -> {
-                val data = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                // IMMEDIATE FOREGROUND START (critical to prevent ForegroundServiceDidNotStartInTimeException)
+                val mode = intent.getStringExtra(EXTRA_RECORD_MODE) ?: CaptureActivity.MODE_AUDIO
+                val source = AudioSourceMode.fromStorage(intent.getStringExtra(EXTRA_AUDIO_SOURCE))
+                val needsProjection = mode == CaptureActivity.MODE_VIDEO || source != AudioSourceMode.Microphone
+                val notificationType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    if (needsProjection) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0
+                } else 0
+                ServiceCompat.startForeground(this, NOTIFICATION_ID, buildRecordingNotification(if (mode == CaptureActivity.MODE_VIDEO) RecordingKind.Video else RecordingKind.Audio), notificationType)
+                
+                // Now proceed with the rest of the initialization
+                val intentData = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     intent.getParcelableExtra(EXTRA_DATA, Intent::class.java)
                 } else {
                     @Suppress("DEPRECATION")
                     intent.getParcelableExtra<Intent>(EXTRA_DATA)
                 }
-                val mode = intent.getStringExtra(EXTRA_RECORD_MODE) ?: CaptureActivity.MODE_AUDIO
-                val source = AudioSourceMode.fromStorage(intent.getStringExtra(EXTRA_AUDIO_SOURCE))
-                val sourceLaunch = CaptureLaunchSource.fromStorage(
-                    intent.getStringExtra(EXTRA_LAUNCH_SOURCE),
-                )
+                val sourceLaunch = CaptureLaunchSource.fromStorage(intent.getStringExtra(EXTRA_LAUNCH_SOURCE))
                 val crop = intent.readCropRect()
-                val needsProjection =
-                    mode == CaptureActivity.MODE_VIDEO || source != AudioSourceMode.Microphone
-                if (needsProjection && data == null) {
-                    requestProjectionConsent(mode, source, sourceLaunch)
-                    finishService()
+                // The recorder obtains its own projection from the fresh consent passed in the
+                // start intent. It never reads or clears the shared MediaProjectionTokenHolder,
+                // so a word-capture session can no longer consume the recording's consent.
+                val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0)
+                val data = intentData
+                val projectionRequired = mode == CaptureActivity.MODE_VIDEO
+                DiagLog.log("RS onStartCommand: mode=$mode resultCode=$resultCode dataNull=${data == null} projectionRequired=$projectionRequired")
+                if (projectionRequired && data == null && !RecordingProjectionHolder.has() && !RecordingConsentHolder.has()) {
+                    DiagLog.log("RS FAIL step=onStartCommand reason=missing projection data")
+                    Toast.makeText(this, R.string.recording_permission_refused, Toast.LENGTH_LONG).show()
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
                     return START_NOT_STICKY
                 }
                 startRecording(
-                    resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0),
+                    resultCode = resultCode,
                     data = data,
                     mode = mode,
                     requestedSource = source,
@@ -151,6 +202,7 @@ class RecordingService : Service() {
 
     override fun onDestroy() {
         if (activeInstance === this) activeInstance = null
+        foregroundReady = false
         cancelCountdown()
         val engine = recordingEngine
         recordingEngine = null
@@ -160,6 +212,7 @@ class RecordingService : Service() {
         runCatching { recordingProjection?.stop() }
         recordingProjection = null
         clearRecordingState()
+        RecordingProjectionHolder.clear()
         resetBubble()
         scope.cancel()
         extractionScope.cancel()
@@ -177,9 +230,10 @@ class RecordingService : Service() {
             launchSource = launchSource,
             audioSource = source,
             skipSourceDialog = true,
-        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ).addFlags(CaptureLaunch.intentFlags)
+        CaptureLaunch.logLaunch("CaptureActivity(Consent)", this)
         runCatching { startActivity(intent) }.onFailure {
-            showToast(R.string.recording_screen_permission_required)
+            showToast(getString(R.string.recording_start_failed, "Unable to open capture screen"))
         }
     }
 
@@ -208,46 +262,65 @@ class RecordingService : Service() {
             return
         }
 
-        val usesProjection = data != null
-        if (kind == RecordingKind.Video && !usesProjection) {
-            showToast(R.string.recording_screen_permission_required)
-            finishService()
-            return
-        }
+        val hasConsent = data != null && resultCode != 0
 
         if (CaptureSessionService.isRunning) {
+            // Release the word-capture session's projection synchronously (same process)
+            // so it does not hold a second active MediaProjection while we record.
             CaptureSessionService.recordingStarted(this)
         }
 
         launchSource = startFrom
-        try {
-            startRecordingForeground(kind, usesProjection, hasMicPermission)
-        } catch (error: Throwable) {
-            Log.e("RecordingService", "Failed to start recording", error)
-            showToast(R.string.recording_start_failed)
+
+        // Obtain the projection. Prefer a live MediaProjection object created in
+        // CaptureActivity (same process); otherwise create it from the consent handed
+        // over through the same-process RecordingConsentHolder (mirrors the working
+        // CaptureSessionService path). The Intent-extra path is a last resort only.
+        // Internal (playback) audio needs the MediaProjection too, so keep the
+        // MEDIA_PROJECTION foreground-service type for video AND for non-microphone audio.
+        // Dropping it (e.g. re-starting foreground with microphone-only) cancels the
+        // projection and breaks AudioPlaybackCapture.
+        val needsProjection = kind == RecordingKind.Video || requestedSource != AudioSourceMode.Microphone
+        var projection: MediaProjection? = RecordingProjectionHolder.take()
+        if (projection != null) {
+            DiagLog.log("RS getMediaProjection: source=activityHolder result=true")
+        } else {
+            val consent = RecordingConsentHolder.take()
+            if (consent != null) {
+                val manager = getSystemService(MediaProjectionManager::class.java)
+                projection = runCatching { manager.getMediaProjection(consent.first, consent.second) }.getOrNull()
+                DiagLog.log("RS getMediaProjection: source=consentHolder result=${projection != null}")
+            } else if (hasConsent && data != null) {
+                val manager = getSystemService(MediaProjectionManager::class.java)
+                projection = runCatching { manager.getMediaProjection(resultCode, data) }.getOrNull()
+                DiagLog.log("RS getMediaProjection: source=intent result=${projection != null}")
+            } else {
+                DiagLog.log("RS getMediaProjection: source=none result=false")
+            }
+        }
+        projection?.registerCallback(
+            object : MediaProjection.Callback() {
+                override fun onStop() {
+                    handler.post { if (!stoppingRecording) stopRecording() }
+                }
+            },
+            handler,
+        )
+
+        if (kind == RecordingKind.Video && projection == null) {
+            DiagLog.log("RS FAIL step=getMediaProjection reason=null for video")
+            showToast(R.string.recording_permission_refused)
             finishService()
             return
         }
 
-        var projection: MediaProjection? = null
-        if (data != null) {
-            MediaProjectionTokenHolder.set(resultCode, data)
-            val manager = getSystemService(MediaProjectionManager::class.java)
-            projection = runCatching { manager.getMediaProjection(resultCode, data) }.getOrNull()
-            if (kind == RecordingKind.Video && projection == null) {
-                showToast(R.string.recording_screen_permission_required)
-                finishService()
-                return
-            }
-            projection?.registerCallback(
-                object : MediaProjection.Callback() {
-                    override fun onStop() {
-                        MediaProjectionTokenHolder.clear()
-                        handler.post { stopRecording() }
-                    }
-                },
-                handler,
-            )
+        try {
+            startRecordingForeground(kind, needsProjection && projection != null, hasMicPermission)
+        } catch (error: Throwable) {
+            Log.e("RecordingService", "Failed to start recording", error)
+            showToast(getString(R.string.recording_start_failed, error.message ?: "Unknown error"))
+            finishService()
+            return
         }
 
         var source = requestedSource
@@ -283,6 +356,7 @@ class RecordingService : Service() {
             null
         }
 
+        // Create recording engine with the valid projection
         val engine = try {
             Log.d("CROP", "received crop=$crop")
             MediaRecordingEngine(
@@ -344,7 +418,7 @@ class RecordingService : Service() {
             runCatching { projection?.stop() }
             runCatching { file.delete() }
             clearRecordingState()
-            showToast(R.string.recording_start_failed)
+            showToast(getString(R.string.recording_start_failed, error.message ?: "Unknown error"))
             finishService()
             return
         }
@@ -374,15 +448,17 @@ class RecordingService : Service() {
         if (stoppingRecording) return
         segmentStartRealtime = android.os.SystemClock.elapsedRealtime()
         isRecordingRunning = true
+        acquireWakeLock()
         try {
             engine.start()
         } catch (error: Throwable) {
             cancelCountdown()
+            releaseWakeLock()
             runCatching { recordingProjection?.stop() }
             runCatching { recordingFile?.delete() }
             clearRecordingState()
             Log.e("RecordingService", "Failed to start recording", error)
-            showToast(R.string.recording_start_failed)
+            showToast(getString(R.string.recording_start_failed, error.message ?: "Unknown error"))
             finishService()
             return
         }
@@ -450,11 +526,9 @@ class RecordingService : Service() {
             val stopped = runCatching { engine.stop() }.getOrDefault(false)
             runCatching { projection?.stop() }
             if (stopped && file != null && file.length() > 0L && kind != null) {
-                // FIX A1: Save the full video TO THE LIBRARY FIRST
-                // This ensures the recording is saved even if crop fails/crashes
-                if (kind == RecordingKind.Video) {
-                    saveRecording(file, null, startedAt, title, kind)
-                }
+                // Save the recording to the library first (both video and audio).
+                // This ensures the file is saved even if crop post-processing fails.
+                saveRecording(file, null, startedAt, title, kind)
 
                 // For video with crop, we need to post-process
                 if (kind == RecordingKind.Video && crop != null && crop.isNotFull()) {
@@ -586,11 +660,19 @@ class RecordingService : Service() {
                         }
                     }
                 } else {
-                    // Already saved above (audio or video without crop)
+                    // Already saved above (audio or video without crop). Always reset
+                    // state and stop the service so the next recording can start.
                     activeCrop = null
+                    recordingActive = false
+                    stoppingRecording = false
+                    finishService()
                 }
             } else {
                 runCatching { file?.delete() }
+                activeCrop = null
+                recordingActive = false
+                stoppingRecording = false
+                finishService()
             }
         }
     }
@@ -636,6 +718,7 @@ class RecordingService : Service() {
     }
 
     private fun finishService() {
+        releaseWakeLock()
         cancelCountdown()
         resetBubble()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -661,7 +744,7 @@ class RecordingService : Service() {
         hasMic: Boolean,
     ) {
         var type = 0
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             if (usesProjection) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
             if (hasMic) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
         }
@@ -806,6 +889,10 @@ class RecordingService : Service() {
         Toast.makeText(this, getString(message), Toast.LENGTH_LONG).show()
     }
 
+    private fun showToast(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    }
+
     private fun showMaskIfEnabled() {
         val crop = activeCrop
         if (!CapturePreferences.cropMaskEnabled(this)) {
@@ -845,6 +932,7 @@ class RecordingService : Service() {
     }
 
     private fun clearRecordingState() {
+        recordingEngine = null
         recordingFile = null
         recordingProjection = null
         recordingKind = null
@@ -863,6 +951,7 @@ class RecordingService : Service() {
         private const val CHANNEL_ID = "recording_session"
         private const val NOTIFICATION_ID = 4203
         private const val ACTION_START_RECORDING = "app.reelvocab.recording.START"
+        private const val ACTION_PREPARE = "app.reelvocab.recording.PREPARE"
         private const val ACTION_PAUSE = "app.reelvocab.recording.PAUSE"
         private const val ACTION_RESUME = "app.reelvocab.recording.RESUME"
         private const val ACTION_STOP = "app.reelvocab.recording.STOP"
@@ -892,6 +981,17 @@ class RecordingService : Service() {
 
         @Volatile private var activeInstance: RecordingService? = null
 
+        // True once the MEDIA_PROJECTION foreground service is running, i.e. it is
+        // safe for the Activity to call getMediaProjection() without a SecurityException.
+        @Volatile var foregroundReady: Boolean = false
+
+        fun prepare(context: Context) {
+            DiagLog.log("RS.prepare: starting media-projection FGS before getMediaProjection")
+            foregroundReady = false
+            val intent = Intent(context, RecordingService::class.java).setAction(ACTION_PREPARE)
+            ContextCompat.startForegroundService(context, intent)
+        }
+
         fun start(
             context: Context,
             resultCode: Int,
@@ -901,6 +1001,8 @@ class RecordingService : Service() {
             launchSource: CaptureLaunchSource,
             crop: android.graphics.RectF? = null,
         ) {
+            val caller = Throwable().stackTrace.getOrNull(1)?.let { "${it.className}.${it.methodName}:${it.lineNumber}" } ?: "unknown"
+            DiagLog.log("RS.start called by $caller")
             val intent = Intent(context, RecordingService::class.java)
                 .setAction(ACTION_START_RECORDING)
                 .putExtra(EXTRA_RESULT_CODE, resultCode)
@@ -909,6 +1011,7 @@ class RecordingService : Service() {
                 .putExtra(EXTRA_LAUNCH_SOURCE, launchSource.storage)
                 .putCropRect(crop)
             if (data != null) intent.putExtra(EXTRA_DATA, data)
+            DiagLog.log("RS.start: about to call startForegroundService")
             ContextCompat.startForegroundService(context, intent)
         }
 

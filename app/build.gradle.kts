@@ -17,6 +17,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        buildConfigField("int", "VERSION_CONFIG", "17")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         val commitSha = System.getenv("GITHUB_SHA")?.take(7) ?: "local"
         buildConfigField("String", "BUILD_SHA", "\"$commitSha\"")
@@ -58,6 +59,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":core:common"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:data"))
     implementation(project(":feature:today"))

@@ -11,6 +11,8 @@ import android.graphics.RectF
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
+import android.util.Log
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -27,6 +29,7 @@ import app.reelvocab.core.domain.model.MediaVaultRepository
 import app.reelvocab.core.domain.model.VaultItem
 import app.reelvocab.core.domain.model.VaultKind
 import dagger.hilt.android.AndroidEntryPoint
+import app.reelvocab.core.common.DiagLog
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
@@ -54,6 +57,7 @@ class CaptureActivity : ComponentActivity() {
     private var recordingLaunched = false
     private var awaitingExternalResult = false
     private var awaitingWordConsent = false
+    private var consentLaunchTimeMs: Long = 0
     private var capturedBitmap by mutableStateOf<Bitmap?>(null)
     private var cropCapturedImage by mutableStateOf(false)
     private var imageCropHidesOverlays = false
@@ -61,9 +65,16 @@ class CaptureActivity : ComponentActivity() {
     private val consentLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { result ->
-        awaitingExternalResult = false
         val data = result.data
         val mode = recordingMode
+        val timeDeltaMs = SystemClock.elapsedRealtime() - consentLaunchTimeMs
+        val dataIsNull = data == null
+        val flowType = when {
+            mode == null -> "WordCapture"
+            else -> "Recording(${mode})"
+        }
+        DiagLog.log("Permission result: flow=$flowType component=CaptureActivity resultCode=${result.resultCode} dataNull=$dataIsNull timeDeltaMs=$timeDeltaMs"); DiagLog.log("VIDEO handoff: consent result received(${result.resultCode}, $dataIsNull)")
+        awaitingExternalResult = false
         if (mode == null) {
             awaitingWordConsent = false
             CaptureSessionService.wordConsentFinished(this)
@@ -74,18 +85,37 @@ class CaptureActivity : ComponentActivity() {
                     data = data,
                     captureImmediately = true,
                 )
+            } else {
+                // Permission refused or dismissed for word capture
+                Toast.makeText(this, R.string.capture_permission_refused, Toast.LENGTH_LONG).show()
             }
             finish()
             return@registerForActivityResult
         }
 
         if (result.resultCode == RESULT_OK && data != null) {
+            // Fresh recording consent granted. Hand it to RecordingService through the
+            // same-process holder so its getMediaProjection() gets a live binder (an
+            // Intent extra loses it across the startForegroundService() boundary), then
+            // let the service start its MEDIA_PROJECTION FGS and create the projection.
+            awaitRecordingResult = false
+            RecordingConsentHolder.set(result.resultCode, data)
+            DiagLog.log("VIDEO handoff: consent stored in RecordingConsentHolder; service will create projection")
             startRecordingService(result.resultCode, data, selectedAudioSource)
+        } else if (awaitRecordingResult) {
+            // User denied recording permission.
+            RecordingConsentHolder.clear()
+            RecordingProjectionHolder.clear()
+            awaitRecordingResult = false
+            Toast.makeText(this, R.string.capture_permission_refused, Toast.LENGTH_LONG).show()
+            finish()
         } else if (mode == MODE_AUDIO && selectedAudioSource != AudioSourceMode.Microphone) {
             Toast.makeText(this, R.string.recording_internal_fallback, Toast.LENGTH_LONG).show()
             startRecordingService(0, null, AudioSourceMode.Microphone)
         } else {
-            Toast.makeText(this, R.string.recording_screen_permission_required, Toast.LENGTH_LONG)
+            RecordingConsentHolder.clear()
+            RecordingProjectionHolder.clear()
+            Toast.makeText(this, R.string.recording_permission_refused, Toast.LENGTH_LONG)
                 .show()
             finish()
         }
@@ -103,7 +133,10 @@ class CaptureActivity : ComponentActivity() {
                 return@registerForActivityResult
             }
             Toast.makeText(this, R.string.recording_video_without_audio, Toast.LENGTH_LONG).show()
+            finish()
+            return@registerForActivityResult
         }
+        // Audio permission granted, continue to notification then projection
         requestNotificationThenProjection()
     }
 
@@ -118,7 +151,17 @@ class CaptureActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Log.e("BUBBLE_DEBUG", "CaptureActivity onCreate")
         super.onCreate(savedInstanceState)
+        
+        // Hide system bars for all capture modes to prevent them from popping up
+        window.setFlags(
+            WindowManager.LayoutParams.FLAG_FULLSCREEN or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            WindowManager.LayoutParams.FLAG_FULLSCREEN or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+        )
+        
         val imagePath = intent.getStringExtra(EXTRA_IMAGE_PATH)
         if (imagePath != null) {
             showCapture(imagePath)
@@ -155,13 +198,26 @@ class CaptureActivity : ComponentActivity() {
         requestConsent()
     }
 
+    override fun onResume() {
+        Log.e("BUBBLE_DEBUG", "CaptureActivity onResume")
+        super.onResume()
+    }
+
+    override fun onPause() {
+        Log.e("BUBBLE_DEBUG", "CaptureActivity onPause")
+        super.onPause()
+    }
+
     override fun onStop() {
+        Log.e("BUBBLE_DEBUG", "CaptureActivity onStop")
         super.onStop()
         if (isChangingConfigurations || isFinishing || awaitingExternalResult) return
         abandonTransientCapture()
     }
 
     override fun onDestroy() {
+        Log.e("BUBBLE_DEBUG", "CaptureActivity onDestroy", Throwable())
+        CaptureSessionService.restoreOverlays(this)
         capturedBitmap?.let { image ->
             capturedBitmap = null
             if (!image.isRecycled) image.recycle()
@@ -198,7 +254,7 @@ class CaptureActivity : ComponentActivity() {
         sourceDialog = null
         if (CaptureSessionService.isRunning) {
             CaptureSessionService.cropOverlayCancelled(this)
-            CaptureSessionService.releaseCapture(this)
+            // Session survives Cancel/Back/Save&Close - do NOT call releaseCapture
         }
         if (!isFinishing) finishAndRemoveTask()
     }
@@ -229,16 +285,19 @@ class CaptureActivity : ComponentActivity() {
         cropOverlayVisible = true
         cropOverlayStyle = cropStyle
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
-        window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
+        window.setFlags(
+            WindowManager.LayoutParams.FLAG_FULLSCREEN or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            WindowManager.LayoutParams.FLAG_FULLSCREEN or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+        )
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
         window.isStatusBarContrastEnforced = false
         window.isNavigationBarContrastEnforced = false
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = false
-            isAppearanceLightNavigationBars = false
-        }
+        WindowCompat.getInsetsController(window, window.decorView).hide(
+            androidx.core.view.WindowInsetsCompat.Type.systemBars()
+        )
         if (CaptureSessionService.isRunning) {
             CaptureSessionService.cropOverlayStarted(this, isRecording = isRecordingModeCrop)
         }
@@ -298,7 +357,8 @@ class CaptureActivity : ComponentActivity() {
                 CapturePreferences.setAudioSource(this, choice)
                 sourceDialog = null
                 dialog.dismiss()
-                continueRecordingSetup()
+                // Start recording with FRESH permission request (no session dependency)
+                startFreshRecording()
             }
             .setNegativeButton(R.string.capture_cancel) { dialog, _ ->
                 sourceDialog = null
@@ -313,7 +373,58 @@ class CaptureActivity : ComponentActivity() {
         sourceDialog?.show()
     }
 
+    // New: Start recording with a guaranteed FRESH MediaProjection session.
+    // This ensures video/audio capture always gets a clean permission flow,
+    // independent of any previous "Word Capture" sessions.
+    private fun startFreshRecording() {
+        val mode = recordingMode ?: return
+        val source = selectedAudioSource
+        
+        // First, ensure audio permission is granted
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            awaitingExternalResult = true
+            audioPermission.launch(Manifest.permission.RECORD_AUDIO)
+            return
+        }
+        
+        // Then, check notification permission (required for foreground service)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            awaitingExternalResult = true
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+        
+        // Microphone-only audio needs no screen capture; start it directly.
+        if (mode == MODE_AUDIO && source == AudioSourceMode.Microphone) {
+            startRecordingService(0, null, source)
+            return
+        }
+
+        // Request FRESH screen capture permission (bypasses any stale session)
+        launchRecordingConsent()
+    }
+
+    private var awaitRecordingResult = false
+
+    // Starts the MEDIA_PROJECTION foreground service (after consent) and then the caller
+    // waits for foregroundReady before calling getMediaProjection(), which the platform
+    // rejects unless such a running FGS exists.
+    private fun launchRecordingConsent() {
+        // Release any live word-capture projection now, so it is fully stopped by the time
+        // the service creates the recording projection. Doing it at consent time (rather
+        // than inside the service) gives the async onStop time to land and avoids the race
+        // that made the first recording attempt fail after using word capture.
+        CaptureSessionService.releaseProjectionForRecording()
+        awaitRecordingResult = true
+        awaitingExternalResult = true
+        consentLaunchTimeMs = SystemClock.elapsedRealtime()
+        consentLauncher.launch(getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent())
+    }
+
     private fun continueRecordingSetup() {
+        // DEPRECATED: This function is kept for other flows.
+        // New recording setup goes through startFreshRecording() instead.
         if (
             ContextCompat.checkSelfPermission(
                 this,
@@ -353,10 +464,15 @@ class CaptureActivity : ComponentActivity() {
     }
 
     private fun requestConsent() {
-        val manager = getSystemService(MediaProjectionManager::class.java)
         awaitingWordConsent = recordingMode == null
-        awaitingExternalResult = true
-        consentLauncher.launch(manager.createScreenCaptureIntent())
+        if (recordingMode != null) {
+            launchRecordingConsent()
+        } else {
+            val manager = getSystemService(MediaProjectionManager::class.java)
+            awaitingExternalResult = true
+            consentLaunchTimeMs = SystemClock.elapsedRealtime()
+            consentLauncher.launch(manager.createScreenCaptureIntent())
+        }
     }
 
     private fun startRecordingService(
@@ -365,6 +481,8 @@ class CaptureActivity : ComponentActivity() {
         source: AudioSourceMode,
     ) {
         val mode = recordingMode ?: return
+        val dataNull = data == null
+        DiagLog.log("VIDEO handoff: calling RecordingService.start($mode) extras: resultCode=$resultCode, dataNull=$dataNull, audioSource=${source.storage}, crop=$recordingCrop")
         recordingLaunched = true
         RecordingService.start(
             context = this,
@@ -409,6 +527,14 @@ class CaptureActivity : ComponentActivity() {
     }
 
     private fun showCapture(imagePath: String) {
+        // Hide system bars before showing capture UI to prevent them from popping up
+        window.setFlags(
+            WindowManager.LayoutParams.FLAG_FULLSCREEN or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            WindowManager.LayoutParams.FLAG_FULLSCREEN or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+        )
+        
         imageCropHidesOverlays = intent.getBooleanExtra(EXTRA_CROP_AFTER_CAPTURE, false)
         val captureMode = WordCaptureMode.fromStorage(
             intent.getStringExtra(EXTRA_WORD_CAPTURE_MODE),
@@ -452,11 +578,13 @@ class CaptureActivity : ComponentActivity() {
                                 onDismiss = {
                                     capturedBitmap = null
                                     image.recycle()
+                                    CaptureSessionService.restoreOverlays(this@CaptureActivity)
                                     finishAndRemoveTask()
                                 },
                                 onSaved = {
                                     capturedBitmap = null
                                     image.recycle()
+                                    CaptureSessionService.restoreOverlays(this@CaptureActivity)
                                     finishAndRemoveTask()
                                 },
                             )
