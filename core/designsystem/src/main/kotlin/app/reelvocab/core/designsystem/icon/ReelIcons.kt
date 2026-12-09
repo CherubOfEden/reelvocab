@@ -249,6 +249,18 @@ object ReelIcons {
             "m19.07 4.93-1.41 1.41",
         )
     }
+    val Lock: ImageVector by lazy {
+        lucide("Lock", autoMirror = false,
+            "M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1 -2 2H5a2 2 0 0 1 -2 -2v-7a2 2 0 0 1 2 -2z",
+            "M7 11V7a5 5 0 0 1 10 0v4",
+        )
+    }
+    val Unlock: ImageVector by lazy {
+        lucide("Unlock", autoMirror = false,
+            "M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1 -2 2H5a2 2 0 0 1 -2 -2v-7a2 2 0 0 1 2 -2z",
+            "M7 11V7a5 5 0 0 1 9.9-1",
+        )
+    }
     val Check: ImageVector by lazy {
         lucide("Check", autoMirror = false,
             "M20 6 9 17l-5-5",

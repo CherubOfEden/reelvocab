@@ -280,6 +280,7 @@ fun PlayerScreen(
     var hasPrevious by remember { mutableStateOf(false) }
     var hasNext by remember { mutableStateOf(false) }
     var controlsVisible by remember { mutableStateOf(true) }
+    var screenLocked by remember { mutableStateOf(false) }
     var interactionTick by remember { mutableIntStateOf(0) }
     var positionMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(0L) }
@@ -299,6 +300,20 @@ fun PlayerScreen(
     var imageIndex by remember(route.uri, tracks) { mutableIntStateOf(startIndex) }
     var surfaceWidth by remember { mutableFloatStateOf(0f) }
     val slideX = remember { Animatable(0f) }
+
+    LaunchedEffect(window, controlsVisible, screenLocked) {
+        if (window != null) {
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+            val controller = WindowCompat.getInsetsController(window, window.decorView)
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (controlsVisible && !screenLocked) {
+                controller.show(WindowInsetsCompat.Type.systemBars())
+            } else {
+                controller.hide(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+    }
 
     fun applyBrightness(value: Float) {
         val w = activity?.window ?: return
@@ -327,12 +342,17 @@ fun PlayerScreen(
 
     fun togglePlayback() {
         val exo = player ?: return
-        if (exo.playbackState == Player.STATE_ENDED) {
-            exo.seekTo(exo.currentMediaItemIndex, 0L)
-            exo.play()
-        } else if (exo.isPlaying) {
+        if (exo.isPlaying) {
             exo.pause()
         } else {
+            val duration = exo.duration
+            val atEnd = exo.playbackState == Player.STATE_ENDED ||
+                (duration > 0L && exo.currentPosition >= duration - 300L)
+            if (atEnd) {
+                // Repeat-off finished clip: play restarts the finished item
+                // instead of letting the player advance to the next one.
+                exo.seekTo(exo.currentMediaItemIndex, 0L)
+            }
             exo.play()
         }
         refreshPlayerState()
@@ -403,9 +423,6 @@ fun PlayerScreen(
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
-                if (!playing) {
-                    controlsVisible = true
-                }
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -514,6 +531,10 @@ fun PlayerScreen(
                     val edgeDensity = density
                     val doubleTapTimeout = viewConfiguration.doubleTapTimeoutMillis
                     awaitEachGesture {
+                        if (screenLocked) {
+                            waitForUpOrCancellation()
+                            return@awaitEachGesture
+                        }
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val width = size.width.toFloat()
                         val height = size.height.toFloat()
@@ -587,12 +608,19 @@ fun PlayerScreen(
                             second.consume()
                             waitForUpOrCancellation()
                             val zone = zoneFor(down.position.x, width)
-                            onDoubleTapSkip(zone)
-                            Log.d("RVGESTURE", "doubleTap zone=$zone")
+                            if (isMiddleThird(down.position.x, width)) {
+                                togglePlayback()
+                                Log.d("RVGESTURE", "doubleTap middle toggle")
+                            } else {
+                                onDoubleTapSkip(zone)
+                                Log.d("RVGESTURE", "doubleTap zone=$zone")
+                            }
                         } else {
+                            val middle = isMiddleThird(down.position.x, width)
                             val zone = zoneFor(down.position.x, width)
                             val now = System.currentTimeMillis()
-                            val continued = lastSkipZone == zone &&
+                            val continued = !middle &&
+                                lastSkipZone == zone &&
                                 lastSkipAtMs != Long.MIN_VALUE &&
                                 now - lastSkipAtMs <= 700L
                             if (continued) {
@@ -607,7 +635,7 @@ fun PlayerScreen(
         )
         
         // Floating top bar
-        if (playable && controlsVisible) {
+        if (playable && controlsVisible && !screenLocked) {
             Row(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -708,7 +736,7 @@ fun PlayerScreen(
         }
         
         // Controls overlay
-        if (playable && controlsVisible) {
+        if (playable && controlsVisible && !screenLocked) {
             PlayerControls(
                 isPlaying = isPlaying,
                 canGoPrevious = hasPrevious,
@@ -732,11 +760,16 @@ fun PlayerScreen(
                 onNext = {
                     navigateMedia(forward = true)
                 },
+                onLock = {
+                    screenLocked = true
+                    controlsVisible = false
+                },
                 modifier = Modifier.align(Alignment.Center),
             )
             PlayerTimeline(
                 positionMs = if (scrubbing) scrubPositionMs else positionMs,
                 durationMs = durationMs,
+                title = currentTitle,
                 waveform = kind == PlayerKind.Audio,
                 waveSeed = currentUri.hashCode(),
                 onScrub = { target ->
@@ -752,6 +785,27 @@ fun PlayerScreen(
                 },
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
+        }
+
+        // Screen lock: gestures are ignored; only the padlock remains.
+        if (screenLocked) {
+            IconButton(
+                onClick = {
+                    screenLocked = false
+                    controlsVisible = true
+                },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(ReelTheme.spacing.sm)
+                    .background(Color.Black.copy(alpha = 0.45f), CircleShape),
+            ) {
+                Icon(
+                    imageVector = ReelIcons.Unlock,
+                    contentDescription = stringResource(R.string.media_unlock),
+                    tint = Color.White,
+                )
+            }
         }
 
         gestureFeedback?.let { feedback ->
@@ -860,6 +914,7 @@ private fun PlayerControls(
     onTogglePlay: () -> Unit,
     onForward: () -> Unit,
     onNext: () -> Unit,
+    onLock: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -906,6 +961,12 @@ private fun PlayerControls(
             enabled = canGoNext,
             onClick = onNext,
         )
+        ControlButton(
+            icon = ReelIcons.Lock,
+            description = stringResource(R.string.media_controls_lock),
+            enabled = true,
+            onClick = onLock,
+        )
     }
 }
 
@@ -913,6 +974,7 @@ private fun PlayerControls(
 private fun PlayerTimeline(
     positionMs: Long,
     durationMs: Long,
+    title: String,
     waveform: Boolean,
     waveSeed: Int,
     onScrub: (Long) -> Unit,
@@ -1017,19 +1079,16 @@ private fun PlayerTimeline(
                 }
             }
         }
-        Row(
+        Box(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = formatTimestamp(positionMs),
-                style = ReelTheme.type.mono,
+                text = title,
+                style = ReelTheme.type.bodyM,
                 color = Color.White,
-            )
-            Text(
-                text = formatTimestamp(duration),
-                style = ReelTheme.type.mono,
-                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -1288,20 +1347,6 @@ private fun audioWaveform(seed: Int): FloatArray {
 @androidx.annotation.OptIn(UnstableApi::class)
 private fun setPauseAtEnd(player: Player, enabled: Boolean) {
     if (player is ExoPlayer) player.pauseAtEndOfMediaItems = enabled
-}
-
-private fun formatTimestamp(positionMs: Long): String {
-    val totalSeconds = (positionMs.coerceAtLeast(0L) / 1_000L).toInt()
-    val hours = totalSeconds / 3_600
-    val minutes = (totalSeconds % 3_600) / 60
-    val seconds = totalSeconds % 60
-    val paddedMinutes = minutes.toString().padStart(2, '0')
-    val paddedSeconds = seconds.toString().padStart(2, '0')
-    return if (hours > 0) {
-        "$hours:$paddedMinutes:$paddedSeconds"
-    } else {
-        "$paddedMinutes:$paddedSeconds"
-    }
 }
 
 private fun Context.findActivity(): Activity? = when (this) {

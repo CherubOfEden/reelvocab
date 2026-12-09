@@ -28,6 +28,15 @@ fun zoneFor(x: Float, width: Float): GestureZone {
 }
 
 /**
+ * True when a horizontal position is in the middle third of the width.
+ * Used for double-tap play/pause (left/right thirds keep skip).
+ */
+fun isMiddleThird(x: Float, width: Float): Boolean {
+    if (width <= 0f) return false
+    return x >= width / 3f && x <= width * 2f / 3f
+}
+
+/**
  * True when a touch starts inside a system-gesture area that must be ignored:
  * within 24dp of the left or right edge, or within the top 48dp.
  */

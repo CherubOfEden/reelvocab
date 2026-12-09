@@ -46,6 +46,8 @@
     <string name="media_controls_pause">Pause</string>
     <string name="media_controls_previous">Previous</string>
     <string name="media_controls_next">Next</string>
+    <string name="media_controls_lock">Lock screen</string>
+    <string name="media_unlock">Tap to unlock</string>
     <string name="media_controls_forward">Forward %1$d seconds</string>
     <string name="media_controls_rewind">Rewind %1$d seconds</string>
     <string name="media_menu_subtitles">Subtitles</string>
