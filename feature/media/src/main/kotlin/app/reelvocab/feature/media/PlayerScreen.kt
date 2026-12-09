@@ -28,6 +28,8 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -82,10 +84,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -284,6 +288,10 @@ fun PlayerScreen(
     var gestureFeedback by remember { mutableStateOf<GestureFeedback?>(null) }
     var gestureFeedbackTick by remember { mutableIntStateOf(0) }
     var currentBrightness by remember(activity) { mutableFloatStateOf(startBrightness) }
+    var autoPlay by remember(context) { mutableStateOf(PlayerPreferences.autoPlay(context)) }
+    var imageIndex by remember(route.uri, tracks) { mutableIntStateOf(startIndex) }
+    var surfaceWidth by remember { mutableFloatStateOf(0f) }
+    val slideX = remember { Animatable(0f) }
 
     fun applyBrightness(value: Float) {
         val w = activity?.window ?: return
@@ -323,14 +331,45 @@ fun PlayerScreen(
         refreshPlayerState()
     }
 
-    fun playNextPaused() {
+    fun applyAutoPlayToNewItem() {
         val exo = player ?: return
-        if (!exo.hasNextMediaItem()) return
-        exo.pause()
-        exo.seekToNextMediaItem()
-        exo.playWhenReady = false
+        if (autoPlay) {
+            exo.playWhenReady = true
+            exo.play()
+        } else {
+            exo.pause()
+            exo.playWhenReady = false
+        }
+    }
+
+    fun slideIn(forward: Boolean) {
+        val width = surfaceWidth
+        if (width <= 0f) return
+        scope.launch {
+            slideX.snapTo(if (forward) width else -width)
+            slideX.animateTo(0f, tween(220))
+        }
+    }
+
+    fun navigateMedia(forward: Boolean) {
+        if (kind == PlayerKind.Image) {
+            val target = imageIndex + if (forward) 1 else -1
+            if (target !in tracks.indices) return
+            imageIndex = target
+            currentTitle = tracks[target].title
+            currentUri = tracks[target].uri
+            slideIn(forward)
+        } else {
+            val exo = player ?: return
+            val canGo = if (forward) exo.hasNextMediaItem() else exo.hasPreviousMediaItem()
+            if (!canGo) return
+            if (forward) exo.seekToNextMediaItem() else exo.seekToPreviousMediaItem()
+            applyAutoPlayToNewItem()
+            slideIn(forward)
+            refreshPlayerState()
+        }
         controlsVisible = true
-        refreshPlayerState()
+        interactionTick++
     }
 
     fun seekRelative(deltaSeconds: Int) {
@@ -414,28 +453,35 @@ fun PlayerScreen(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black)
+            .onSizeChanged { surfaceWidth = it.width.toFloat() },
     ) {
-        // Media content
-        when (kind) {
-            PlayerKind.Video, PlayerKind.Audio -> {
-                val exo = player
-                if (exo != null) {
-                    AndroidView(
-                        factory = { viewContext ->
-                            PlayerView(viewContext).apply {
-                                this.player = exo
-                                useController = false
-                                keepScreenOn = true
-                            }
-                        },
-                        update = { view -> view.player = exo },
-                        modifier = Modifier.fillMaxSize(),
-                    )
+        // Media content (slides in when moving to the next/previous item).
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { translationX = slideX.value },
+        ) {
+            when (kind) {
+                PlayerKind.Video, PlayerKind.Audio -> {
+                    val exo = player
+                    if (exo != null) {
+                        AndroidView(
+                            factory = { viewContext ->
+                                PlayerView(viewContext).apply {
+                                    this.player = exo
+                                    useController = false
+                                    keepScreenOn = true
+                                }
+                            },
+                            update = { view -> view.player = exo },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
-            }
 
-            PlayerKind.Image -> {
-                ImagePlayer(uri = route.uri)
+                PlayerKind.Image -> {
+                    ImagePlayer(uri = tracks.getOrNull(imageIndex)?.uri ?: route.uri)
+                }
             }
         }
 
@@ -502,8 +548,16 @@ fun PlayerScreen(
                                 }
                                 Log.d("RVGESTURE", "vertical zone=$zone dy=${dy.toInt()}")
                             } else {
-                                horizontalDrag(down.id) { change -> change.consume() }
-                                Log.d("RVGESTURE", "horizontal ignored")
+                                var endDx = 0f
+                                horizontalDrag(down.id) { change ->
+                                    change.consume()
+                                    endDx = change.position.x - down.position.x
+                                }
+                                if (abs(endDx) >= width * 0.15f) {
+                                    // right-to-left = next, left-to-right = previous
+                                    navigateMedia(forward = endDx < 0f)
+                                }
+                                Log.d("RVGESTURE", "horizontal dx=${endDx.toInt()}")
                             }
                             return@awaitEachGesture
                         }
@@ -603,6 +657,11 @@ fun PlayerScreen(
                                 player = exo,
                                 orientation = orientation,
                                 skipSeconds = skipSeconds,
+                                autoPlay = autoPlay,
+                                onToggleAutoPlay = {
+                                    autoPlay = !autoPlay
+                                    PlayerPreferences.setAutoPlay(context, autoPlay)
+                                },
                                 onDismiss = { menuOpen = false },
                                 onOrientation = { requested ->
                                     orientation = requested
@@ -628,8 +687,7 @@ fun PlayerScreen(
                 canGoNext = hasNext,
                 skipSeconds = skipSeconds,
                 onPrevious = {
-                    player?.seekToPreviousMediaItem()
-                    interactionTick++
+                    navigateMedia(forward = false)
                 },
                 onRewind = {
                     seekRelative(-skipSeconds)
@@ -644,8 +702,7 @@ fun PlayerScreen(
                     interactionTick++
                 },
                 onNext = {
-                    playNextPaused()
-                    interactionTick++
+                    navigateMedia(forward = true)
                 },
                 modifier = Modifier.align(Alignment.Center),
             )
@@ -1010,9 +1067,11 @@ private fun PlayerMenu(
     player: Player,
     orientation: Int,
     skipSeconds: Int,
+    autoPlay: Boolean,
     onDismiss: () -> Unit,
     onOrientation: (Int) -> Unit,
     onSkipDuration: () -> Unit,
+    onToggleAutoPlay: () -> Unit,
 ) {
     val colors = ReelTheme.colors
     DropdownMenu(
@@ -1045,6 +1104,11 @@ private fun PlayerMenu(
                 setPauseAtEnd(player, false)
                 onDismiss()
             },
+        )
+        RepeatOption(
+            label = stringResource(R.string.media_menu_auto_play),
+            selected = autoPlay,
+            onClick = onToggleAutoPlay,
         )
         RotationOption(
             label = stringResource(R.string.media_menu_portrait),

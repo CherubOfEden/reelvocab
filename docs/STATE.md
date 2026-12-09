@@ -38,7 +38,7 @@ Feature P — Library player gestures:
 Feature N — Player navigation & indicators:
 - [x] N1 vertical indicators
 - [x] N2 vault next/prev queue
-- [ ] N3 swipe navigation + auto-play
+- [x] N3 swipe navigation + auto-play
 
 Feature E — Media editor:
 - [ ] E0
