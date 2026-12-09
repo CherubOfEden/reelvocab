@@ -12,7 +12,7 @@ Protocol: one slice per message; the owner types next
 
 Feature P — Library player gestures:
 - [x] P0
-- [ ] P1
+- [x] P1
 - [ ] P2
 - [ ] P3
 - [ ] P4
