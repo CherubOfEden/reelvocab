@@ -309,6 +309,7 @@ fun PlayerScreen(
     var fastForwardSpeed by remember(context) {
         mutableFloatStateOf(PlayerPreferences.fastForwardSpeed(context))
     }
+    var showFastForwardDialog by remember { mutableStateOf(false) }
     var slowMotionSpeed by remember(context) {
         mutableFloatStateOf(PlayerPreferences.slowMotionSpeed(context))
     }
