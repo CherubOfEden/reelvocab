@@ -343,11 +343,6 @@ fun MainScaffold(
             composable<LibraryRoute> {
                 LibraryScreen(
                     onOpenDeck = { navController.navigateTab(ReelTab.Deck, currentRoute) },
-                    onPlay = { uri, title, kind ->
-                        navController.navigate(
-                            PlayerRoute(uri = uri, title = title, kind = kind),
-                        )
-                    },
                     onEdit = { uri, title, kind ->
                         navController.navigate(
                             EditorRoute(uri = uri, title = title, kind = kind),
