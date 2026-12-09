@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.AudioManager
+import android.util.Log
 import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.net.Uri
@@ -95,7 +96,6 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import app.reelvocab.core.common.DiagLog
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -399,10 +399,10 @@ fun PlayerScreen(
                             if (abs(dy) >= 1.5f * abs(dx)) {
                                 val zone = zoneFor(down.position.x, width)
                                 verticalDrag(down.id) { change -> change.consume() }
-                                DiagLog.log("GESTURE vertical zone=$zone dy=${dy.toInt()}")
+                                Log.d("RVGESTURE", "vertical zone=$zone dy=${dy.toInt()}")
                             } else {
                                 horizontalDrag(down.id) { change -> change.consume() }
-                                DiagLog.log("GESTURE horizontal ignored")
+                                Log.d("RVGESTURE", "horizontal ignored")
                             }
                             return@awaitEachGesture
                         }
@@ -414,10 +414,10 @@ fun PlayerScreen(
                             waitForUpOrCancellation()
                             val zone = zoneFor(down.position.x, width)
                             onDoubleTapSkip(zone)
-                            DiagLog.log("GESTURE doubleTap zone=$zone")
+                            Log.d("RVGESTURE", "doubleTap zone=$zone")
                         } else {
                             controlsVisible = !controlsVisible
-                            DiagLog.log("GESTURE tap")
+                            Log.d("RVGESTURE", "tap")
                         }
                     }
                 },
