@@ -175,14 +175,18 @@ fun PlayerScreen(
         route.index.coerceIn(0, tracks.lastIndex.coerceAtLeast(0))
     }
 
-    val audioController = rememberPlaybackController(enabled = kind == PlayerKind.Audio)
+    val useServiceForVideo = kind == PlayerKind.Video && backgroundPlay
+    val audioController = rememberPlaybackController(enabled = kind == PlayerKind.Audio || useServiceForVideo)
     val videoPlayer = remember(route.uri, kind) {
-        if (kind == PlayerKind.Video) ExoPlayer.Builder(context).build() else null
+        if (kind == PlayerKind.Video && !useServiceForVideo) ExoPlayer.Builder(context).build() else null
     }
-    val player: Player? = if (kind == PlayerKind.Audio) audioController else videoPlayer
+    val player: Player? = if (kind == PlayerKind.Audio) audioController
+        else if (useServiceForVideo) audioController else videoPlayer
     DisposableEffect(videoPlayer) {
-        videoPlayer?.repeatMode = Player.REPEAT_MODE_OFF
-        videoPlayer?.pauseAtEndOfMediaItems = true
+        if (videoPlayer != null) {
+            videoPlayer?.repeatMode = Player.REPEAT_MODE_OFF
+            videoPlayer?.pauseAtEndOfMediaItems = true
+        }
         onDispose { videoPlayer?.release() }
     }
     val notificationPermission = rememberLauncherForActivityResult(
@@ -190,12 +194,12 @@ fun PlayerScreen(
     ) { }
     LaunchedEffect(kind) {
         if (
-            kind == PlayerKind.Audio &&
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS,
-            ) != PackageManager.PERMISSION_GRANTED
+            kind == PlayerKind.Audio || useServiceForVideo &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS,
+                ) != PackageManager.PERMISSION_GRANTED
         ) {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
@@ -267,6 +271,9 @@ fun PlayerScreen(
         if (kind == PlayerKind.Audio && exo.mediaItemCount > 0 && currentUri == expectedUri) {
             return@LaunchedEffect
         }
+        if (useServiceForVideo && exo.mediaItemCount > 0 && currentUri == expectedUri) {
+            return@LaunchedEffect
+        }
         exo.setMediaItems(
             tracks.map {
                 MediaItem.Builder()
@@ -305,8 +312,10 @@ fun PlayerScreen(
     var slowMotionSpeed by remember(context) {
         mutableFloatStateOf(PlayerPreferences.slowMotionSpeed(context))
     }
-    var showFastForwardDialog by remember { mutableStateOf(false) }
     var showSlowMotionDialog by remember { mutableStateOf(false) }
+    var backgroundPlay by remember(context) {
+        mutableStateOf(PlayerPreferences.backgroundPlay(context))
+    }
     var skipFeedback by remember { mutableStateOf<SkipFeedback?>(null) }
     val skipAccumulator = remember { SkipAccumulator() }
     var lastSkipAtMs by remember { mutableLongStateOf(Long.MIN_VALUE) }
@@ -794,6 +803,7 @@ fun PlayerScreen(
                                 autoPlay = autoPlay,
                                 fastForwardSpeed = fastForwardSpeed,
                                 slowMotionSpeed = slowMotionSpeed,
+                                backgroundPlay = backgroundPlay,
                                 onToggleAutoPlay = {
                                     autoPlay = !autoPlay
                                     PlayerPreferences.setAutoPlay(context, autoPlay)
@@ -815,6 +825,11 @@ fun PlayerScreen(
                                 onSlowMotionSpeed = {
                                     menuOpen = false
                                     showSlowMotionDialog = true
+                                },
+                                onBackgroundPlayToggle = {
+                                    menuOpen = false
+                                    backgroundPlay = !backgroundPlay
+                                    PlayerPreferences.setBackgroundPlay(context, backgroundPlay)
                                 },
                             )
                         }
@@ -1374,11 +1389,13 @@ private fun PlayerMenu(
     autoPlay: Boolean,
     fastForwardSpeed: Float,
     slowMotionSpeed: Float,
+    backgroundPlay: Boolean,
     onDismiss: () -> Unit,
     onOrientation: (Int) -> Unit,
     onSkipDuration: () -> Unit,
     onFastForwardSpeed: () -> Unit,
     onSlowMotionSpeed: () -> Unit,
+    onBackgroundPlayToggle: () -> Unit,
     onToggleAutoPlay: () -> Unit,
 ) {
     val colors = ReelTheme.colors
@@ -1458,6 +1475,19 @@ private fun PlayerMenu(
                 )
             },
             onClick = onSlowMotionSpeed,
+        )
+        DropdownMenuItem(
+            text = {
+                Text(
+                    text = if (backgroundPlay)
+                        stringResource(R.string.media_background_play_on)
+                    else
+                        stringResource(R.string.media_background_play_off),
+                    style = ReelTheme.type.bodyM,
+                    color = colors.textPrimary,
+                )
+            },
+            onClick = onBackgroundPlayToggle,
         )
         DropdownMenuItem(
             text = {

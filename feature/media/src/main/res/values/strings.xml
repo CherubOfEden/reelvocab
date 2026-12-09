@@ -44,6 +44,8 @@
     <string name="media_skip_duration_title">Skip duration</string>
     <string name="media_skip_seconds">%1$d seconds</string>
     <string name="media_skip_cancel">Cancel</string>
+    <string name="media_background_play_on">Background play on</string>
+    <string name="media_background_play_off">Background play off</string>
     <string name="media_seek_forward">%1$d seconds forward</string>
     <string name="media_seek_back">%1$d seconds back</string>
     <string name="media_controls_play">Play</string>

@@ -53,4 +53,17 @@ object PlayerPreferences {
             .putFloat(KEY_SLOW_MOTION_SPEED, speed)
             .apply()
     }
+
+    private const val KEY_BACKGROUND_PLAY = "background_play"
+
+    fun backgroundPlay(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_BACKGROUND_PLAY, false)
+
+    fun setBackgroundPlay(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_BACKGROUND_PLAY, enabled)
+            .apply()
+    }
 }
