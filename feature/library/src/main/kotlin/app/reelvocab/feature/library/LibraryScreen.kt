@@ -67,6 +67,7 @@ import app.reelvocab.core.domain.model.VaultItem
 import app.reelvocab.core.domain.model.VaultKind
 import app.reelvocab.feature.media.MediaScreen
 import app.reelvocab.feature.media.PlayerRoute
+import app.reelvocab.feature.media.PlayerTrack
 import coil.ImageLoader
 import coil.compose.SubcomposeAsyncImage
 import coil.decode.VideoFrameDecoder
@@ -95,7 +96,6 @@ private enum class LibrarySection(val labelRes: Int) {
 @Composable
 fun LibraryScreen(
     onOpenDeck: () -> Unit,
-    onPlay: (uri: String, title: String, kind: String) -> Unit,
     onEdit: (uri: String, title: String, kind: String) -> Unit,
     onPlayMedia: (PlayerRoute) -> Unit,
     modifier: Modifier = Modifier,
@@ -234,7 +234,24 @@ fun LibraryScreen(
                             item = item,
                             imageLoader = imageLoader,
                             onPlay = {
-                                onPlay(item.uri, item.title, item.kind.playerKind())
+                                val sameKind = visible.filter { it.kind == item.kind }
+                                val index = sameKind.indexOfFirst { it.id == item.id }
+                                    .coerceAtLeast(0)
+                                onPlayMedia(
+                                    PlayerRoute(
+                                        uri = item.uri,
+                                        title = item.title,
+                                        kind = item.kind.playerKind(),
+                                        queue = sameKind.map { candidate ->
+                                            PlayerTrack(
+                                                uri = candidate.uri,
+                                                title = candidate.title,
+                                                kind = candidate.kind.playerKind(),
+                                            )
+                                        },
+                                        index = index,
+                                    ),
+                                )
                             },
                             onDetails = { detailsFor = item },
                             onEdit = {
