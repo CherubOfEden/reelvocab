@@ -30,6 +30,12 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.foundation.gestures.verticalDrag
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -89,8 +95,10 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import app.reelvocab.core.common.DiagLog
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
@@ -331,17 +339,15 @@ fun PlayerScreen(
     var capturing by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
 
-    val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val onDoubleTapSkip: (GestureZone) -> Unit = { zone ->
+        seekRelative(if (zone == GestureZone.Right) skipSeconds else -skipSeconds)
+        interactionTick++
+    }
     
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = { controlsVisible = !controlsVisible }
-            )
     ) {
         // Media content
         when (kind) {
@@ -366,6 +372,56 @@ fun PlayerScreen(
                 ImagePlayer(uri = route.uri)
             }
         }
+
+        // Gesture layer over the video area. The controls, top bar and seek bar
+        // are composed after this, so they keep their own touches; edge zones
+        // (system gestures) are ignored.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    val edgeDensity = density
+                    val doubleTapTimeout = viewConfiguration.doubleTapTimeoutMillis
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val width = size.width.toFloat()
+                        val height = size.height.toFloat()
+                        if (isEdgeStart(down.position.x, down.position.y, width, height, edgeDensity)) {
+                            waitForUpOrCancellation()
+                            return@awaitEachGesture
+                        }
+                        val slopChange = awaitTouchSlopOrCancellation(down.id) { change, _ ->
+                            change.consume()
+                        }
+                        if (slopChange != null) {
+                            val dx = slopChange.position.x - down.position.x
+                            val dy = slopChange.position.y - down.position.y
+                            if (abs(dy) >= 1.5f * abs(dx)) {
+                                val zone = zoneFor(down.position.x, width)
+                                verticalDrag(down.id) { change -> change.consume() }
+                                DiagLog.log("GESTURE vertical zone=$zone dy=${dy.toInt()}")
+                            } else {
+                                horizontalDrag(down.id) { change -> change.consume() }
+                                DiagLog.log("GESTURE horizontal ignored")
+                            }
+                            return@awaitEachGesture
+                        }
+                        val second = withTimeoutOrNull(doubleTapTimeout) {
+                            awaitFirstDown(requireUnconsumed = false)
+                        }
+                        if (second != null) {
+                            second.consume()
+                            waitForUpOrCancellation()
+                            val zone = zoneFor(down.position.x, width)
+                            onDoubleTapSkip(zone)
+                            DiagLog.log("GESTURE doubleTap zone=$zone")
+                        } else {
+                            controlsVisible = !controlsVisible
+                            DiagLog.log("GESTURE tap")
+                        }
+                    }
+                },
+        )
         
         // Floating top bar
         if (playable && controlsVisible) {

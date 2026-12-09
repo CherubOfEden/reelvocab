@@ -36,6 +36,7 @@ android {
 dependencies {
     api(project(":core:designsystem"))
     implementation(project(":core:domain"))
+    implementation(project(":core:common"))
     implementation(project(":feature:capture"))
 
     implementation(libs.androidx.core.ktx)
