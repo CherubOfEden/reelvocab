@@ -181,8 +181,9 @@ class MediaRecordingEngine(
         val screenSize = realScreenSize(context)
         sourceWidth = screenSize.width
         sourceHeight = screenSize.height
-        outputWidth = sourceWidth
-        outputHeight = sourceHeight
+        // Fixed recording aspect ratio, independent of device orientation.
+        outputWidth = FIXED_VIDEO_WIDTH
+        outputHeight = FIXED_VIDEO_HEIGHT
         val format = MediaFormat.createVideoFormat(VIDEO_MIME, outputWidth, outputHeight).apply {
             setInteger(
                 MediaFormat.KEY_COLOR_FORMAT,
@@ -205,12 +206,10 @@ class MediaRecordingEngine(
         val codec = videoCodec ?: throw IOException("Video encoder unavailable")
         val surface = videoSurface ?: throw IOException("Video surface unavailable")
         val mediaProjection = projection ?: throw IOException("Screen permission missing")
-        val screenSize = realScreenSize(context)
-        val width = screenSize.width
-        val height = screenSize.height
-        // Round down to even numbers for encoder
-        val evenWidth = (width / 2) * 2
-        val evenHeight = (height / 2) * 2
+        // Fixed recording aspect ratio: capture into the same fixed canvas as the
+        // encoder so the virtual display surface size matches the input surface.
+        val evenWidth = FIXED_VIDEO_WIDTH
+        val evenHeight = FIXED_VIDEO_HEIGHT
         displaySurface = surface
         virtualDisplay = mediaProjection.createVirtualDisplay(
             "reelvocab-recording",
@@ -900,5 +899,10 @@ class MediaRecordingEngine(
         const val BYTES_PER_MS = SAMPLE_RATE * CHANNEL_COUNT * 2 / 1000
         const val INTERNAL_SILENCE_LEVEL = 0.004f
         const val INTERNAL_SILENCE_FALLBACK_MS = 3_000L
+
+        // Fixed recording canvas (wide 20:9). Landscape fills it; portrait is
+        // letterboxed with black bars on the sides.
+        const val FIXED_VIDEO_WIDTH = 2400
+        const val FIXED_VIDEO_HEIGHT = 1080
     }
 }
