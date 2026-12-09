@@ -175,13 +175,14 @@ fun PlayerScreen(
         route.index.coerceIn(0, tracks.lastIndex.coerceAtLeast(0))
     }
 
-    val useServiceForVideo = kind == PlayerKind.Video && backgroundPlay
-    val audioController = rememberPlaybackController(enabled = kind == PlayerKind.Audio || useServiceForVideo)
+    val audioController = rememberPlaybackController(enabled = kind == PlayerKind.Audio ||
+        (kind == PlayerKind.Video && backgroundPlay))
     val videoPlayer = remember(route.uri, kind) {
-        if (kind == PlayerKind.Video && !useServiceForVideo) ExoPlayer.Builder(context).build() else null
+        if (kind == PlayerKind.Video && !(kind == PlayerKind.Video && backgroundPlay))
+            ExoPlayer.Builder(context).build() else null
     }
     val player: Player? = if (kind == PlayerKind.Audio) audioController
-        else if (useServiceForVideo) audioController else videoPlayer
+        else if (kind == PlayerKind.Video && backgroundPlay) audioController else videoPlayer
     DisposableEffect(videoPlayer) {
         if (videoPlayer != null) {
             videoPlayer?.repeatMode = Player.REPEAT_MODE_OFF
@@ -194,7 +195,7 @@ fun PlayerScreen(
     ) { }
     LaunchedEffect(kind) {
         if (
-            kind == PlayerKind.Audio || useServiceForVideo &&
+            kind == PlayerKind.Audio || (kind == PlayerKind.Video && backgroundPlay) &&
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 ContextCompat.checkSelfPermission(
                     context,
@@ -271,7 +272,7 @@ fun PlayerScreen(
         if (kind == PlayerKind.Audio && exo.mediaItemCount > 0 && currentUri == expectedUri) {
             return@LaunchedEffect
         }
-        if (useServiceForVideo && exo.mediaItemCount > 0 && currentUri == expectedUri) {
+        if ((kind == PlayerKind.Video && backgroundPlay) && exo.mediaItemCount > 0 && currentUri == expectedUri) {
             return@LaunchedEffect
         }
         exo.setMediaItems(
