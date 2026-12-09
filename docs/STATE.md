@@ -11,7 +11,7 @@ Plan: docs/work/next-features-plan.md
 Protocol: one slice per message; the owner types next
 
 Feature P — Library player gestures:
-- [ ] P0
+- [x] P0
 - [ ] P1
 - [ ] P2
 - [ ] P3
