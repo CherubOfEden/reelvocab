@@ -797,7 +797,7 @@ fun PlayerScreen(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .statusBarsPadding()
-                    .padding(ReelTheme.spacing.sm)
+                    .padding(ReelTheme.spacing.s)
                     .background(Color.Black.copy(alpha = 0.45f), CircleShape),
             ) {
                 Icon(
