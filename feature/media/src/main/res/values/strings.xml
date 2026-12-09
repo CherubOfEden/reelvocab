@@ -37,6 +37,10 @@
     <string name="media_menu_auto_rotate">Follow device rotation</string>
     <string name="media_menu_auto_play">Auto-play next item</string>
     <string name="media_menu_skip_duration">Skip duration (%1$ds)</string>
+    <string name="media_menu_fast_forward_speed">Fast-forward speed: %1$sx</string>
+    <string name="media_menu_slow_motion_speed">Slow-motion speed: %1$sx</string>
+    <string name="media_fast_forward_speed_title">Fast-forward speed</string>
+    <string name="media_slow_motion_speed_title">Slow-motion speed</string>
     <string name="media_skip_duration_title">Skip duration</string>
     <string name="media_skip_seconds">%1$d seconds</string>
     <string name="media_skip_cancel">Cancel</string>

@@ -40,7 +40,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -89,6 +88,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -298,6 +299,14 @@ fun PlayerScreen(
     var scrubPositionMs by remember { mutableLongStateOf(0L) }
     var skipSeconds by rememberSaveable { mutableIntStateOf(PlayerPreferences.skipSeconds(context)) }
     var showSkipDialog by remember { mutableStateOf(false) }
+    var fastForwardSpeed by remember(context) {
+        mutableFloatStateOf(PlayerPreferences.fastForwardSpeed(context))
+    }
+    var slowMotionSpeed by remember(context) {
+        mutableFloatStateOf(PlayerPreferences.slowMotionSpeed(context))
+    }
+    var showFastForwardDialog by remember { mutableStateOf(false) }
+    var showSlowMotionDialog by remember { mutableStateOf(false) }
     var skipFeedback by remember { mutableStateOf<SkipFeedback?>(null) }
     val skipAccumulator = remember { SkipAccumulator() }
     var lastSkipAtMs by remember { mutableLongStateOf(Long.MIN_VALUE) }
@@ -413,6 +422,14 @@ fun PlayerScreen(
         val exo = player ?: return
         val duration = exo.duration.takeIf { it > 0L }
         val target = (exo.currentPosition + deltaSeconds * 1_000L).coerceAtLeast(0L)
+        exo.seekTo(if (duration != null) target.coerceAtMost(duration) else target)
+        positionMs = exo.currentPosition.coerceAtLeast(0L)
+    }
+
+    fun seekByMs(deltaMs: Long) {
+        val exo = player ?: return
+        val duration = exo.duration.takeIf { it > 0L }
+        val target = (exo.currentPosition + deltaMs).coerceAtLeast(0L)
         exo.seekTo(if (duration != null) target.coerceAtMost(duration) else target)
         positionMs = exo.currentPosition.coerceAtLeast(0L)
     }
@@ -540,6 +557,8 @@ fun PlayerScreen(
                 .pointerInput(Unit) {
                     val edgeDensity = density
                     val doubleTapTimeout = viewConfiguration.doubleTapTimeoutMillis
+                    val longPressTimeout = viewConfiguration.longPressTimeoutMillis
+                    val touchSlop = viewConfiguration.touchSlop
                     awaitEachGesture {
                         if (screenLocked) {
                             waitForUpOrCancellation()
@@ -552,9 +571,58 @@ fun PlayerScreen(
                             waitForUpOrCancellation()
                             return@awaitEachGesture
                         }
-                        val slopChange = awaitTouchSlopOrCancellation(down.id) { change, _ ->
-                            change.consume()
+                        var movedChange: PointerInputChange? = null
+                        val finishedBeforeLongPress = withTimeoutOrNull(longPressTimeout) {
+                            var finished = false
+                            while (!finished) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id }
+                                if (change == null || change.changedToUpIgnoreConsumed()) {
+                                    finished = true
+                                } else if ((change.position - down.position).getDistance() > touchSlop) {
+                                    change.consume()
+                                    movedChange = change
+                                    finished = true
+                                }
+                            }
+                            true
                         }
+                        if (finishedBeforeLongPress == null) {
+                            // Held without moving: fast-forward, rewind or slow motion.
+                            val middle = isMiddleThird(down.position.x, width)
+                            val zone = zoneFor(down.position.x, width)
+                            when {
+                                middle -> {
+                                    player?.setPlaybackSpeed(slowMotionSpeed)
+                                    waitForUpOrCancellation()
+                                    player?.setPlaybackSpeed(1f)
+                                }
+                                zone == GestureZone.Right -> {
+                                    player?.setPlaybackSpeed(fastForwardSpeed)
+                                    waitForUpOrCancellation()
+                                    player?.setPlaybackSpeed(1f)
+                                }
+                                else -> {
+                                    val stepMs = (fastForwardSpeed * 100f).toLong()
+                                        .coerceAtLeast(100L)
+                                    while (true) {
+                                        val event = withTimeoutOrNull(100L) {
+                                            awaitPointerEvent()
+                                        }
+                                        if (event != null) {
+                                            val change = event.changes.firstOrNull {
+                                                it.id == down.id
+                                            }
+                                            if (change == null || !change.pressed) break
+                                        }
+                                        seekByMs(-stepMs)
+                                    }
+                                }
+                            }
+                            Log.d("RVGESTURE", "longPress zone=$zone middle=$middle")
+                            return@awaitEachGesture
+                        }
+                        val slopChange = movedChange
                         if (slopChange != null) {
                             val dx = slopChange.position.x - down.position.x
                             val dy = slopChange.position.y - down.position.y
@@ -724,6 +792,8 @@ fun PlayerScreen(
                                 orientation = orientation,
                                 skipSeconds = skipSeconds,
                                 autoPlay = autoPlay,
+                                fastForwardSpeed = fastForwardSpeed,
+                                slowMotionSpeed = slowMotionSpeed,
                                 onToggleAutoPlay = {
                                     autoPlay = !autoPlay
                                     PlayerPreferences.setAutoPlay(context, autoPlay)
@@ -737,6 +807,14 @@ fun PlayerScreen(
                                 onSkipDuration = {
                                     menuOpen = false
                                     showSkipDialog = true
+                                },
+                                onFastForwardSpeed = {
+                                    menuOpen = false
+                                    showFastForwardDialog = true
+                                },
+                                onSlowMotionSpeed = {
+                                    menuOpen = false
+                                    showSlowMotionDialog = true
                                 },
                             )
                         }
@@ -922,6 +1000,36 @@ fun PlayerScreen(
                 interactionTick++
             },
             onDismiss = { showSkipDialog = false },
+        )
+    }
+
+    if (showFastForwardDialog) {
+        SpeedDialog(
+            title = stringResource(R.string.media_fast_forward_speed_title),
+            options = FAST_FORWARD_OPTIONS,
+            selected = fastForwardSpeed,
+            onSelect = { speed ->
+                fastForwardSpeed = speed
+                PlayerPreferences.setFastForwardSpeed(context, speed)
+                showFastForwardDialog = false
+                interactionTick++
+            },
+            onDismiss = { showFastForwardDialog = false },
+        )
+    }
+
+    if (showSlowMotionDialog) {
+        SpeedDialog(
+            title = stringResource(R.string.media_slow_motion_speed_title),
+            options = SLOW_MOTION_OPTIONS,
+            selected = slowMotionSpeed,
+            onSelect = { speed ->
+                slowMotionSpeed = speed
+                PlayerPreferences.setSlowMotionSpeed(context, speed)
+                showSlowMotionDialog = false
+                interactionTick++
+            },
+            onDismiss = { showSlowMotionDialog = false },
         )
     }
 
@@ -1179,6 +1287,63 @@ private fun SkipDurationDialog(
 }
 
 @Composable
+private fun SpeedDialog(
+    title: String,
+    options: List<Float>,
+    selected: Float,
+    onSelect: (Float) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = ReelTheme.colors
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = title,
+                style = ReelTheme.type.titleM,
+                color = colors.textPrimary,
+            )
+        },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                options.forEach { speed ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelect(speed) }
+                            .padding(vertical = ReelTheme.spacing.s),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "${speedLabel(speed)}x",
+                            style = ReelTheme.type.bodyM,
+                            color = if (speed == selected) colors.accent else colors.textPrimary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (speed == selected) {
+                            Icon(
+                                imageVector = ReelIcons.Check,
+                                contentDescription = null,
+                                tint = colors.accent,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = stringResource(R.string.media_skip_cancel),
+                    color = colors.accent,
+                )
+            }
+        },
+        containerColor = colors.surface,
+    )
+}
+
+@Composable
 private fun ControlButton(
     icon: ImageVector,
     description: String,
@@ -1207,9 +1372,13 @@ private fun PlayerMenu(
     orientation: Int,
     skipSeconds: Int,
     autoPlay: Boolean,
+    fastForwardSpeed: Float,
+    slowMotionSpeed: Float,
     onDismiss: () -> Unit,
     onOrientation: (Int) -> Unit,
     onSkipDuration: () -> Unit,
+    onFastForwardSpeed: () -> Unit,
+    onSlowMotionSpeed: () -> Unit,
     onToggleAutoPlay: () -> Unit,
 ) {
     val colors = ReelTheme.colors
@@ -1263,6 +1432,32 @@ private fun PlayerMenu(
             label = stringResource(R.string.media_menu_auto_rotate),
             selected = orientation == ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR,
             onClick = { onOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR) },
+        )
+        DropdownMenuItem(
+            text = {
+                Text(
+                    text = stringResource(
+                        R.string.media_menu_fast_forward_speed,
+                        speedLabel(fastForwardSpeed),
+                    ),
+                    style = ReelTheme.type.bodyM,
+                    color = colors.textPrimary,
+                )
+            },
+            onClick = onFastForwardSpeed,
+        )
+        DropdownMenuItem(
+            text = {
+                Text(
+                    text = stringResource(
+                        R.string.media_menu_slow_motion_speed,
+                        speedLabel(slowMotionSpeed),
+                    ),
+                    style = ReelTheme.type.bodyM,
+                    color = colors.textPrimary,
+                )
+            },
+            onClick = onSlowMotionSpeed,
         )
         DropdownMenuItem(
             text = {
@@ -1363,6 +1558,13 @@ private sealed interface GestureFeedback {
 private data class SkipFeedback(val zone: GestureZone, val totalSeconds: Int)
 
 private val SKIP_DURATION_OPTIONS = listOf(5, 10, 15)
+private val FAST_FORWARD_OPTIONS = listOf(1f,1.5f,2f,2.5f,3f,3.5f,4f,4.5f,5f)
+private val SLOW_MOTION_OPTIONS = listOf(0.25f,0.5f,0.75f)
+
+private fun speedLabel(value: Float): String = if (value % 1f == 0f)
+    value.toInt().toString()
+else
+    value.toString()
 
 private fun audioWaveform(seed: Int): FloatArray {
     val count = 56

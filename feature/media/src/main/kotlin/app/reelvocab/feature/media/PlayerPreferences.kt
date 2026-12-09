@@ -7,6 +7,8 @@ object PlayerPreferences {
     private const val PREFS = "player_prefs"
     private const val KEY_AUTO_PLAY = "auto_play"
     private const val KEY_SKIP_SECONDS = "skip_seconds"
+    private const val KEY_FAST_FORWARD_SPEED = "fast_forward_speed"
+    private const val KEY_SLOW_MOTION_SPEED = "slow_motion_speed"
 
     fun autoPlay(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -27,6 +29,28 @@ object PlayerPreferences {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putInt(KEY_SKIP_SECONDS, seconds)
+            .apply()
+    }
+
+    fun fastForwardSpeed(context: Context): Float =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getFloat(KEY_FAST_FORWARD_SPEED, 2f)
+
+    fun setFastForwardSpeed(context: Context, speed: Float) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putFloat(KEY_FAST_FORWARD_SPEED, speed)
+            .apply()
+    }
+
+    fun slowMotionSpeed(context: Context): Float =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getFloat(KEY_SLOW_MOTION_SPEED, 0.5f)
+
+    fun setSlowMotionSpeed(context: Context, speed: Float) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putFloat(KEY_SLOW_MOTION_SPEED, speed)
             .apply()
     }
 }
