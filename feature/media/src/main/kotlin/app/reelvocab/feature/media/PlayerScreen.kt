@@ -100,6 +100,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -266,7 +267,16 @@ fun PlayerScreen(
             return@LaunchedEffect
         }
         exo.setMediaItems(
-            tracks.map { MediaItem.Builder().setUri(it.uri).build() },
+            tracks.map {
+                MediaItem.Builder()
+                    .setUri(it.uri)
+                    .setMediaMetadata(
+                        MediaMetadata.Builder()
+                            .setTitle(it.title)
+                            .build(),
+                    )
+                    .build()
+            },
             startIndex,
             0L,
         )
@@ -737,39 +747,63 @@ fun PlayerScreen(
         
         // Controls overlay
         if (playable && controlsVisible && !screenLocked) {
-            PlayerControls(
-                isPlaying = isPlaying,
-                canGoPrevious = hasPrevious,
-                canGoNext = hasNext,
-                skipSeconds = skipSeconds,
-                onPrevious = {
-                    navigateMedia(forward = false)
-                },
-                onRewind = {
-                    seekRelative(-skipSeconds)
-                    interactionTick++
-                },
-                onTogglePlay = {
-                    togglePlayback()
-                    interactionTick++
-                },
-                onForward = {
-                    seekRelative(skipSeconds)
-                    interactionTick++
-                },
-                onNext = {
-                    navigateMedia(forward = true)
-                },
-                onLock = {
-                    screenLocked = true
-                    controlsVisible = false
-                },
-                modifier = Modifier.align(Alignment.Center),
-            )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = ReelTheme.spacing.s,
+                            bottom = ReelTheme.spacing.xs,
+                        ),
+                    horizontalArrangement = Arrangement.Start,
+                ) {
+                    IconButton(
+                        onClick = {
+                            screenLocked = true
+                            controlsVisible = false
+                        },
+                    ) {
+                        Icon(
+                            imageVector = ReelIcons.Lock,
+                            contentDescription = stringResource(R.string.media_controls_lock),
+                            tint = Color.White,
+                        )
+                    }
+                }
+                PlayerControls(
+                    isPlaying = isPlaying,
+                    canGoPrevious = hasPrevious,
+                    canGoNext = hasNext,
+                    skipSeconds = skipSeconds,
+                    onPrevious = {
+                        navigateMedia(forward = false)
+                    },
+                    onRewind = {
+                        seekRelative(-skipSeconds)
+                        interactionTick++
+                    },
+                    onTogglePlay = {
+                        togglePlayback()
+                        interactionTick++
+                    },
+                    onForward = {
+                        seekRelative(skipSeconds)
+                        interactionTick++
+                    },
+                    onNext = {
+                        navigateMedia(forward = true)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             PlayerTimeline(
                 positionMs = if (scrubbing) scrubPositionMs else positionMs,
                 durationMs = durationMs,
-                title = currentTitle,
                 waveform = kind == PlayerKind.Audio,
                 waveSeed = currentUri.hashCode(),
                 onScrub = { target ->
@@ -914,7 +948,6 @@ private fun PlayerControls(
     onTogglePlay: () -> Unit,
     onForward: () -> Unit,
     onNext: () -> Unit,
-    onLock: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -961,12 +994,6 @@ private fun PlayerControls(
             enabled = canGoNext,
             onClick = onNext,
         )
-        ControlButton(
-            icon = ReelIcons.Lock,
-            description = stringResource(R.string.media_controls_lock),
-            enabled = true,
-            onClick = onLock,
-        )
     }
 }
 
@@ -974,7 +1001,6 @@ private fun PlayerControls(
 private fun PlayerTimeline(
     positionMs: Long,
     durationMs: Long,
-    title: String,
     waveform: Boolean,
     waveSeed: Int,
     onScrub: (Long) -> Unit,
@@ -1079,16 +1105,19 @@ private fun PlayerTimeline(
                 }
             }
         }
-        Box(
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            contentAlignment = Alignment.Center,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = title,
-                style = ReelTheme.type.bodyM,
+                text = formatTimestamp(positionMs),
+                style = ReelTheme.type.mono,
                 color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = formatTimestamp(duration),
+                style = ReelTheme.type.mono,
+                color = Color.White,
             )
         }
     }
@@ -1347,6 +1376,20 @@ private fun audioWaveform(seed: Int): FloatArray {
 @androidx.annotation.OptIn(UnstableApi::class)
 private fun setPauseAtEnd(player: Player, enabled: Boolean) {
     if (player is ExoPlayer) player.pauseAtEndOfMediaItems = enabled
+}
+
+private fun formatTimestamp(positionMs: Long): String {
+    val totalSeconds = (positionMs.coerceAtLeast(0L) / 1_000L).toInt()
+    val hours = totalSeconds / 3_600
+    val minutes = (totalSeconds % 3_600) / 60
+    val seconds = totalSeconds % 60
+    val paddedMinutes = minutes.toString().padStart(2, '0')
+    val paddedSeconds = seconds.toString().padStart(2, '0')
+    return if (hours > 0) {
+        "$hours:$paddedMinutes:$paddedSeconds"
+    } else {
+        "$paddedMinutes:$paddedSeconds"
+    }
 }
 
 private fun Context.findActivity(): Activity? = when (this) {
