@@ -300,6 +300,9 @@ fun PlayerScreen(
     var hasNext by remember { mutableStateOf(false) }
     var controlsVisible by remember { mutableStateOf(true) }
     var screenLocked by remember { mutableStateOf(false) }
+    var backgroundPlay by remember(context) {
+        mutableStateOf(PlayerPreferences.backgroundPlay(context))
+    }
     var interactionTick by remember { mutableIntStateOf(0) }
     var positionMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(0L) }
