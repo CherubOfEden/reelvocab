@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.Context
 import android.content.pm.PackageManager
 import app.reelvocab.reminders.ReminderScheduler
+import app.reelvocab.core.common.DiagLog
 import dagger.hilt.android.HiltAndroidApp
 
 import java.io.File
@@ -18,6 +19,7 @@ class ReelVocabApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        DiagLog.init(this)
         ReminderScheduler.scheduleIfEnabled(this)
         
         if (BuildConfig.DEBUG) {

@@ -12,8 +12,6 @@ import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
-import android.hardware.display.VirtualDisplay
-import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
@@ -31,6 +29,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -39,6 +38,7 @@ import app.reelvocab.core.designsystem.theme.ReelDarkColors
 import app.reelvocab.core.domain.model.MediaVaultRepository
 import app.reelvocab.core.domain.model.VaultItem
 import app.reelvocab.core.domain.model.VaultKind
+import app.reelvocab.core.common.DiagLog
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
 import java.io.FileOutputStream
@@ -57,8 +57,32 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+/**
+ * Helper object to provide intent flags for capture-related activities launched from services.
+ * These flags help prevent picture-in-picture entry and other unwanted behavior when
+ * the service launches activity over a playing video.
+ */
+object CaptureLaunch {
+    /**
+     * Intent flags to apply when launching capture activities from a service.
+     * FLAG_ACTIVITY_NO_USER_ACTION prevents the activity from being started by the user,
+     * which helps avoid triggering picture-in-picture.
+     * FLAG_ACTIVITY_NO_ANIMATION prevents activity animations (avoids visual glitches).
+     * FLAG_ACTIVITY_NEW_TASK is required when starting from a service context.
+     */
+    val intentFlags: Int get() = Intent.FLAG_ACTIVITY_NO_USER_ACTION or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_NEW_TASK
+    
+    fun logLaunch(activityName: String, context: Context) {
+        Log.d("CaptureLaunch", "Launching $activityName from service with flags=$intentFlags")
+        DiagLog.log("CaptureLaunch: launching $activityName with flags=$intentFlags")
+    }
+}
+
 @AndroidEntryPoint
 class CaptureSessionService : Service() {
+    interface ForegroundServiceStarter {
+        fun startForeground(id: Int, notification: android.app.Notification, type: Int)
+    }
 
     @Inject lateinit var vault: MediaVaultRepository
 
@@ -66,10 +90,23 @@ class CaptureSessionService : Service() {
     private lateinit var windowManager: WindowManager
     private var pill: View? = null
     private var projection: MediaProjection? = null
-    private var virtualDisplay: VirtualDisplay? = null
     private var ghosting = false
     private var pillPosition = Pair(0, 0)
+    private var session: app.reelvocab.feature.capture.session.CaptureSession? = null
     private var pauseBar: View? = null
+    private var wakeLock: android.os.PowerManager.WakeLock? = null
+
+    private fun acquireWakeLock() {
+        if (wakeLock == null) {
+            val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+            wakeLock = pm.newWakeLock(android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK or android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP, "ReelVocab:CaptureService")
+        }
+        wakeLock?.acquire(10 * 60 * 1000L /* 10 minutes */)
+    }
+
+    private fun releaseWakeLock() {
+        wakeLock?.takeIf { it.isHeld }?.release()
+    }
 
     private fun setGhostMode(enabled: Boolean) {
         val view = pill ?: return
@@ -89,7 +126,6 @@ class CaptureSessionService : Service() {
             pillPosition = Pair(params.x, params.y)
         }
     }
-    private var imageReader: ImageReader? = null
     private var capturing = false
     private var modeMenu: View? = null
     private var captureGeneration = 0L
@@ -124,16 +160,30 @@ class CaptureSessionService : Service() {
             ACTION_START_PILL -> {
                 startPillForeground()
                 if (!ensurePill()) stopEverything()
+                // If permission was granted at bubble-on time, start the session
+                if (MediaProjectionTokenHolder.hasToken()) {
+                    startSession(MediaProjectionTokenHolder.resultCode, MediaProjectionTokenHolder.data!!)
+                }
             }
 
             ACTION_START_SESSION -> {
-                val data = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val intentData = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     intent.getParcelableExtra(EXTRA_DATA, Intent::class.java)
                 } else {
                     @Suppress("DEPRECATION")
                     intent.getParcelableExtra<Intent>(EXTRA_DATA)
                 }
-                val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0)
+                // Use MediaProjectionTokenHolder as fallback if intent extra is null (IPC survival issue)
+                val resultCode = if (intentData == null && MediaProjectionTokenHolder.hasToken()) {
+                    MediaProjectionTokenHolder.resultCode
+                } else {
+                    intent.getIntExtra(EXTRA_RESULT_CODE, 0)
+                }
+                val data = if (intentData == null && MediaProjectionTokenHolder.hasToken()) {
+                    MediaProjectionTokenHolder.data
+                } else {
+                    intentData
+                }
                 val captureNow = intent.getBooleanExtra(EXTRA_CAPTURE_NOW, false)
                 val crop = intent.readCropRect()
                 if (data == null) {
@@ -153,6 +203,7 @@ class CaptureSessionService : Service() {
             ACTION_CROP_STARTED -> {
                 // Don't hide pill in recording mode - it will show ghost bubble later
                 if (!isRecordingModeCrop) {
+                    Log.e("BUBBLE_DEBUG", "bubble visibility -> ${View.GONE}", Throwable())
                     pill?.visibility = View.GONE
                 }
                 modeMenu?.visibility = View.GONE
@@ -186,8 +237,12 @@ class CaptureSessionService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        Log.e("BUBBLE_DEBUG", "SERVICE onDestroy", Throwable())
+        Log.e("CAPTURE_DEBUG", "SERVICE DESTROYED")
         if (activeInstance === this) activeInstance = null
         cancelCapture()
+        session?.release(app.reelvocab.feature.capture.session.ReleaseReason.ServiceDestroyed)
+        session = null
         releaseProjection()
         removePill()
         removeModeMenu(animate = false)
@@ -293,7 +348,10 @@ class CaptureSessionService : Service() {
         }
 
         attachGestures(pillFrame, params, margin)
-        runCatching { windowManager.addView(pillFrame, params) }.onSuccess { pill = pillFrame }
+        runCatching { windowManager.addView(pillFrame, params) }.onSuccess { 
+            pill = pillFrame
+            Log.e("BUBBLE_DEBUG", "ADDING bubble view", Throwable())
+        }
         return pill != null
     }
 
@@ -395,10 +453,16 @@ class CaptureSessionService : Service() {
     }
 
     private fun onPillTapped() {
+        val now = System.currentTimeMillis()
+        val sid = session?.hashCode() ?: 0
+        DiagLog.log("BUBBLE_TAP time=$now session=$sid")
+        Log.e("CAPTURE_DEBUG", "BUBBLE_TAP time=$now session=$sid")
         removeModeMenu()
         when (CapturePreferences.pipMode(this)) {
-            PipCaptureMode.WordsOnly -> startWordCapture()
-
+            PipCaptureMode.WordsOnly -> {
+                DiagLog.log("MENU_ITEM mode=WordsOnly time=$now")
+                startWordCapture()
+            }
             PipCaptureMode.Video -> openRecorder(CaptureActivity.MODE_VIDEO)
             PipCaptureMode.Audio -> openRecorder(CaptureActivity.MODE_AUDIO)
             PipCaptureMode.All -> showModeMenu()
@@ -546,28 +610,77 @@ class CaptureSessionService : Service() {
     }
 
     private fun requestWordCapture(mode: WordCaptureMode? = null) {
+        val now = System.currentTimeMillis()
+        DiagLog.log("REQUEST_WORD_CAPTURE ENTER mode=$mode time=$now session=${session?.hashCode()}, valid=${session?.isProjectionValid()}, capturing=$capturing")
+        Log.e("CAPTURE_DEBUG", "REQUEST_WORD_CAPTURE ENTER mode=$mode, capturing=$capturing, session=$session")
         removeModeMenu()
-        pendingWordMode = mode ?: CapturePreferences.wordCaptureMode(this)
+        val captureMode = mode ?: CapturePreferences.wordCaptureMode(this)
             .takeUnless { it == WordCaptureMode.Ask }
             ?: WordCaptureMode.GuidedLines
-        when {
-            projection != null -> captureFrame()
-            MediaProjectionTokenHolder.hasToken() -> {
-                startSession(MediaProjectionTokenHolder.resultCode, MediaProjectionTokenHolder.data!!)
-            }
-            else -> launchConsent()
+        
+        val state = when {
+            session?.isProjectionValid() == true -> CaptureSessionState.Ready
+            session == null -> CaptureSessionState.Idle
+            else -> CaptureSessionState.Invalid
         }
+        
+        val decision = captureEntryDecision(
+            state = state,
+            hasValidSession = session?.isProjectionValid() == true,
+            mode = captureMode,
+            gateInFlight = capturing,
+            askInFlight = wordConsentInFlight,
+            policy = CapturePreferences.permissionPolicy(this)
+        )
+        
+        when (decision) {
+            is CaptureEntryAction.Capture -> {
+                pendingWordMode = captureMode
+                DiagLog.log("CAPTURE_FRAME_ENTRY time=$now")
+                captureFrame()
+            }
+            CaptureEntryAction.AskPermissionThenCapture -> {
+                pendingWordMode = captureMode
+                askForPermission()
+            }
+            CaptureEntryAction.WaitForPermission -> {
+                pendingWordMode = captureMode
+                askForPermission()
+            }
+            CaptureEntryAction.IgnoreBusy -> {
+                Log.e("CAPTURE_DEBUG", "Ignoring capture request, already in flight")
+                DiagLog.log("SKIP: already busy")
+            }
+        }
+    }
+
+    private fun askForPermission() {
+        Log.e("CAPTURE_DEBUG", "askForPermission()")
+        wordConsentInFlight = true
+        app.reelvocab.feature.capture.session.CapturePermissionResultHolder.setCallback { resultCode, data ->
+            wordConsentInFlight = false
+            if (resultCode == android.app.Activity.RESULT_OK && data != null) {
+                startSession(this, resultCode, data, captureImmediately = true)
+            } else {
+                Toast.makeText(this, getString(R.string.capture_permission_refused), Toast.LENGTH_LONG).show()
+                restoreOverlays()
+            }
+        }
+        app.reelvocab.feature.capture.session.CapturePermissionActivity.requestPermission(this)
     }
 
     private fun openRecorder(mode: String) {
         removeModeMenu()
-        startActivity(
-            CaptureActivity.recordIntent(
-                context = this,
-                mode = mode,
-                launchSource = CaptureLaunchSource.Pip,
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
+        // Drop the word-capture projection before the recorder obtains its own fresh
+        // consent, so the two flows never hold a MediaProjection at the same time.
+        releaseProjection()
+        val intent = CaptureActivity.recordIntent(
+            context = this,
+            mode = mode,
+            launchSource = CaptureLaunchSource.Pip,
+        ).addFlags(CaptureLaunch.intentFlags)
+        CaptureLaunch.logLaunch("CaptureActivity", this)
+        startActivity(intent)
     }
 
     private fun openCaptureSettings() {
@@ -731,10 +844,10 @@ class CaptureSessionService : Service() {
         handler.removeCallbacks(consentTimeout)
         handler.postDelayed(consentTimeout, CONSENT_TIMEOUT_MS)
         runCatching {
-            startActivity(
-                CaptureActivity.consentIntent(this)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
+            val intent = CaptureActivity.consentIntent(this)
+                .addFlags(CaptureLaunch.intentFlags)
+            CaptureLaunch.logLaunch("CaptureActivity(Consent)", this)
+            startActivity(intent)
         }.onFailure {
             handler.removeCallbacks(consentTimeout)
             wordConsentInFlight = false
@@ -742,27 +855,41 @@ class CaptureSessionService : Service() {
         }
     }
 
-    private fun startSession(resultCode: Int, data: Intent) {
-        if (projection != null) {
-            wordConsentInFlight = false
-            handler.removeCallbacks(consentTimeout)
-            return
-        }
+    private fun startSession(resultCode: Int, data: Intent, captureImmediately: Boolean = false) {
+        val now = System.currentTimeMillis()
+        DiagLog.log("START_SESSION ENTER resultCode=$resultCode captureImmediately=$captureImmediately time=$now session=${session?.hashCode()}")
+        Log.e("CAPTURE_DEBUG", "START_SESSION ENTER resultCode=$resultCode, captureImmediately=$captureImmediately, session=$session")
+        DiagLog.log("CaptureSessionService: startSession resultCode=$resultCode")
+        Log.d("CaptureSessionService", "startSession: resultCode=$resultCode")
         wordConsentInFlight = false
         handler.removeCallbacks(consentTimeout)
         captureGeneration += 1
         captureRetries = 0
         startCaptureForeground()
+        MediaProjectionTokenHolder.set(resultCode, data)
+        
+        // Legacy flow for video/audio - keep MediaProjectionTokenHolder write
         val manager = getSystemService(MediaProjectionManager::class.java)
         val created = runCatching {
-            MediaProjectionTokenHolder.set(resultCode, data)
             manager.getMediaProjection(resultCode, data)
         }.getOrNull()
         if (created == null) {
+            // MediaProjection token is invalid or expired (Android 14+) or permission denied
+            // Treat this gracefully: clear token, reset session, restore bubble, and prompt for fresh permission
+            DiagLog.log("START_SESSION: getMediaProjection returned null - token invalid/expired/denied")
+            Log.e("CAPTURE_DEBUG", "START_SESSION: getMediaProjection returned null, token invalid/expired/denied")
+            MediaProjectionTokenHolder.clear()
+            session = null
             pendingCapture = null
-            stopEverything()
+            restoreOverlays()
+            Toast.makeText(this, getString(R.string.capture_permission_refused), Toast.LENGTH_LONG).show()
             return
         }
+        // Keep a handle so releaseProjection()/detachForRecording() actually stop THIS
+        // projection. Previously the field was never assigned, so an early detach for
+        // recording stopped nothing and the system only killed the word projection when
+        // the recorder's new projection started — a race that made the first attempt fail.
+        projection = created
         created.registerCallback(
             object : MediaProjection.Callback() {
                 override fun onStop() {
@@ -772,43 +899,56 @@ class CaptureSessionService : Service() {
             },
             handler,
         )
-        val screenSize = realScreenSize(this)
-        val reader = ImageReader.newInstance(
-            screenSize.width,
-            screenSize.height,
-            PixelFormat.RGBA_8888,
-            2,
-        )
-        val width = (screenSize.width / 2) * 2
-        val height = (screenSize.height / 2) * 2
-        virtualDisplay = created.createVirtualDisplay(
-            "reelvocab-capture",
-            width,
-            height,
-            resources.displayMetrics.densityDpi,
-            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-            reader.surface,
-            null,
-            null,
-        )
-        imageReader = reader
-        projection = created
-        pendingCapture?.let { pending ->
-            pendingCapture = null
-            captureFrame(pending.crop, pending.delayMs)
+        
+        // Create CaptureSession for state tracking and future use
+        session = app.reelvocab.feature.capture.session.CaptureSession(
+            context = this,
+            scope = scope,
+            listener = sessionListener,
+            permissionPolicy = CapturePreferences.permissionPolicy(this),
+        ).apply {
+            // Initialize with the existing projection
+            initializeFromProjection(created)
+        }
+        
+        if (captureImmediately) {
+            captureFrame()
+        }
+    }
+
+    private val sessionListener = object : app.reelvocab.feature.capture.session.CaptureSessionListener {
+        override fun onSessionInvalid(reason: String) {
+            Log.d("CaptureSessionService", "Session invalid: $reason")
+            DiagLog.log("CAPTURE_SESSION_INVALID: $reason")
+            MediaProjectionTokenHolder.clear()
+            // Clear the projection so the session knows it needs re-initialization
+            session?.discardForReconnect()
+            // Do NOT set session = null or call releaseCaptureSession()
+            // The PIP bubble must stay alive - on next capture, request permission again
+            restoreOverlays()
         }
     }
 
     private fun captureFrame(crop: android.graphics.RectF? = null, delayMs: Long = 0L) {
-        if (capturing) return
-        val reader = imageReader
-        if (reader == null) {
-            if (projection != null) releaseProjection()
-            pendingCapture = PendingCapture(crop, delayMs)
-            launchConsent()
+        val now = System.currentTimeMillis()
+        DiagLog.log("CAPTURE_FRAME ENTER time=$now session=${session?.hashCode()}, valid=${session?.isProjectionValid()}, capturing=$capturing")
+        Log.e("CAPTURE_DEBUG", "CAPTURE_FRAME ENTER time=$now, session=$session, capturing=$capturing")
+        if (capturing) {
+            DiagLog.log("SKIP capturing=true, already in progress")
             return
         }
+        
+        val currentSession = session
+        if (currentSession == null || !currentSession.isProjectionValid()) {
+            Log.e("CAPTURE_DEBUG", "No valid session for capture!")
+            DiagLog.log("CAPTURE_DEBUG: No valid session, cannot capture")
+            restoreOverlays()
+            Toast.makeText(this, getString(R.string.capture_session_lost), Toast.LENGTH_SHORT).show()
+            return
+        }
+        
         pendingCapture = null
+        Log.e("CAPTURE_DEBUG", "Session found, calling captureFrameNow")
         if (captureRetries > MAX_CAPTURE_RETRIES) {
             captureRetries = 0
             restoreOverlays()
@@ -818,102 +958,106 @@ class CaptureSessionService : Service() {
         val generation = captureGeneration
         val hideOverlays = pill != null || modeMenu != null
         if (hideOverlays) {
+            val newPillVisibility = View.GONE
+            Log.e("BUBBLE_DEBUG", "bubble visibility -> $newPillVisibility", Throwable())
             pill?.visibility = View.GONE
             modeMenu?.visibility = View.GONE
         }
         val wait = maxOf(if (hideOverlays) OVERLAY_HIDE_DELAY_MS else 0L, delayMs)
         handler.postDelayed({
-            if (generation == captureGeneration) captureFrameNow(reader, crop, generation)
+            Log.e("CAPTURE_DEBUG", "Delayed captureFrameNow, generation=$generation, currentGen=$captureGeneration")
+            if (generation == captureGeneration) captureFrameNow(session!!, crop, generation)
         }, wait)
     }
 
     private fun captureFrameNow(
-        reader: ImageReader,
+        currentSession: app.reelvocab.feature.capture.session.CaptureSession,
         crop: android.graphics.RectF?,
         generation: Long,
     ) {
+        Log.e("CAPTURE_DEBUG", "captureFrameNow() entered")
         if (generation != captureGeneration) {
             capturing = false
             return
         }
         val postCrop = crop == null && CapturePreferences.showCropOverlay(this)
-        var image: android.media.Image? = null
-        try {
-            image = reader.acquireLatestImage()
-            if (image == null) {
-                restoreOverlays()
-                capturing = false
-                scheduleCaptureRetry(crop, generation)
-                return
-            }
-            val plane = image.planes[0]
-            val pixelStride = plane.pixelStride
-            val rowStride = plane.rowStride
-            val width = image.width
-            val height = image.height
-            val rowPadding = rowStride - pixelStride * width
-            val padded = Bitmap.createBitmap(
-                width + rowPadding / pixelStride,
-                height,
-                Bitmap.Config.ARGB_8888,
-            )
-            padded.copyPixelsFromBuffer(plane.buffer)
-            val fullBitmap = Bitmap.createBitmap(padded, 0, 0, width, height)
-            if (padded !== fullBitmap) padded.recycle()
-            val bitmap = cropBitmap(fullBitmap, crop)
-            if (bitmap !== fullBitmap) fullBitmap.recycle()
+        
+        Log.e("CAPTURE_DEBUG", "Calling session.grabFrame()")
+        scope.launch {
+            try {
+                val result = currentSession.grabFrame()
+                Log.e("CAPTURE_DEBUG", "grabFrame() isSuccess=${result.isSuccess}, exception=${result.exceptionOrNull()}")
+                if (result.isFailure || generation != captureGeneration) {
+                    Log.e("CAPTURE_DEBUG", "grabFrame failed or generation changed")
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        restoreOverlays()
+                        capturing = false
+                        scheduleCaptureRetry(crop, generation)
+                    }
+                    return@launch
+                }
+                
+                val captureResult = result.getOrThrow()
+                val fullBitmap = captureResult.bitmap
+                Log.e("CAPTURE_DEBUG", "Got bitmap: ${fullBitmap.width}x${fullBitmap.height}")
+                val bitmap = cropBitmap(fullBitmap, crop)
+                if (bitmap !== fullBitmap) fullBitmap.recycle()
 
-            val capturedAt = System.currentTimeMillis()
-            val file = File(cacheDir, "capture_$capturedAt.png")
-            FileOutputStream(file).use { output ->
-                bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
-            }
-            bitmap.recycle()
-            if (!postCrop) {
-                runCatching {
-                    val vaultDir = File(filesDir, "vault").apply { mkdirs() }
-                    val saved = File(vaultDir, "capture_$capturedAt.png")
-                    file.copyTo(saved, overwrite = true)
-                    scope.launch {
-                        vault.add(
-                            VaultItem(
-                                id = "capture_$capturedAt",
-                                uri = "file://${saved.absolutePath}",
-                                title = "Capture " + SimpleDateFormat(
-                                    "MMM d, HH:mm",
-                                    Locale.getDefault(),
-                                ).format(Date(capturedAt)),
-                                kind = VaultKind.Image,
-                                createdAtEpochMs = capturedAt,
-                            ),
-                        )
+                val capturedAt = System.currentTimeMillis()
+                val file = File(cacheDir, "capture_$capturedAt.png")
+                FileOutputStream(file).use { output ->
+                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+                }
+                bitmap.recycle()
+                if (!postCrop) {
+                    runCatching {
+                        val vaultDir = File(filesDir, "vault").apply { mkdirs() }
+                        val saved = File(vaultDir, "capture_$capturedAt.png")
+                        file.copyTo(saved, overwrite = true)
+                        scope.launch {
+                            vault.add(
+                                VaultItem(
+                                    id = "capture_$capturedAt",
+                                    uri = "file://${saved.absolutePath}",
+                                    title = "Capture " + SimpleDateFormat(
+                                        "MMM d, HH:mm",
+                                        Locale.getDefault(),
+                                    ).format(Date(capturedAt)),
+                                    kind = VaultKind.Image,
+                                    createdAtEpochMs = capturedAt,
+                                ),
+                            )
+                        }
                     }
                 }
-            }
 
-            captureRetries = 0
-            val mode = pendingWordMode
-                ?: CapturePreferences.wordCaptureMode(this).takeUnless { it == WordCaptureMode.Ask }
-                ?: WordCaptureMode.GuidedLines
-            
-            if (mode.isSmart) {
-                startActivity(SmartCaptureActivity.intent(this, file.absolutePath, mode.storage)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } else {
-                val imageIntent = CaptureActivity.imageIntent(this, file.absolutePath, mode)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                if (postCrop) {
-                    imageIntent.putExtra(CaptureActivity.EXTRA_CROP_AFTER_CAPTURE, true)
+                Log.e("CAPTURE_DEBUG", "Launching UI activity")
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                    captureRetries = 0
+                    val mode = pendingWordMode
+                        ?: CapturePreferences.wordCaptureMode(this@CaptureSessionService).takeUnless { it == WordCaptureMode.Ask }
+                        ?: WordCaptureMode.GuidedLines
+
+                    if (mode.isSmart) {
+                        val intent = SmartCaptureActivity.intent(this@CaptureSessionService, file.absolutePath, mode.storage)
+                            .addFlags(CaptureLaunch.intentFlags)
+                        CaptureLaunch.logLaunch("SmartCaptureActivity", this@CaptureSessionService)
+                        startActivity(intent)
+                    } else {
+                        val imageIntent = CaptureActivity.imageIntent(this@CaptureSessionService, file.absolutePath, mode)
+                            .addFlags(CaptureLaunch.intentFlags)
+                        if (postCrop) {
+                            imageIntent.putExtra(CaptureActivity.EXTRA_CROP_AFTER_CAPTURE, true)
+                        }
+                        CaptureLaunch.logLaunch("CaptureActivity", this@CaptureSessionService)
+                        startActivity(imageIntent)
+                    }
                 }
-                startActivity(imageIntent)
+            } finally {
+                // ALWAYS reset capturing flag, even if exception is thrown
+                capturing = false
+                Log.e("CAPTURE_DEBUG", "Capturing flag reset to false in finally")
             }
-        } catch (error: Exception) {
-            if (postCrop) restoreOverlays()
-            scheduleCaptureRetry(crop, generation)
-        } finally {
-            image?.close()
-            if (!postCrop) restoreOverlays()
-            capturing = false
         }
     }
 
@@ -936,14 +1080,22 @@ class CaptureSessionService : Service() {
     }
 
     private fun restoreOverlays() {
+        Log.e("BUBBLE_DEBUG", "restoreOverlays called")
         isRecordingModeCrop = false
+        val newPillVisibility = View.VISIBLE
+        Log.e("BUBBLE_DEBUG", "bubble visibility -> $newPillVisibility", Throwable())
         pill?.visibility = View.VISIBLE
+        val newMenuVisibility = View.VISIBLE
         modeMenu?.visibility = View.VISIBLE
     }
 
     private fun releaseCaptureSession() {
         cancelCapture()
-        releaseProjection()
+        val actuallyReleased = session?.release(app.reelvocab.feature.capture.session.ReleaseReason.CaptureFinished) ?: false
+        if (!actuallyReleased) {
+            // Session was NOT released (permissionPolicy == OncePerSession), keep service running
+            return
+        }
         if (isRunning && pill != null) {
             startPillForeground()
         } else {
@@ -958,7 +1110,10 @@ class CaptureSessionService : Service() {
         captureGeneration += 1
         val current = projection
         projection = null
-        if (current != null) runCatching { current.stop() }
+        if (current != null) {
+            DiagLog.log("CSP: releaseProjection stopping live projection")
+            runCatching { current.stop() }
+        }
         releaseResources()
     }
 
@@ -972,20 +1127,18 @@ class CaptureSessionService : Service() {
         handler.removeCallbacks(consentTimeout)
         wordConsentInFlight = false
         pendingCapture = null
-        virtualDisplay?.release()
-        virtualDisplay = null
-        imageReader?.close()
-        imageReader = null
         projection = null
     }
 
     private fun removePill() {
         val current = pill ?: return
+        Log.e("BUBBLE_DEBUG", "REMOVING bubble view", Throwable())
         pill = null
         runCatching { windowManager.removeView(current) }
     }
 
     private fun stopEverything() {
+        Log.e("BUBBLE_DEBUG", "stopEverything called", Throwable())
         cancelCapture()
         releaseProjection()
         removePill()
@@ -1044,6 +1197,17 @@ class CaptureSessionService : Service() {
         }
 
         fun startPill(context: Context) {
+            if (CapturePreferences.permissionPolicy(context) == PermissionPolicy.OncePerSession) {
+                // Register callback to receive permission result
+                app.reelvocab.feature.capture.session.CapturePermissionResultHolder.setCallback { resultCode, data ->
+                    DiagLog.log("CaptureSessionService: permission callback result=$resultCode")
+                    if (resultCode == android.app.Activity.RESULT_OK && data != null) {
+                        // Permission granted, start the session
+                        startSession(context, resultCode, data, captureImmediately = false)
+                    }
+                }
+                app.reelvocab.feature.capture.session.CapturePermissionActivity.requestPermission(context)
+            }
             ContextCompat.startForegroundService(
                 context,
                 Intent(context, CaptureSessionService::class.java)
@@ -1058,6 +1222,7 @@ class CaptureSessionService : Service() {
             captureImmediately: Boolean,
             crop: android.graphics.RectF? = null,
         ) {
+            Log.d("CaptureSessionService", "startSession: resultCode=$resultCode, captureNow=$captureImmediately")
             ContextCompat.startForegroundService(
                 context,
                 Intent(context, CaptureSessionService::class.java)
@@ -1081,6 +1246,7 @@ class CaptureSessionService : Service() {
                 activeInstance?.isRecordingModeCrop = isRecording
                 // In recording mode, don't hide the pill - it will show ghost bubble
                 if (!isRecording) {
+                    Log.e("BUBBLE_DEBUG", "bubble visibility -> ${View.GONE}", Throwable())
                     activeInstance?.pill?.visibility = View.GONE
                 }
                 activeInstance?.modeMenu?.visibility = View.GONE
@@ -1137,6 +1303,19 @@ class CaptureSessionService : Service() {
                         .setAction(ACTION_RECORDING_STARTED),
                 )
             }
+        }
+
+        /**
+         * Release the word-capture projection as soon as a recording consent flow begins,
+         * well before RecordingService creates its own MediaProjection. Stopping the word
+         * projection and creating the recording projection back-to-back races with the
+         * asynchronous onStop, which invalidates the new projection (recording then only
+         * works on the second attempt). Detaching early during the consent dialog avoids it.
+         */
+        fun releaseProjectionForRecording() {
+            val instance = activeInstance ?: return
+            DiagLog.log("CSP: detach word projection early for recording")
+            instance.detachForRecording()
         }
 
         fun recordingStopped(context: Context) {

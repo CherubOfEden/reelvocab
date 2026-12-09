@@ -66,9 +66,12 @@
     <string name="recording_both_internal_only">Microphone is unavailable. Recording internal audio only.</string>
     <string name="recording_both_active">Recording internal audio and microphone.</string>
     <string name="recording_permission_required">Microphone access is required for RV Audio.</string>
-    <string name="recording_screen_permission_required">Screen capture permission is required to start recording.</string>
+    <string name="recording_permission_refused">Screen capture needs your permission. Tap again to allow it.</string>
+    <string name="recording_start_failed">Could not start recording: %1$s</string>
+    <string name="recording_session_lost">Session lost. Please try recording again.</string>
+    <string name="capture_permission_refused">Screen capture needs your permission. Tap again to allow it.</string>
+    <string name="capture_session_lost">Session interrupted. Your progress may be saved partially. Try again.</string>
     <string name="recording_video_without_audio">Microphone access was denied. Recording video without sound.</string>
-    <string name="recording_start_failed">Recording could not start. Try again.</string>
     <string name="recording_notification_required">Allow notifications so the recording controls stay visible.</string>
     <string name="recording_overlay_required">Recording started. Allow display over other apps to show the controls.</string>
     <string name="recording_channel_name">Recording</string>

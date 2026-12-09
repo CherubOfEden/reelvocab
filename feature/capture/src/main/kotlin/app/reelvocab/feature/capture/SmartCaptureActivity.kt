@@ -38,6 +38,10 @@ import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
 
+import android.content.pm.ActivityInfo
+import android.view.WindowManager
+import app.reelvocab.core.common.DiagLog
+
 @AndroidEntryPoint
 class SmartCaptureActivity : ComponentActivity() {
 
@@ -66,15 +70,24 @@ class SmartCaptureActivity : ComponentActivity() {
     ) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Log.e("BUBBLE_DEBUG", "SmartCaptureActivity onCreate")
         try {
-            super.onCreate(savedInstanceState)
-
             val imagePath = intent.getStringExtra(EXTRA_IMAGE_PATH) ?: run {
                 Log.e("SMARTCAP", "No image path")
                 finish()
                 return
             }
             this.imagePath = imagePath
+            
+            // Use device's current orientation (no forced rotation)
+            // This allows the activity to match the current screen orientation
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            
+            super.onCreate(savedInstanceState)
+            
+            val displayWidth = resources.displayMetrics.widthPixels
+            val displayHeight = resources.displayMetrics.heightPixels
+            
             val modeStr = intent.getStringExtra(EXTRA_MODE)
             captureMode = WordCaptureMode.fromStorage(modeStr) ?: WordCaptureMode.SmartCopy
             val isSmartOk = captureMode == WordCaptureMode.SmartOk
@@ -84,19 +97,26 @@ class SmartCaptureActivity : ComponentActivity() {
                 finish()
                 return
             }
-
-            // Get real display size
-            val displayWidth = resources.displayMetrics.widthPixels
-            val displayHeight = resources.displayMetrics.heightPixels
-
+            
+            val msg = "Bitmap: ${bitmap.width}x${bitmap.height} | Screen: ${displayWidth}x${displayHeight} | Requested Orientation: unspecified"
+            Log.e("DIAG_W3", msg)
+            DiagLog.log("DIAG_W3: $msg")
+            
             Log.d("SMARTCAP", "mode=$captureMode bitmap=${bitmap.width}x${bitmap.height}, view=${displayWidth}x${displayHeight}")
 
-            // Full-screen edge-to-edge setup
+            // Full-screen edge-to-edge setup - hide system bars to prevent them from popping up during capture
+            window.setFlags(
+                WindowManager.LayoutParams.FLAG_FULLSCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                WindowManager.LayoutParams.FLAG_FULLSCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+            )
             WindowCompat.setDecorFitsSystemWindows(window, false)
             val insetsController = WindowInsetsControllerCompat(window, window.decorView)
+            insetsController.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
             insetsController.isAppearanceLightStatusBars = false
             insetsController.isAppearanceLightNavigationBars = false
-            window.attributes.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            window.attributes.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
 
             setContent {
                 ReelTheme {
@@ -149,6 +169,13 @@ class SmartCaptureActivity : ComponentActivity() {
                         }
                     } else if (ocrResult != null) {
                         Box(modifier = Modifier.fillMaxSize()) {
+                            // Debug strip
+                            Text(
+                                text = msg,
+                                modifier = Modifier.align(Alignment.TopCenter).background(Color.Yellow),
+                                color = Color.Black
+                            )
+
                             // Draw the image as the background
                             val image = remember(bitmap) {
                                 if (bitmap.isRecycled) return@remember null
@@ -160,7 +187,7 @@ class SmartCaptureActivity : ComponentActivity() {
                                     bitmap = img,
                                     contentDescription = null,
                                     modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.FillBounds
+                                    contentScale = ContentScale.Fit
                                 )
                             }
                             
@@ -207,7 +234,7 @@ class SmartCaptureActivity : ComponentActivity() {
                         SmartDefinitionPanel(
                             selectedWords = selectedWords,
                             panelVisible = panelVisible,
-                            onDismiss = { 
+onDismiss = { 
                                 panelVisible = false
                                 if (!isSmartOk) {
                                     viewModel.dismissSelection()
@@ -215,7 +242,8 @@ class SmartCaptureActivity : ComponentActivity() {
                                     viewModel.dismissMultiSelection()
                                 }
                             },
-onSave = { 
+                            onSave = { _, _, _, _, _, _, _, _, _, _ -> },
+                            onSaveAndClose = { 
                             editedText: String, 
                             editedDefinition: String?, 
                             translation: String?,
@@ -242,7 +270,7 @@ onSave = {
                                     sourceTitle = "Smart Capture",
                                     timestampMs = System.currentTimeMillis(),
                                 ) {
-                                    // Don't finish - panel will handle closing
+                                    finish()
                                 }
                             } else {
                                 val word = selectedWords.firstOrNull() ?: return@SmartDefinitionPanel
@@ -255,13 +283,13 @@ onSave = {
                                     example = example,
                                     synonyms = synonyms,
                                     antonyms = antonyms,
-                                    contextLine = contextLine ?: word.line,
+                                    contextLine = contextLine,
                                     ipa = ipa,
                                     wordClass = wordClass,
                                     sourceTitle = "Smart Capture",
                                     timestampMs = System.currentTimeMillis(),
                                 ) {
-                                    // Don't finish - panel will handle closing
+                                    finish()
                                 }
                             }
                         },
@@ -277,7 +305,7 @@ onSave = {
             showCrashDialog(e)
             finish()
             CaptureSessionService.wordConsentFinished(this)
-            CaptureSessionService.releaseCapture(this)
+            // DO NOT call releaseCapture on crash either, session must survive
             CaptureSessionService.restoreOverlays(this)
         }
     }
@@ -312,9 +340,16 @@ onSave = {
         }
     }
     
+    override fun onStop() {
+        super.onStop()
+        // If the activity is stopped without finishing (e.g. user navigates away),
+        // we must restore the PIP bubble so it remains accessible.
+        CaptureSessionService.restoreOverlays(this)
+    }
+    
     override fun finish() {
         CaptureSessionService.wordConsentFinished(this)
-        CaptureSessionService.releaseCapture(this)
+        // Session survives Cancel/Back/Save&Close - do NOT call releaseCapture
         CaptureSessionService.restoreOverlays(this)
         super.finish()
         finishAndRemoveTask()
@@ -322,6 +357,8 @@ onSave = {
     }
     
     override fun onDestroy() {
+        Log.e("BUBBLE_DEBUG", "SmartCaptureActivity onDestroy", Throwable())
+        Log.e("CAPTURE_DEBUG", "SmartCaptureActivity destroyed")
         super.onDestroy()
         imagePath?.let { File(it).delete() }
         if (::bitmap.isInitialized && !bitmap.isRecycled) {
