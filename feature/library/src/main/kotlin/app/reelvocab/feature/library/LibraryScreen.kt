@@ -52,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,6 +60,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.reelvocab.core.designsystem.component.EmptyState
 import app.reelvocab.core.designsystem.component.ReelChip
+import app.reelvocab.core.designsystem.component.ReelInlineSearchField
 import app.reelvocab.core.designsystem.component.ReelScreenHeader
 import app.reelvocab.core.designsystem.component.ReelRule
 import app.reelvocab.core.designsystem.illustration.ReelIllustration
@@ -105,7 +107,9 @@ fun LibraryScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val colors = ReelTheme.colors
+    val keyboard = LocalSoftwareKeyboardController.current
     var section by rememberSaveable { mutableStateOf(LibrarySection.Vault) }
+    var vaultSearch by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var detailsFor by remember { mutableStateOf<VaultItem?>(null) }
@@ -143,6 +147,12 @@ fun LibraryScreen(
     } else {
         state.items.filter { it.kind == state.category }
     }
+    val filtered = if (vaultSearch.isBlank()) {
+        visible
+    } else {
+        val query = vaultSearch.trim()
+        visible.filter { it.title.contains(query, ignoreCase = true) }
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
         LibrarySectionToggle(
@@ -178,6 +188,16 @@ fun LibraryScreen(
                     ReelScreenHeader(
                         title = stringResource(R.string.library_title),
                         subtitle = stringResource(R.string.library_subtitle),
+                    )
+                }
+
+                item {
+                    ReelInlineSearchField(
+                        value = vaultSearch,
+                        onValueChange = { vaultSearch = it },
+                        placeholder = stringResource(R.string.library_search_placeholder),
+                        goDescription = stringResource(R.string.library_search_go),
+                        onGo = { keyboard?.hide() },
                     )
                 }
 
@@ -231,8 +251,16 @@ fun LibraryScreen(
                             illustration = ReelIllustration.Ticket,
                         )
                     }
+                } else if (filtered.isEmpty()) {
+                    item {
+                        Text(
+                            text = stringResource(R.string.library_search_no_matches),
+                            style = ReelTheme.type.bodyM,
+                            color = colors.textSecondary,
+                        )
+                    }
                 } else {
-                    items(visible, key = { it.id }) { item ->
+                    items(filtered, key = { it.id }) { item ->
                         VaultRow(
                             item = item,
                             imageLoader = imageLoader,

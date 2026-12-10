@@ -59,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -72,6 +73,7 @@ import app.reelvocab.core.designsystem.component.EmptyState
 import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.component.ReelButtonStyle
 import app.reelvocab.core.designsystem.component.ReelChip
+import app.reelvocab.core.designsystem.component.ReelInlineSearchField
 import app.reelvocab.core.designsystem.component.ReelRule
 import app.reelvocab.core.designsystem.component.ReelScreenHeader
 import app.reelvocab.core.designsystem.theme.ReelTheme
@@ -120,6 +122,7 @@ fun MediaScreen(
     val scope = rememberCoroutineScope()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val colors = ReelTheme.colors
+    val keyboard = LocalSoftwareKeyboardController.current
 
     val required = remember { requiredMediaPermissions() }
     val requiredAudio = remember { requiredAudioPermissions() }
@@ -127,6 +130,7 @@ fun MediaScreen(
     var autoRequested by rememberSaveable { mutableStateOf(false) }
     var detailsFor by remember { mutableStateOf<MediaItem?>(null) }
     var deleteFor by remember { mutableStateOf<MediaItem?>(null) }
+    var mediaSearch by rememberSaveable { mutableStateOf("") }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -264,6 +268,14 @@ fun MediaScreen(
         }
     }
     val queue = remember(visibleItems) { visibleItems.map(MediaItem::toTrack) }
+    val filteredItems = remember(visibleItems, mediaSearch) {
+        val query = mediaSearch.trim()
+        if (query.isEmpty()) {
+            visibleItems
+        } else {
+            visibleItems.filter { it.title.contains(query, ignoreCase = true) }
+        }
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -282,6 +294,16 @@ fun MediaScreen(
                     subtitle = stringResource(R.string.media_subtitle),
                 )
             }
+        }
+
+        item {
+            ReelInlineSearchField(
+                value = mediaSearch,
+                onValueChange = { mediaSearch = it },
+                placeholder = stringResource(R.string.media_search_placeholder),
+                goDescription = stringResource(R.string.media_search_go),
+                onGo = { keyboard?.hide() },
+            )
         }
 
         stickyHeader(key = "media-categories") {
@@ -361,7 +383,15 @@ fun MediaScreen(
                 )
             }
 
-            else -> items(visibleItems, key = { "${it.kind}-${it.id}" }) { item ->
+            filteredItems.isEmpty() -> item {
+                Text(
+                    text = stringResource(R.string.media_search_no_matches),
+                    style = ReelTheme.type.bodyM,
+                    color = colors.textSecondary,
+                )
+            }
+
+            else -> items(filteredItems, key = { "${it.kind}-${it.id}" }) { item ->
                 MediaRow(
                     item = item,
                     queue = queue,
