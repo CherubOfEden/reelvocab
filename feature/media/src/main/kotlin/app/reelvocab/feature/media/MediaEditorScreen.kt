@@ -107,13 +107,6 @@ fun MediaEditorScreen(
         }
     }
 
-    // Log editor open event for metrics
-    android.util.Log.d("Editor", "EDITOR_OPEN media=${state.sourceWidth}x${state.sourceHeight} preview=${state.sourceWidth}x${state.sourceHeight} controls=${if (isLandscape) "LxH" else "WxH"}")
-
-    val coroutineScope = rememberCoroutineScope()
-    val configuration by remember { LocalConfiguration }
-    val isLandscape = remember { configuration.isScreenWidthSizeAtLeast(ConfigurationSizeClass.EXTRA_LARGE) }
-
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -121,18 +114,63 @@ fun MediaEditorScreen(
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
-        if (isLandscape) {
-            // Landscape: preview on left, controls on right
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.Center,
-                horizontalArrangement = Arrangement.Center,
-            ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = ReelTheme.spacing.xs, vertical = ReelTheme.spacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = ReelIcons.ArrowLeft,
+                    contentDescription = stringResource(R.string.media_back),
+                    tint = ReelTheme.colors.textPrimary,
+                )
+            }
+            Text(
+                text = stringResource(R.string.media_editor_title),
+                style = ReelTheme.type.titleM,
+                color = ReelTheme.colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        when {
+            state.loading -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.media_editor_loading),
+                        style = ReelTheme.type.bodyM,
+                        color = ReelTheme.colors.textSecondary,
+                    )
+                }
+            }
+
+            state.loadError -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.media_editor_failed),
+                        style = ReelTheme.type.bodyM,
+                        color = ReelTheme.colors.textSecondary,
+                    )
+                }
+            }
+
+            else -> {
                 Column(
                     modifier = Modifier
-                        .weight(0.6f)
-                        .fillMaxHeight()
-                        .background(ReelTheme.colors.base),
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = ReelTheme.spacing.screenH),
+                    verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
                 ) {
                     EditorPreview(
                         uri = route.uri,
@@ -144,13 +182,7 @@ fun MediaEditorScreen(
                         sourceHeight = state.sourceHeight,
                         onCropRectChange = viewModel::setCropRect,
                     )
-                }
-                Column(
-                    modifier = Modifier
-                        .weight(0.4f)
-                        .fillMaxHeight()
-                        .padding(horizontal = ReelTheme.spacing.m),
-                ) {
+
                     if (state.kind != VaultKind.Image) {
                         TrimControls(
                             state = state,
@@ -158,49 +190,14 @@ fun MediaEditorScreen(
                             onEndChange = viewModel::setEnd,
                         )
                     }
-                    // ... rest of controls
-                }
-            }
-        } else {
-            // Portrait: preview taking about 50 percent of the height (weight 1) on black, then controls panel below
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
-            ) {
-                // Preview takes 50% height weight 1 on black background
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .background(ReelTheme.colors.base),
-                ) {
-                    EditorPreview(
-                        uri = route.uri,
-                        title = state.title.ifBlank { route.title },
-                        kind = state.kind,
-                        cropRect = state.cropRect,
-                        cropEnabled = state.crop != EditorCrop.Original,
-                        sourceWidth = state.sourceWidth,
-                        sourceHeight = state.sourceHeight,
-                        onCropRectChange = viewModel::setCropRect,
-                    )
-                }
 
-                if (state.kind != VaultKind.Image) {
-                    TrimControls(
-                        state = state,
-                        onStartChange = viewModel::setStart,
-                        onEndChange = viewModel::setEnd,
-                    )
-                }
-
-                // ... rest of controls
-            }
-        }
-    }
-}
+                    if (state.kind != VaultKind.Audio) {
+                        Text(
+                            text = stringResource(R.string.media_editor_crop),
+                            style = ReelTheme.type.label,
+                            color = ReelTheme.colors.textSecondary,
+                        )
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState()),
