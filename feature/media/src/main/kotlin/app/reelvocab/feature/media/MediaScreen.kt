@@ -59,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -72,8 +73,10 @@ import app.reelvocab.core.designsystem.component.EmptyState
 import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.component.ReelButtonStyle
 import app.reelvocab.core.designsystem.component.ReelChip
+import app.reelvocab.core.designsystem.component.ReelInlineSearchField
 import app.reelvocab.core.designsystem.component.ReelRule
 import app.reelvocab.core.designsystem.component.ReelScreenHeader
+import app.reelvocab.core.designsystem.component.ReelUnderlineTab
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.domain.model.MediaItem
 import app.reelvocab.core.domain.model.MediaKind
@@ -113,12 +116,14 @@ fun MediaScreen(
     onEdit: (uri: String, title: String, kind: String) -> Unit,
     modifier: Modifier = Modifier,
     embedded: Boolean = false,
+    nowPlayingUri: String? = null,
     viewModel: MediaViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val colors = ReelTheme.colors
+    val keyboard = LocalSoftwareKeyboardController.current
 
     val required = remember { requiredMediaPermissions() }
     val requiredAudio = remember { requiredAudioPermissions() }
@@ -126,6 +131,7 @@ fun MediaScreen(
     var autoRequested by rememberSaveable { mutableStateOf(false) }
     var detailsFor by remember { mutableStateOf<MediaItem?>(null) }
     var deleteFor by remember { mutableStateOf<MediaItem?>(null) }
+    var mediaSearch by rememberSaveable { mutableStateOf("") }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -263,45 +269,68 @@ fun MediaScreen(
         }
     }
     val queue = remember(visibleItems) { visibleItems.map(MediaItem::toTrack) }
+    val filteredItems = remember(visibleItems, mediaSearch) {
+        val query = mediaSearch.trim()
+        if (query.isEmpty()) {
+            visibleItems
+        } else {
+            visibleItems.filter { it.title.contains(query, ignoreCase = true) }
+        }
+    }
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = ReelTheme.spacing.screenH,
-            end = ReelTheme.spacing.screenH,
-            top = if (embedded) ReelTheme.spacing.s else ReelTheme.spacing.xl,
-            bottom = ReelTheme.spacing.screenBottom,
-        ),
-        verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s),
-    ) {
+    Column(modifier = modifier.fillMaxSize()) {
         if (!embedded) {
-            item {
-                ReelScreenHeader(
-                    title = stringResource(R.string.media_title),
-                    subtitle = stringResource(R.string.media_subtitle),
+            ReelScreenHeader(
+                title = stringResource(R.string.media_title),
+                subtitle = stringResource(R.string.media_subtitle),
+                modifier = Modifier.padding(
+                    start = ReelTheme.spacing.screenH,
+                    end = ReelTheme.spacing.screenH,
+                    top = ReelTheme.spacing.xl,
+                ),
+            )
+        }
+
+        ReelInlineSearchField(
+            value = mediaSearch,
+            onValueChange = { mediaSearch = it },
+            placeholder = stringResource(R.string.media_search_placeholder),
+            goDescription = stringResource(R.string.media_search_go),
+            onGo = { keyboard?.hide() },
+            modifier = Modifier.padding(
+                start = ReelTheme.spacing.screenH,
+                end = ReelTheme.spacing.screenH,
+                top = if (embedded) ReelTheme.spacing.s else ReelTheme.spacing.m,
+            ),
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = ReelTheme.spacing.screenH),
+            horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.xs),
+        ) {
+            MediaCategory.entries.forEach { category ->
+                ReelUnderlineTab(
+                    text = stringResource(category.labelRes),
+                    selected = state.category == category,
+                    onClick = { viewModel.setCategory(category) },
                 )
             }
         }
+        ReelRule()
 
-        stickyHeader(key = "media-categories") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(colors.base)
-                    .padding(vertical = ReelTheme.spacing.xs)
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s),
-            ) {
-                MediaCategory.entries.forEach { category ->
-                    ReelChip(
-                        text = stringResource(category.labelRes),
-                        selected = state.category == category,
-                        onClick = { viewModel.setCategory(category) },
-                    )
-                }
-            }
-        }
-
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(
+                start = ReelTheme.spacing.screenH,
+                end = ReelTheme.spacing.screenH,
+                top = ReelTheme.spacing.s,
+                bottom = ReelTheme.spacing.screenBottom,
+            ),
+            verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s),
+        ) {
         if (access.visualPartial) {
             item {
                 Text(
@@ -360,10 +389,19 @@ fun MediaScreen(
                 )
             }
 
-            else -> items(visibleItems, key = { "${it.kind}-${it.id}" }) { item ->
+            filteredItems.isEmpty() -> item {
+                Text(
+                    text = stringResource(R.string.media_search_no_matches),
+                    style = ReelTheme.type.bodyM,
+                    color = colors.textSecondary,
+                )
+            }
+
+            else -> items(filteredItems, key = { "${it.kind}-${it.id}" }) { item ->
                 MediaRow(
                     item = item,
                     queue = queue,
+                    nowPlayingUri = nowPlayingUri,
                     onPlay = onPlay,
                     onDetails = { detailsFor = item },
                     onEdit = {
@@ -404,6 +442,7 @@ fun MediaScreen(
                     style = ReelButtonStyle.Ghost,
                 )
             }
+        }
         }
     }
 
@@ -502,6 +541,7 @@ private fun MediaPermissionCard(
 private fun MediaRow(
     item: MediaItem,
     queue: List<PlayerTrack>,
+    nowPlayingUri: String?,
     onPlay: (PlayerRoute) -> Unit,
     onDetails: () -> Unit,
     onEdit: () -> Unit,
@@ -513,20 +553,16 @@ private fun MediaRow(
     val playableKind = item.kind.toPlayerKind()
     val itemQueue = queue.filter { it.kind == playableKind }
     val itemIndex = itemQueue.indexOfFirst { it.uri == item.uri }.coerceAtLeast(0)
-    val windowStart = (itemIndex - QUEUE_WINDOW_BEFORE).coerceAtLeast(0)
-    val windowEnd = (itemIndex + QUEUE_WINDOW_AFTER + 1).coerceAtMost(itemQueue.size)
-    val itemWindow = itemQueue.subList(windowStart, windowEnd)
-    val windowIndex = (itemIndex - windowStart).coerceAtLeast(0)
     Column(
         modifier = Modifier.clickable {
+            PlaybackQueueStore.remember(item.uri, itemQueue, itemIndex)
             onPlay(
                 PlayerRoute(
                     uri = item.uri,
                     title = item.title,
                     kind = playableKind,
                     mimeType = mimeType,
-                    queue = itemWindow,
-                    index = windowIndex,
+                    index = itemIndex,
                 ),
             )
         },
@@ -540,18 +576,42 @@ private fun MediaRow(
         ) {
             MediaThumbnail(item = item)
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = item.title,
-                    style = ReelTheme.type.bodyL,
-                    color = colors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (nowPlayingUri != null && item.uri == nowPlayingUri) {
+                        Icon(
+                            imageVector = ReelIcons.AudioLines,
+                            contentDescription = stringResource(R.string.media_now_playing),
+                            tint = colors.accent,
+                            modifier = Modifier
+                                .padding(end = ReelTheme.spacing.xxs)
+                                .size(16.dp),
+                        )
+                    }
+                    Text(
+                        text = item.title,
+                        style = ReelTheme.type.bodyL,
+                        color = if (nowPlayingUri != null && item.uri == nowPlayingUri) {
+                            colors.accent
+                        } else {
+                            colors.textPrimary
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Spacer(Modifier.height(ReelTheme.spacing.xxs))
                 Text(
-                    text = mediaSubtitle(item),
+                    text = if (nowPlayingUri != null && item.uri == nowPlayingUri) {
+                        stringResource(R.string.media_now_playing)
+                    } else {
+                        mediaSubtitle(item)
+                    },
                     style = ReelTheme.type.caption,
-                    color = colors.textTertiary,
+                    color = if (nowPlayingUri != null && item.uri == nowPlayingUri) {
+                        colors.accent
+                    } else {
+                        colors.textTertiary
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -876,7 +936,5 @@ private fun formatFileSize(bytes: Long): String {
     return String.format(Locale.getDefault(), "%.1f %s", value, units[unit])
 }
 
-private const val QUEUE_WINDOW_BEFORE = 20
-private const val QUEUE_WINDOW_AFTER = 30
 private const val THUMBNAIL_WIDTH = 320
 private const val THUMBNAIL_HEIGHT = 200

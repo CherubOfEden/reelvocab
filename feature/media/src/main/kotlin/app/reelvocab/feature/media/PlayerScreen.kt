@@ -14,6 +14,7 @@ import android.media.AudioManager
 import android.util.Log
 import android.media.MediaMetadataRetriever
 import android.os.Build
+import android.os.Bundle
 import android.net.Uri
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
@@ -77,6 +78,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -157,10 +159,9 @@ fun PlayerScreen(
     val playable = kind == PlayerKind.Video || kind == PlayerKind.Audio
     val isVideo = kind == PlayerKind.Video
 
-    val tracks = remember(route.uri, route.queue) {
-        if (route.queue.isNotEmpty()) {
-            route.queue
-        } else {
+    val storedQueue = remember(route.uri, route.queue) { PlaybackQueueStore.queueFor(route.uri) }
+    val tracks: List<PlayerTrack> = remember(route.uri, route.queue, storedQueue) {
+        storedQueue ?: route.queue.ifEmpty {
             listOf(
                 PlayerTrack(
                     uri = route.uri,
@@ -171,30 +172,65 @@ fun PlayerScreen(
             )
         }
     }
-    val startIndex = remember(route.index, tracks) {
-        route.index.coerceIn(0, tracks.lastIndex.coerceAtLeast(0))
+    val startIndex = remember(route.uri, route.index, storedQueue, tracks) {
+        val raw = if (storedQueue != null) {
+            PlaybackQueueStore.indexFor(route.uri)
+        } else {
+            route.index
+        }
+        raw.coerceIn(0, tracks.lastIndex.coerceAtLeast(0))
+    }
+    var resumeBackgroundAudio by remember { mutableStateOf(false) }
+
+    val audioController = rememberPlaybackController(enabled = kind != PlayerKind.Image)
+    val videoPlayer = remember(route.uri, kind) {
+        if (kind == PlayerKind.Video) ExoPlayer.Builder(context).build() else null
+    }
+    val player: Player? = if (kind == PlayerKind.Audio) audioController else videoPlayer
+    val audioCtrlState = rememberUpdatedState(audioController)
+
+    fun buildMediaItems(): List<MediaItem> = tracks.map {
+        MediaItem.Builder()
+            .setUri(it.uri)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(it.title)
+                    .setExtras(Bundle().apply { putString(KEY_MEDIA_KIND, it.kind) })
+                    .build(),
+            )
+            .build()
     }
 
-    val audioController = rememberPlaybackController(enabled = kind == PlayerKind.Audio ||
-        (kind == PlayerKind.Video && PlayerPreferences.backgroundPlay(context)))
-    val videoPlayer = remember(route.uri, kind) {
-        if (kind == PlayerKind.Video && !(kind == PlayerKind.Video && PlayerPreferences.backgroundPlay(context)))
-            ExoPlayer.Builder(context).build() else null
-    }
-    val player: Player? = if (kind == PlayerKind.Audio) audioController
-        else if (kind == PlayerKind.Video && PlayerPreferences.backgroundPlay(context)) audioController else videoPlayer
     DisposableEffect(videoPlayer) {
-        if (videoPlayer != null) {
-            videoPlayer?.repeatMode = Player.REPEAT_MODE_OFF
-            videoPlayer?.pauseAtEndOfMediaItems = true
+        val vp = videoPlayer
+        onDispose {
+            val ctrl = audioCtrlState.value
+            if (vp != null && ctrl != null) {
+                val dur = vp.duration
+                val atEnd = dur > 0L && vp.currentPosition >= dur - 300L
+                val hasContent = vp.mediaItemCount > 0
+                if (PlayerPreferences.backgroundPlay(context) && hasContent && !atEnd) {
+                    // Leaving while "play in background" is ON: hand the video to the background
+                    // service, preserving its playing/paused state, so it survives on leaving.
+                    val wasPlaying = vp.isPlaying
+                    runCatching {
+                        ctrl.setMediaItems(
+                            buildMediaItems(),
+                            vp.currentMediaItemIndex,
+                            vp.currentPosition,
+                        )
+                        ctrl.prepare()
+                        if (wasPlaying) ctrl.play() else ctrl.pause()
+                    }
+                    resumeBackgroundAudio = false
+                } else if (resumeBackgroundAudio) {
+                    resumeBackgroundAudio = false
+                    ctrl.play()
+                }
+            }
+            vp?.release()
         }
-        onDispose { videoPlayer?.release() }
     }
-    DisposableEffect(kind) {
-        if (kind == PlayerKind.Video && audioController != null) audioController.pause()
-        if (kind == PlayerKind.Audio && audioController != null) audioController.play()
-    }
-}
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { }
@@ -270,35 +306,40 @@ fun PlayerScreen(
     }
     BackHandler(onBack = resetAndLeave)
 
-    LaunchedEffect(player, tracks, startIndex, kind) {
+    LaunchedEffect(player, tracks, startIndex, kind, audioController) {
         val exo = player ?: return@LaunchedEffect
-        val expectedUri = tracks.getOrNull(startIndex)?.uri
-        val currentUri = exo.currentMediaItem?.localConfiguration?.uri?.toString()
-        if (kind == PlayerKind.Audio && exo.mediaItemCount > 0 && currentUri == expectedUri) {
+        val ctrl = audioController
+        var idx = startIndex
+        var pos = 0L
+        if (kind == PlayerKind.Video && ctrl != null && ctrl !== exo && ctrl.mediaItemCount > 0) {
+            val ctrlUri = ctrl.currentMediaItem?.localConfiguration?.uri?.toString()
+            val requestedUri = tracks.getOrNull(startIndex)?.uri
+            if (ctrlUri != null && ctrlUri == requestedUri) {
+                // The clip you tapped is the same one playing in the background:
+                // continue it from where the background stopped.
+                pos = ctrl.currentPosition.coerceAtLeast(0L)
+                runCatching {
+                    ctrl.stop()
+                    ctrl.clearMediaItems()
+                }
+                resumeBackgroundAudio = false
+            }
+            // A different clip is in the background: leave it to the background-audio
+            // coordinator (it pauses it), and the tapped clip starts fresh below.
+        }
+        val existingUri = exo.currentMediaItem?.localConfiguration?.uri?.toString()
+        if (exo.mediaItemCount > 0 &&
+            exo.currentMediaItemIndex == idx &&
+            existingUri == tracks.getOrNull(idx)?.uri
+        ) {
+            if (pos > 0L && exo.currentPosition < 500L) {
+                exo.seekTo(idx, pos)
+            }
             return@LaunchedEffect
         }
-        if ((kind == PlayerKind.Video && PlayerPreferences.backgroundPlay(context)) && exo.mediaItemCount > 0 && currentUri == expectedUri) {
-            return@LaunchedEffect
-        }
-        exo.setMediaItems(
-            tracks.map {
-                MediaItem.Builder()
-                    .setUri(it.uri)
-                    .setMediaMetadata(
-                        MediaMetadata.Builder()
-                            .setTitle(it.title)
-                            .build(),
-                    )
-                    .build()
-            },
-            startIndex,
-            0L,
-        )
+        exo.setMediaItems(buildMediaItems(), idx, pos)
         exo.prepare()
         exo.playWhenReady = true
-        if (exo is ExoPlayer) {
-            exo.pauseAtEndOfMediaItems = true
-        }
     }
 
     var currentTitle by remember { mutableStateOf(tracks.getOrNull(startIndex)?.title ?: route.title) }
@@ -326,6 +367,10 @@ fun PlayerScreen(
         mutableFloatStateOf(PlayerPreferences.slowMotionSpeed(context))
     }
     var showSlowMotionDialog by remember { mutableStateOf(false) }
+    var repeatMode by remember(context) {
+        mutableIntStateOf(PlayerPreferences.repeatMode(context))
+    }
+    var rewindHeld by remember { mutableStateOf(false) }
     var skipFeedback by remember { mutableStateOf<SkipFeedback?>(null) }
     val skipAccumulator = remember { SkipAccumulator() }
     var lastSkipAtMs by remember { mutableLongStateOf(Long.MIN_VALUE) }
@@ -464,24 +509,68 @@ fun PlayerScreen(
         }
     }
 
-    DisposableEffect(player, tracks) {
+    LaunchedEffect(rewindHeld, fastForwardSpeed) {
+        // ExoPlayer cannot play in reverse, so approximate a rewind: let the clip run
+        // forward for one interval, then jump back far enough that the net motion is
+        // ~fastForwardSpeed× backwards. A longer interval means fewer seek breaks, so
+        // the sound stays smoother than short, frequent seeks.
+        val intervalMs = 500L
+        val stepBack = ((fastForwardSpeed + 1f) * intervalMs).toLong()
+        while (rewindHeld) {
+            val exo = player ?: break
+            if (exo.currentPosition <= 0L) break
+            seekByMs(-stepBack)
+            delay(intervalMs)
+        }
+    }
+
+    LaunchedEffect(repeatMode, player, videoPlayer) {
+        player?.repeatMode = repeatMode
+        videoPlayer?.pauseAtEndOfMediaItems = repeatMode == Player.REPEAT_MODE_OFF
+    }
+
+    // Background music must not fight the foreground video for sound:
+    // pause it while a local (non-background) video plays. It resumes when the video
+    // finishes or when you leave the screen (see the ENDED handler and onDispose below).
+    LaunchedEffect(audioController, kind, isPlaying) {
+        val ctrl = audioController ?: return@LaunchedEffect
+        if (kind != PlayerKind.Video) return@LaunchedEffect
+        if (player === ctrl) return@LaunchedEffect
+        if (isPlaying && ctrl.isPlaying) {
+            resumeBackgroundAudio = true
+            ctrl.pause()
+        }
+    }
+
+    DisposableEffect(player, tracks, audioController) {
         val exo = player
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
             }
 
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_ENDED &&
-                    exo?.repeatMode == Player.REPEAT_MODE_OFF
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (!playWhenReady &&
+                    reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM
                 ) {
-                    exo?.playWhenReady = false
                     controlsVisible = true
+                    if (resumeBackgroundAudio) {
+                        resumeBackgroundAudio = false
+                        audioController?.play()
+                    }
                 }
-                refreshPlayerState()
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                if (exo is ExoPlayer &&
+                    reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO &&
+                    exo.repeatMode != Player.REPEAT_MODE_OFF &&
+                    !PlayerPreferences.autoPlay(context)
+                ) {
+                    // Auto-advance with auto-play off: load the next item but keep it paused.
+                    exo.pause()
+                    exo.playWhenReady = false
+                }
                 val index = exo?.currentMediaItemIndex ?: return
                 currentTitle = tracks.getOrNull(index)?.title ?: route.title
                 currentUri = tracks.getOrNull(index)?.uri ?: route.uri
@@ -494,8 +583,11 @@ fun PlayerScreen(
         onDispose { exo?.removeListener(listener) }
     }
 
-    LaunchedEffect(controlsVisible, isPlaying, interactionTick) {
-        if (controlsVisible && isPlaying) {
+    var menuOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(controlsVisible, isPlaying, interactionTick, menuOpen) {
+        // While the options menu is open the controls stay put, so the menu cannot
+        // disappear from under the user's finger. The countdown restarts after it closes.
+        if (controlsVisible && isPlaying && !menuOpen) {
             delay(3_500)
             controlsVisible = false
         }
@@ -519,7 +611,6 @@ fun PlayerScreen(
     var frameAtMs by remember { mutableLongStateOf(0L) }
     var frameTitle by remember { mutableStateOf(route.title) }
     var capturing by remember { mutableStateOf(false) }
-    var menuOpen by remember { mutableStateOf(false) }
 
     val onDoubleTapSkip: (GestureZone) -> Unit = { zone ->
         val now = System.currentTimeMillis()
@@ -622,10 +713,10 @@ fun PlayerScreen(
                                     player?.setPlaybackSpeed(1f)
                                 }
                                 else -> {
-                                    // Left zone: fast rewind with speed change (like fast forward)
-                                    player?.setPlaybackSpeed(fastForwardSpeed)
+                                    // Left zone: fast rewind with audio (periodic backward seeks)
+                                    rewindHeld = true
                                     waitForUpOrCancellation()
-                                    player?.setPlaybackSpeed(1f)
+                                    rewindHeld = false
                                 }
                             }
                             Log.d("RVGESTURE", "longPress zone=$zone middle=$middle")
@@ -797,7 +888,7 @@ fun PlayerScreen(
                             }
                             PlayerMenu(
                                 expanded = menuOpen,
-                                player = exo,
+                                repeatMode = repeatMode,
                                 orientation = orientation,
                                 skipSeconds = skipSeconds,
                                 autoPlay = autoPlay,
@@ -809,6 +900,11 @@ fun PlayerScreen(
                                     PlayerPreferences.setAutoPlay(context, autoPlay)
                                 },
                                 onDismiss = { menuOpen = false },
+                                onRepeatMode = { mode ->
+                                    repeatMode = mode
+                                    PlayerPreferences.setRepeatMode(context, mode)
+                                    menuOpen = false
+                                },
                                 onOrientation = { requested ->
                                     orientation = requested
                                     activity?.requestedOrientation = requested
@@ -1383,7 +1479,7 @@ private fun ControlButton(
 @Composable
 private fun PlayerMenu(
     expanded: Boolean,
-    player: Player,
+    repeatMode: Int,
     orientation: Int,
     skipSeconds: Int,
     autoPlay: Boolean,
@@ -1391,6 +1487,7 @@ private fun PlayerMenu(
     slowMotionSpeed: Float,
     backgroundPlay: Boolean,
     onDismiss: () -> Unit,
+    onRepeatMode: (Int) -> Unit,
     onOrientation: (Int) -> Unit,
     onSkipDuration: () -> Unit,
     onFastForwardSpeed: () -> Unit,
@@ -1405,30 +1502,18 @@ private fun PlayerMenu(
     ) {
         RepeatOption(
             label = stringResource(R.string.media_menu_repeat_off),
-            selected = player.repeatMode == Player.REPEAT_MODE_OFF,
-            onClick = {
-                player.repeatMode = Player.REPEAT_MODE_OFF
-                setPauseAtEnd(player, true)
-                onDismiss()
-            },
+            selected = repeatMode == Player.REPEAT_MODE_OFF,
+            onClick = { onRepeatMode(Player.REPEAT_MODE_OFF) },
         )
         RepeatOption(
             label = stringResource(R.string.media_menu_repeat_one),
-            selected = player.repeatMode == Player.REPEAT_MODE_ONE,
-            onClick = {
-                player.repeatMode = Player.REPEAT_MODE_ONE
-                setPauseAtEnd(player, false)
-                onDismiss()
-            },
+            selected = repeatMode == Player.REPEAT_MODE_ONE,
+            onClick = { onRepeatMode(Player.REPEAT_MODE_ONE) },
         )
         RepeatOption(
             label = stringResource(R.string.media_menu_repeat_all),
-            selected = player.repeatMode == Player.REPEAT_MODE_ALL,
-            onClick = {
-                player.repeatMode = Player.REPEAT_MODE_ALL
-                setPauseAtEnd(player, false)
-                onDismiss()
-            },
+            selected = repeatMode == Player.REPEAT_MODE_ALL,
+            onClick = { onRepeatMode(Player.REPEAT_MODE_ALL) },
         )
         RotationOption(
             label = stringResource(R.string.media_menu_portrait),
@@ -1603,11 +1688,6 @@ private fun audioWaveform(seed: Int): FloatArray {
         val wave = abs(sin((index * 0.62f) + (seed % 19)))
         (0.16f + wave.toFloat() * 0.58f + noise * 0.26f).coerceIn(0.08f, 1f)
     }
-}
-
-@androidx.annotation.OptIn(UnstableApi::class)
-private fun setPauseAtEnd(player: Player, enabled: Boolean) {
-    if (player is ExoPlayer) player.pauseAtEndOfMediaItems = enabled
 }
 
 private fun formatTimestamp(positionMs: Long): String {

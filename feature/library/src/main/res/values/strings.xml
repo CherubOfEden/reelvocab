@@ -15,6 +15,10 @@
     <string name="library_delete_confirm">Delete</string>
     <string name="library_cancel">Cancel</string>
     <string name="library_more">Media options</string>
+    <string name="library_now_playing">Now playing</string>
+    <string name="library_search_go">Search</string>
+    <string name="library_search_placeholder">Search vault</string>
+    <string name="library_search_no_matches">No matches.</string>
     <string name="library_details">Details</string>
     <string name="library_details_title">Media details</string>
     <string name="library_detail_title">Title</string>
