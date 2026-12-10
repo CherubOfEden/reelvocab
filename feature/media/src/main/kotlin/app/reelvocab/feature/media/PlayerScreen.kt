@@ -583,8 +583,11 @@ fun PlayerScreen(
         onDispose { exo?.removeListener(listener) }
     }
 
-    LaunchedEffect(controlsVisible, isPlaying, interactionTick) {
-        if (controlsVisible && isPlaying) {
+    var menuOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(controlsVisible, isPlaying, interactionTick, menuOpen) {
+        // While the options menu is open the controls stay put, so the menu cannot
+        // disappear from under the user's finger. The countdown restarts after it closes.
+        if (controlsVisible && isPlaying && !menuOpen) {
             delay(3_500)
             controlsVisible = false
         }
@@ -608,7 +611,6 @@ fun PlayerScreen(
     var frameAtMs by remember { mutableLongStateOf(0L) }
     var frameTitle by remember { mutableStateOf(route.title) }
     var capturing by remember { mutableStateOf(false) }
-    var menuOpen by remember { mutableStateOf(false) }
 
     val onDoubleTapSkip: (GestureZone) -> Unit = { zone ->
         val now = System.currentTimeMillis()
