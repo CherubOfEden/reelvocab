@@ -8,13 +8,11 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
-import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionToken
 
-@androidx.annotation.OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
 
     private var mediaSession: MediaSession? = null
@@ -31,29 +29,24 @@ class PlaybackService : MediaSessionService() {
             )
             .setHandleAudioBecomingNoisy(true)
             .build()
-        player.pauseAtEndOfMediaItems = true
         player.addListener(object : Player.Listener {
-            private var reverting = false
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                if (reverting) return
-                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO &&
-                    player.repeatMode == Player.REPEAT_MODE_OFF
-                ) {
-                    val finished = player.previousMediaItemIndex
-                    if (finished >= 0) {
-                        reverting = true
-                        player.pause()
-                        player.seekTo(finished, 0L)
-                        player.playWhenReady = false
-                        reverting = false
-                    }
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
+                    val action = RepeatRules.onItemFinished(
+                        PlayerPreferences.repeatMode(this@PlaybackService),
+                        PlayerPreferences.autoPlay(this@PlaybackService),
+                    )
+                    RepeatRules.handleAutoAdvance(player, action, player.previousMediaItemIndex)
                 }
-                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO &&
-                    player.repeatMode != Player.REPEAT_MODE_OFF &&
-                    !PlayerPreferences.autoPlay(this@PlaybackService)
-                ) {
-                    player.pause()
-                    player.playWhenReady = false
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED) {
+                    val action = RepeatRules.onItemFinished(
+                        PlayerPreferences.repeatMode(this@PlaybackService),
+                        PlayerPreferences.autoPlay(this@PlaybackService),
+                    )
+                    RepeatRules.handleEnded(player, action)
                 }
             }
         })

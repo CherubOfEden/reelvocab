@@ -186,7 +186,6 @@ fun PlayerScreen(
     DisposableEffect(videoPlayer) {
         if (videoPlayer != null) {
             videoPlayer?.repeatMode = Player.REPEAT_MODE_OFF
-            videoPlayer?.pauseAtEndOfMediaItems = true
         }
         onDispose { videoPlayer?.release() }
     }
@@ -291,9 +290,6 @@ fun PlayerScreen(
         )
         exo.prepare()
         exo.playWhenReady = true
-        if (exo is ExoPlayer) {
-            exo.pauseAtEndOfMediaItems = true
-        }
     }
 
     var currentTitle by remember { mutableStateOf(tracks.getOrNull(startIndex)?.title ?: route.title) }
@@ -471,10 +467,10 @@ fun PlayerScreen(
         }
     }
 
-    LaunchedEffect(player, videoPlayer, repeatMode) {
-        player?.repeatMode = repeatMode
+    LaunchedEffect(player, videoPlayer) {
+        player?.repeatMode = Player.REPEAT_MODE_OFF
         if (videoPlayer != null && videoPlayer !== player) {
-            videoPlayer.repeatMode = repeatMode
+            videoPlayer.repeatMode = Player.REPEAT_MODE_OFF
         }
     }
 
@@ -486,39 +482,34 @@ fun PlayerScreen(
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_ENDED &&
-                    exo?.repeatMode == Player.REPEAT_MODE_OFF
-                ) {
-                    exo?.playWhenReady = false
-                    controlsVisible = true
+                if (exo is ExoPlayer && playbackState == Player.STATE_ENDED) {
+                    val action = RepeatRules.onItemFinished(
+                        PlayerPreferences.repeatMode(context),
+                        PlayerPreferences.autoPlay(context),
+                    )
+                    RepeatRules.handleEnded(exo, action)
+                    if (action == RepeatRules.Action.STOP) {
+                        controlsVisible = true
+                    }
                 }
                 refreshPlayerState()
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                if (exo is ExoPlayer &&
-                    reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO &&
-                    exo.repeatMode == Player.REPEAT_MODE_OFF
-                ) {
+                if (exo is ExoPlayer && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
+                    val action = RepeatRules.onItemFinished(
+                        PlayerPreferences.repeatMode(context),
+                        PlayerPreferences.autoPlay(context),
+                    )
                     val finished = exo.previousMediaItemIndex
-                    if (finished >= 0) {
-                        exo.pause()
-                        exo.seekTo(finished, 0L)
-                        exo.playWhenReady = false
-                        currentTitle = tracks.getOrNull(finished)?.title ?: route.title
-                        currentUri = tracks.getOrNull(finished)?.uri ?: route.uri
+                    if (RepeatRules.handleAutoAdvance(exo, action, finished)) {
+                        val id = finished.coerceAtLeast(0)
+                        currentTitle = tracks.getOrNull(id)?.title ?: route.title
+                        currentUri = tracks.getOrNull(id)?.uri ?: route.uri
                         positionMs = 0L
                         refreshPlayerState()
                         return
                     }
-                }
-                if (exo is ExoPlayer &&
-                    reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO &&
-                    exo.repeatMode != Player.REPEAT_MODE_OFF &&
-                    !PlayerPreferences.autoPlay(context)
-                ) {
-                    exo.pause()
-                    exo.playWhenReady = false
                 }
                 val index = exo?.currentMediaItemIndex ?: return
                 currentTitle = tracks.getOrNull(index)?.title ?: route.title
@@ -850,7 +841,6 @@ fun PlayerScreen(
                                 onRepeatMode = { mode ->
                                     repeatMode = mode
                                     PlayerPreferences.setRepeatMode(context, mode)
-                                    exo.repeatMode = mode
                                     menuOpen = false
                                 },
                                 onOrientation = { requested ->
