@@ -175,8 +175,7 @@ fun PlayerScreen(
         route.index.coerceIn(0, tracks.lastIndex.coerceAtLeast(0))
     }
 
-    val audioController = rememberPlaybackController(enabled = kind == PlayerKind.Audio ||
-        (kind == PlayerKind.Video && PlayerPreferences.backgroundPlay(context)))
+    val audioController = rememberPlaybackController(enabled = kind != PlayerKind.Image)
     val videoPlayer = remember(route.uri, kind) {
         if (kind == PlayerKind.Video && !(kind == PlayerKind.Video && PlayerPreferences.backgroundPlay(context)))
             ExoPlayer.Builder(context).build() else null
@@ -321,6 +320,7 @@ fun PlayerScreen(
         mutableIntStateOf(PlayerPreferences.repeatMode(context))
     }
     var rewindHeld by remember { mutableStateOf(false) }
+    var resumeBackgroundAudio by remember { mutableStateOf(false) }
     var skipFeedback by remember { mutableStateOf<SkipFeedback?>(null) }
     val skipAccumulator = remember { SkipAccumulator() }
     var lastSkipAtMs by remember { mutableLongStateOf(Long.MIN_VALUE) }
@@ -474,7 +474,29 @@ fun PlayerScreen(
         }
     }
 
-    DisposableEffect(player, tracks) {
+    // Background music must not fight the foreground video for sound:
+    // pause it while a local (non-background) video plays. It resumes when the video
+    // finishes or when you leave the screen (see the ENDED handler and onDispose below).
+    LaunchedEffect(audioController, kind, isPlaying) {
+        val ctrl = audioController ?: return@LaunchedEffect
+        if (kind != PlayerKind.Video) return@LaunchedEffect
+        if (player === ctrl) return@LaunchedEffect
+        if (isPlaying && ctrl.isPlaying) {
+            resumeBackgroundAudio = true
+            ctrl.pause()
+        }
+    }
+
+    DisposableEffect(audioController) {
+        onDispose {
+            if (resumeBackgroundAudio) {
+                resumeBackgroundAudio = false
+                audioController?.play()
+            }
+        }
+    }
+
+    DisposableEffect(player, tracks, audioController) {
         val exo = player
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
@@ -490,6 +512,10 @@ fun PlayerScreen(
                     RepeatRules.handleEnded(exo, action)
                     if (action == RepeatRules.Action.STOP) {
                         controlsVisible = true
+                        if (resumeBackgroundAudio) {
+                            resumeBackgroundAudio = false
+                            audioController?.play()
+                        }
                     }
                 }
                 refreshPlayerState()
