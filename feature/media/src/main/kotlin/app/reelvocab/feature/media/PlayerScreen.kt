@@ -77,6 +77,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -174,19 +175,50 @@ fun PlayerScreen(
     val startIndex = remember(route.index, tracks) {
         route.index.coerceIn(0, tracks.lastIndex.coerceAtLeast(0))
     }
+    var resumeBackgroundAudio by remember { mutableStateOf(false) }
 
     val audioController = rememberPlaybackController(enabled = kind != PlayerKind.Image)
     val videoPlayer = remember(route.uri, kind) {
-        if (kind == PlayerKind.Video && !(kind == PlayerKind.Video && PlayerPreferences.backgroundPlay(context)))
-            ExoPlayer.Builder(context).build() else null
+        if (kind == PlayerKind.Video) ExoPlayer.Builder(context).build() else null
     }
-    val player: Player? = if (kind == PlayerKind.Audio) audioController
-        else if (kind == PlayerKind.Video && PlayerPreferences.backgroundPlay(context)) audioController else videoPlayer
+    val player: Player? = if (kind == PlayerKind.Audio) audioController else videoPlayer
+    val audioCtrlState = rememberUpdatedState(audioController)
+
+    fun buildMediaItems(): List<MediaItem> = tracks.map {
+        MediaItem.Builder()
+            .setUri(it.uri)
+            .setMediaMetadata(MediaMetadata.Builder().setTitle(it.title).build())
+            .build()
+    }
+
     DisposableEffect(videoPlayer) {
-        if (videoPlayer != null) {
-            videoPlayer?.repeatMode = Player.REPEAT_MODE_OFF
+        val vp = videoPlayer
+        if (vp != null) {
+            vp.repeatMode = Player.REPEAT_MODE_OFF
         }
-        onDispose { videoPlayer?.release() }
+        onDispose {
+            val ctrl = audioCtrlState.value
+            if (vp != null && ctrl != null) {
+                if (PlayerPreferences.backgroundPlay(context) && vp.isPlaying) {
+                    // Leaving while "play in background" is ON: hand the video audio to the
+                    // background service so it keeps playing after we leave.
+                    runCatching {
+                        ctrl.setMediaItems(
+                            buildMediaItems(),
+                            vp.currentMediaItemIndex,
+                            vp.currentPosition,
+                        )
+                        ctrl.prepare()
+                        ctrl.play()
+                    }
+                    resumeBackgroundAudio = false
+                } else if (resumeBackgroundAudio) {
+                    resumeBackgroundAudio = false
+                    ctrl.play()
+                }
+            }
+            vp?.release()
+        }
     }
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -263,30 +295,41 @@ fun PlayerScreen(
     }
     BackHandler(onBack = resetAndLeave)
 
-    LaunchedEffect(player, tracks, startIndex, kind) {
+    LaunchedEffect(player, tracks, startIndex, kind, audioController) {
         val exo = player ?: return@LaunchedEffect
-        val expectedUri = tracks.getOrNull(startIndex)?.uri
-        val currentUri = exo.currentMediaItem?.localConfiguration?.uri?.toString()
-        if (kind == PlayerKind.Audio && exo.mediaItemCount > 0 && currentUri == expectedUri) {
+        val ctrl = audioController
+        var idx = startIndex
+        var pos = 0L
+        if (kind == PlayerKind.Video && ctrl != null && ctrl !== exo && ctrl.mediaItemCount > 0) {
+            // A video is already loaded in the background service (either handed off earlier
+            // or a different clip). If it is this same clip, take over from its position.
+            val ctrlUri = ctrl.currentMediaItem?.localConfiguration?.uri?.toString()
+            val trackIdx = tracks.indexOfFirst { it.uri == ctrlUri }
+            if (trackIdx >= 0) {
+                idx = if (ctrl.mediaItemCount == tracks.size) {
+                    ctrl.currentMediaItemIndex.coerceIn(0, tracks.lastIndex)
+                } else {
+                    trackIdx
+                }
+                pos = ctrl.currentPosition.coerceAtLeast(0L)
+                runCatching {
+                    ctrl.stop()
+                    ctrl.clearMediaItems()
+                }
+                resumeBackgroundAudio = false
+            }
+        }
+        val existingUri = exo.currentMediaItem?.localConfiguration?.uri?.toString()
+        if (exo.mediaItemCount > 0 &&
+            exo.currentMediaItemIndex == idx &&
+            existingUri == tracks.getOrNull(idx)?.uri
+        ) {
+            if (pos > 0L && exo.currentPosition < 500L) {
+                exo.seekTo(idx, pos)
+            }
             return@LaunchedEffect
         }
-        if ((kind == PlayerKind.Video && PlayerPreferences.backgroundPlay(context)) && exo.mediaItemCount > 0 && currentUri == expectedUri) {
-            return@LaunchedEffect
-        }
-        exo.setMediaItems(
-            tracks.map {
-                MediaItem.Builder()
-                    .setUri(it.uri)
-                    .setMediaMetadata(
-                        MediaMetadata.Builder()
-                            .setTitle(it.title)
-                            .build(),
-                    )
-                    .build()
-            },
-            startIndex,
-            0L,
-        )
+        exo.setMediaItems(buildMediaItems(), idx, pos)
         exo.prepare()
         exo.playWhenReady = true
     }
@@ -320,7 +363,6 @@ fun PlayerScreen(
         mutableIntStateOf(PlayerPreferences.repeatMode(context))
     }
     var rewindHeld by remember { mutableStateOf(false) }
-    var resumeBackgroundAudio by remember { mutableStateOf(false) }
     var skipFeedback by remember { mutableStateOf<SkipFeedback?>(null) }
     val skipAccumulator = remember { SkipAccumulator() }
     var lastSkipAtMs by remember { mutableLongStateOf(Long.MIN_VALUE) }
@@ -484,15 +526,6 @@ fun PlayerScreen(
         if (isPlaying && ctrl.isPlaying) {
             resumeBackgroundAudio = true
             ctrl.pause()
-        }
-    }
-
-    DisposableEffect(audioController) {
-        onDispose {
-            if (resumeBackgroundAudio) {
-                resumeBackgroundAudio = false
-                audioController?.play()
-            }
         }
     }
 
