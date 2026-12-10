@@ -37,6 +37,8 @@ import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import kotlinx.coroutines.delay
 
+internal const val KEY_MEDIA_KIND = "media_kind"
+
 @Composable
 fun rememberPlaybackController(enabled: Boolean = true): MediaController? {
     val context = LocalContext.current
@@ -117,6 +119,7 @@ fun MediaMiniPlayer(
     val uri = current.localConfiguration?.uri?.toString() ?: return
     val title = current.mediaMetadata.title?.toString().orEmpty()
         .ifBlank { uri.substringAfterLast('/') }
+    val kind = current.mediaMetadata.extras?.getString(KEY_MEDIA_KIND) ?: "audio"
     val progress = if (duration > 0L) {
         (position.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
     } else {
@@ -228,7 +231,7 @@ fun MediaMiniPlayer(
                     .weight(1f)
                     .padding(horizontal = ReelTheme.spacing.s)
                     .clickable {
-                        onOpen(PlayerRoute(uri = uri, title = title, kind = "audio"))
+                        onOpen(PlayerRoute(uri = uri, title = title, kind = kind))
                     },
             )
             IconButton(

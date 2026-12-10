@@ -14,6 +14,7 @@ import android.media.AudioManager
 import android.util.Log
 import android.media.MediaMetadataRetriever
 import android.os.Build
+import android.os.Bundle
 import android.net.Uri
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
@@ -187,7 +188,12 @@ fun PlayerScreen(
     fun buildMediaItems(): List<MediaItem> = tracks.map {
         MediaItem.Builder()
             .setUri(it.uri)
-            .setMediaMetadata(MediaMetadata.Builder().setTitle(it.title).build())
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(it.title)
+                    .setExtras(Bundle().apply { putString(KEY_MEDIA_KIND, it.kind) })
+                    .build(),
+            )
             .build()
     }
 
@@ -301,16 +307,11 @@ fun PlayerScreen(
         var idx = startIndex
         var pos = 0L
         if (kind == PlayerKind.Video && ctrl != null && ctrl !== exo && ctrl.mediaItemCount > 0) {
-            // A video is already loaded in the background service (either handed off earlier
-            // or a different clip). If it is this same clip, take over from its position.
             val ctrlUri = ctrl.currentMediaItem?.localConfiguration?.uri?.toString()
-            val trackIdx = tracks.indexOfFirst { it.uri == ctrlUri }
-            if (trackIdx >= 0) {
-                idx = if (ctrl.mediaItemCount == tracks.size) {
-                    ctrl.currentMediaItemIndex.coerceIn(0, tracks.lastIndex)
-                } else {
-                    trackIdx
-                }
+            val requestedUri = tracks.getOrNull(startIndex)?.uri
+            if (ctrlUri != null && ctrlUri == requestedUri) {
+                // The clip you tapped is the same one playing in the background:
+                // continue it from where the background stopped.
                 pos = ctrl.currentPosition.coerceAtLeast(0L)
                 runCatching {
                     ctrl.stop()
@@ -318,6 +319,8 @@ fun PlayerScreen(
                 }
                 resumeBackgroundAudio = false
             }
+            // A different clip is in the background: leave it to the background-audio
+            // coordinator (it pauses it), and the tapped clip starts fresh below.
         }
         val existingUri = exo.currentMediaItem?.localConfiguration?.uri?.toString()
         if (exo.mediaItemCount > 0 &&
