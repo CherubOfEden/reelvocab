@@ -352,15 +352,13 @@ private fun LibrarySectionToggle(
     onSelect: (LibrarySection) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
-    ) {
+    Row(modifier = modifier) {
         LibrarySection.entries.forEach { section ->
             ReelUnderlineTab(
                 text = stringResource(section.labelRes),
                 selected = selected == section,
                 onClick = { onSelect(section) },
+                modifier = Modifier.weight(1f),
             )
         }
     }
