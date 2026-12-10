@@ -62,6 +62,7 @@ import app.reelvocab.core.designsystem.component.EmptyState
 import app.reelvocab.core.designsystem.component.ReelChip
 import app.reelvocab.core.designsystem.component.ReelInlineSearchField
 import app.reelvocab.core.designsystem.component.ReelScreenHeader
+import app.reelvocab.core.designsystem.component.ReelUnderlineTab
 import app.reelvocab.core.designsystem.component.ReelRule
 import app.reelvocab.core.designsystem.illustration.ReelIllustration
 import app.reelvocab.core.designsystem.theme.ReelTheme
@@ -174,65 +175,59 @@ fun LibraryScreen(
                 nowPlayingUri = nowPlayingUri,
             )
         } else {
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(
-                    start = ReelTheme.spacing.screenH,
-                    end = ReelTheme.spacing.screenH,
-                    top = ReelTheme.spacing.xl,
-                    bottom = ReelTheme.spacing.screenBottom,
-                ),
-                verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
-            ) {
-                item {
-                    ReelScreenHeader(
-                        title = stringResource(R.string.library_title),
-                        subtitle = stringResource(R.string.library_subtitle),
+            Column(modifier = Modifier.weight(1f)) {
+                ReelInlineSearchField(
+                    value = vaultSearch,
+                    onValueChange = { vaultSearch = it },
+                    placeholder = stringResource(R.string.library_search_placeholder),
+                    goDescription = stringResource(R.string.library_search_go),
+                    onGo = { keyboard?.hide() },
+                    modifier = Modifier.padding(
+                        start = ReelTheme.spacing.screenH,
+                        end = ReelTheme.spacing.screenH,
+                        top = ReelTheme.spacing.s,
+                    ),
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = ReelTheme.spacing.screenH),
+                    horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.xs),
+                ) {
+                    ReelUnderlineTab(
+                        text = stringResource(R.string.library_all),
+                        selected = state.category == null,
+                        onClick = { viewModel.setCategory(null) },
+                    )
+                    ReelUnderlineTab(
+                        text = stringResource(R.string.library_images),
+                        selected = state.category == VaultKind.Image,
+                        onClick = { viewModel.setCategory(VaultKind.Image) },
+                    )
+                    ReelUnderlineTab(
+                        text = stringResource(R.string.library_videos),
+                        selected = state.category == VaultKind.Video,
+                        onClick = { viewModel.setCategory(VaultKind.Video) },
+                    )
+                    ReelUnderlineTab(
+                        text = stringResource(R.string.library_audio),
+                        selected = state.category == VaultKind.Audio,
+                        onClick = { viewModel.setCategory(VaultKind.Audio) },
                     )
                 }
+                ReelRule()
 
-                item {
-                    ReelInlineSearchField(
-                        value = vaultSearch,
-                        onValueChange = { vaultSearch = it },
-                        placeholder = stringResource(R.string.library_search_placeholder),
-                        goDescription = stringResource(R.string.library_search_go),
-                        onGo = { keyboard?.hide() },
-                    )
-                }
-
-                stickyHeader(key = "library-categories") {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(colors.base)
-                            .padding(vertical = ReelTheme.spacing.xs)
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s),
-                    ) {
-                        ReelChip(
-                            text = stringResource(R.string.library_all),
-                            selected = state.category == null,
-                            onClick = { viewModel.setCategory(null) },
-                        )
-                        ReelChip(
-                            text = stringResource(R.string.library_images),
-                            selected = state.category == VaultKind.Image,
-                            onClick = { viewModel.setCategory(VaultKind.Image) },
-                        )
-                        ReelChip(
-                            text = stringResource(R.string.library_videos),
-                            selected = state.category == VaultKind.Video,
-                            onClick = { viewModel.setCategory(VaultKind.Video) },
-                        )
-                        ReelChip(
-                            text = stringResource(R.string.library_audio),
-                            selected = state.category == VaultKind.Audio,
-                            onClick = { viewModel.setCategory(VaultKind.Audio) },
-                        )
-                    }
-                }
-
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(
+                        start = ReelTheme.spacing.screenH,
+                        end = ReelTheme.spacing.screenH,
+                        top = ReelTheme.spacing.s,
+                        bottom = ReelTheme.spacing.screenBottom,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
+                ) {
                 if (state.loading) {
                     item {
                         Text(
@@ -299,6 +294,7 @@ fun LibraryScreen(
                     }
                 }
             }
+            }
 
         }
     }
@@ -356,31 +352,15 @@ private fun LibrarySectionToggle(
     onSelect: (LibrarySection) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = ReelTheme.colors
-    SingleChoiceSegmentedButtonRow(modifier = modifier) {
-        LibrarySection.entries.forEachIndexed { index, section ->
-            SegmentedButton(
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
+    ) {
+        LibrarySection.entries.forEach { section ->
+            ReelUnderlineTab(
+                text = stringResource(section.labelRes),
                 selected = selected == section,
                 onClick = { onSelect(section) },
-                shape = SegmentedButtonDefaults.itemShape(
-                    index = index,
-                    count = LibrarySection.entries.size,
-                ),
-                colors = SegmentedButtonDefaults.colors(
-                    activeContainerColor = colors.accent.copy(alpha = 0.16f),
-                    activeContentColor = colors.accent,
-                    activeBorderColor = colors.accent.copy(alpha = 0.5f),
-                    inactiveContainerColor = colors.elevated,
-                    inactiveContentColor = colors.textSecondary,
-                    inactiveBorderColor = colors.strokeSubtle,
-                ),
-                icon = {},
-                label = {
-                    Text(
-                        text = stringResource(section.labelRes),
-                        style = ReelTheme.type.bodyM,
-                    )
-                },
             )
         }
     }

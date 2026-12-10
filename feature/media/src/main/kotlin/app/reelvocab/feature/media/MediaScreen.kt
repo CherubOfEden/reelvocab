@@ -76,6 +76,7 @@ import app.reelvocab.core.designsystem.component.ReelChip
 import app.reelvocab.core.designsystem.component.ReelInlineSearchField
 import app.reelvocab.core.designsystem.component.ReelRule
 import app.reelvocab.core.designsystem.component.ReelScreenHeader
+import app.reelvocab.core.designsystem.component.ReelUnderlineTab
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.domain.model.MediaItem
 import app.reelvocab.core.domain.model.MediaKind
@@ -277,54 +278,59 @@ fun MediaScreen(
         }
     }
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = ReelTheme.spacing.screenH,
-            end = ReelTheme.spacing.screenH,
-            top = if (embedded) ReelTheme.spacing.s else ReelTheme.spacing.xl,
-            bottom = ReelTheme.spacing.screenBottom,
-        ),
-        verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s),
-    ) {
+    Column(modifier = modifier.fillMaxSize()) {
         if (!embedded) {
-            item {
-                ReelScreenHeader(
-                    title = stringResource(R.string.media_title),
-                    subtitle = stringResource(R.string.media_subtitle),
-                )
-            }
-        }
-
-        item {
-            ReelInlineSearchField(
-                value = mediaSearch,
-                onValueChange = { mediaSearch = it },
-                placeholder = stringResource(R.string.media_search_placeholder),
-                goDescription = stringResource(R.string.media_search_go),
-                onGo = { keyboard?.hide() },
+            ReelScreenHeader(
+                title = stringResource(R.string.media_title),
+                subtitle = stringResource(R.string.media_subtitle),
+                modifier = Modifier.padding(
+                    start = ReelTheme.spacing.screenH,
+                    end = ReelTheme.spacing.screenH,
+                    top = ReelTheme.spacing.xl,
+                ),
             )
         }
 
-        stickyHeader(key = "media-categories") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(colors.base)
-                    .padding(vertical = ReelTheme.spacing.xs)
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s),
-            ) {
-                MediaCategory.entries.forEach { category ->
-                    ReelChip(
-                        text = stringResource(category.labelRes),
-                        selected = state.category == category,
-                        onClick = { viewModel.setCategory(category) },
-                    )
-                }
+        ReelInlineSearchField(
+            value = mediaSearch,
+            onValueChange = { mediaSearch = it },
+            placeholder = stringResource(R.string.media_search_placeholder),
+            goDescription = stringResource(R.string.media_search_go),
+            onGo = { keyboard?.hide() },
+            modifier = Modifier.padding(
+                start = ReelTheme.spacing.screenH,
+                end = ReelTheme.spacing.screenH,
+                top = if (embedded) ReelTheme.spacing.s else ReelTheme.spacing.m,
+            ),
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = ReelTheme.spacing.screenH),
+            horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.xs),
+        ) {
+            MediaCategory.entries.forEach { category ->
+                ReelUnderlineTab(
+                    text = stringResource(category.labelRes),
+                    selected = state.category == category,
+                    onClick = { viewModel.setCategory(category) },
+                )
             }
         }
+        ReelRule()
 
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(
+                start = ReelTheme.spacing.screenH,
+                end = ReelTheme.spacing.screenH,
+                top = ReelTheme.spacing.s,
+                bottom = ReelTheme.spacing.screenBottom,
+            ),
+            verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s),
+        ) {
         if (access.visualPartial) {
             item {
                 Text(
@@ -436,6 +442,7 @@ fun MediaScreen(
                     style = ReelButtonStyle.Ghost,
                 )
             }
+        }
         }
     }
 
