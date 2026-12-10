@@ -52,6 +52,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.media3.common.Player
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -207,6 +208,25 @@ fun MainScaffold(
     val showMiniPlayer = currentRoute?.contains(PlayerRoute::class.qualifiedName ?: "") != true
     val pipActive by CaptureSessionService.runningFlow.collectAsStateWithLifecycle()
     val playbackController = rememberPlaybackController()
+    var nowPlayingUri by remember { mutableStateOf<String?>(null) }
+    DisposableEffect(playbackController) {
+        val ctrl = playbackController
+        if (ctrl == null) {
+            onDispose { }
+        } else {
+            fun update() {
+                nowPlayingUri = ctrl.currentMediaItem?.localConfiguration?.uri?.toString()
+            }
+            val listener = object : Player.Listener {
+                override fun onEvents(player: Player, events: Player.Events) {
+                    update()
+                }
+            }
+            ctrl.addListener(listener)
+            update()
+            onDispose { ctrl.removeListener(listener) }
+        }
+    }
     val motion = ReelTheme.motion
     val navEnter = if (motion.standardMs == 0) {
         EnterTransition.None
@@ -343,17 +363,13 @@ fun MainScaffold(
             composable<LibraryRoute> {
                 LibraryScreen(
                     onOpenDeck = { navController.navigateTab(ReelTab.Deck, currentRoute) },
-                    onPlay = { uri, title, kind ->
-                        navController.navigate(
-                            PlayerRoute(uri = uri, title = title, kind = kind),
-                        )
-                    },
                     onEdit = { uri, title, kind ->
                         navController.navigate(
                             EditorRoute(uri = uri, title = title, kind = kind),
                         )
                     },
                     onPlayMedia = { playerRoute -> navController.navigate(playerRoute) },
+                    nowPlayingUri = nowPlayingUri,
                 )
             }
 
@@ -378,6 +394,7 @@ fun MainScaffold(
                             EditorRoute(uri = uri, title = title, kind = kind),
                         )
                     },
+                    nowPlayingUri = nowPlayingUri,
                 )
             }
 

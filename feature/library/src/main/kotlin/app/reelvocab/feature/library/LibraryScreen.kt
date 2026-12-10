@@ -52,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,14 +60,18 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.reelvocab.core.designsystem.component.EmptyState
 import app.reelvocab.core.designsystem.component.ReelChip
+import app.reelvocab.core.designsystem.component.ReelInlineSearchField
 import app.reelvocab.core.designsystem.component.ReelScreenHeader
+import app.reelvocab.core.designsystem.component.ReelUnderlineTab
 import app.reelvocab.core.designsystem.component.ReelRule
 import app.reelvocab.core.designsystem.illustration.ReelIllustration
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.domain.model.VaultItem
 import app.reelvocab.core.domain.model.VaultKind
 import app.reelvocab.feature.media.MediaScreen
+import app.reelvocab.feature.media.PlaybackQueueStore
 import app.reelvocab.feature.media.PlayerRoute
+import app.reelvocab.feature.media.PlayerTrack
 import coil.ImageLoader
 import coil.compose.SubcomposeAsyncImage
 import coil.decode.VideoFrameDecoder
@@ -95,15 +100,17 @@ private enum class LibrarySection(val labelRes: Int) {
 @Composable
 fun LibraryScreen(
     onOpenDeck: () -> Unit,
-    onPlay: (uri: String, title: String, kind: String) -> Unit,
     onEdit: (uri: String, title: String, kind: String) -> Unit,
     onPlayMedia: (PlayerRoute) -> Unit,
     modifier: Modifier = Modifier,
+    nowPlayingUri: String? = null,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val colors = ReelTheme.colors
+    val keyboard = LocalSoftwareKeyboardController.current
     var section by rememberSaveable { mutableStateOf(LibrarySection.Vault) }
+    var vaultSearch by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var detailsFor by remember { mutableStateOf<VaultItem?>(null) }
@@ -141,6 +148,12 @@ fun LibraryScreen(
     } else {
         state.items.filter { it.kind == state.category }
     }
+    val filtered = if (vaultSearch.isBlank()) {
+        visible
+    } else {
+        val query = vaultSearch.trim()
+        visible.filter { it.title.contains(query, ignoreCase = true) }
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
         LibrarySectionToggle(
@@ -159,57 +172,62 @@ fun LibraryScreen(
                 onEdit = onEdit,
                 modifier = Modifier.weight(1f),
                 embedded = true,
+                nowPlayingUri = nowPlayingUri,
             )
         } else {
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(
-                    start = ReelTheme.spacing.screenH,
-                    end = ReelTheme.spacing.screenH,
-                    top = ReelTheme.spacing.xl,
-                    bottom = ReelTheme.spacing.screenBottom,
-                ),
-                verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
-            ) {
-                item {
-                    ReelScreenHeader(
-                        title = stringResource(R.string.library_title),
-                        subtitle = stringResource(R.string.library_subtitle),
+            Column(modifier = Modifier.weight(1f)) {
+                ReelInlineSearchField(
+                    value = vaultSearch,
+                    onValueChange = { vaultSearch = it },
+                    placeholder = stringResource(R.string.library_search_placeholder),
+                    goDescription = stringResource(R.string.library_search_go),
+                    onGo = { keyboard?.hide() },
+                    modifier = Modifier.padding(
+                        start = ReelTheme.spacing.screenH,
+                        end = ReelTheme.spacing.screenH,
+                        top = ReelTheme.spacing.s,
+                    ),
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = ReelTheme.spacing.screenH),
+                    horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.xs),
+                ) {
+                    ReelUnderlineTab(
+                        text = stringResource(R.string.library_all),
+                        selected = state.category == null,
+                        onClick = { viewModel.setCategory(null) },
+                    )
+                    ReelUnderlineTab(
+                        text = stringResource(R.string.library_images),
+                        selected = state.category == VaultKind.Image,
+                        onClick = { viewModel.setCategory(VaultKind.Image) },
+                    )
+                    ReelUnderlineTab(
+                        text = stringResource(R.string.library_videos),
+                        selected = state.category == VaultKind.Video,
+                        onClick = { viewModel.setCategory(VaultKind.Video) },
+                    )
+                    ReelUnderlineTab(
+                        text = stringResource(R.string.library_audio),
+                        selected = state.category == VaultKind.Audio,
+                        onClick = { viewModel.setCategory(VaultKind.Audio) },
                     )
                 }
+                ReelRule()
 
-                stickyHeader(key = "library-categories") {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(colors.base)
-                            .padding(vertical = ReelTheme.spacing.xs)
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s),
-                    ) {
-                        ReelChip(
-                            text = stringResource(R.string.library_all),
-                            selected = state.category == null,
-                            onClick = { viewModel.setCategory(null) },
-                        )
-                        ReelChip(
-                            text = stringResource(R.string.library_images),
-                            selected = state.category == VaultKind.Image,
-                            onClick = { viewModel.setCategory(VaultKind.Image) },
-                        )
-                        ReelChip(
-                            text = stringResource(R.string.library_videos),
-                            selected = state.category == VaultKind.Video,
-                            onClick = { viewModel.setCategory(VaultKind.Video) },
-                        )
-                        ReelChip(
-                            text = stringResource(R.string.library_audio),
-                            selected = state.category == VaultKind.Audio,
-                            onClick = { viewModel.setCategory(VaultKind.Audio) },
-                        )
-                    }
-                }
-
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(
+                        start = ReelTheme.spacing.screenH,
+                        end = ReelTheme.spacing.screenH,
+                        top = ReelTheme.spacing.s,
+                        bottom = ReelTheme.spacing.screenBottom,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
+                ) {
                 if (state.loading) {
                     item {
                         Text(
@@ -228,13 +246,40 @@ fun LibraryScreen(
                             illustration = ReelIllustration.Ticket,
                         )
                     }
+                } else if (filtered.isEmpty()) {
+                    item {
+                        Text(
+                            text = stringResource(R.string.library_search_no_matches),
+                            style = ReelTheme.type.bodyM,
+                            color = colors.textSecondary,
+                        )
+                    }
                 } else {
-                    items(visible, key = { it.id }) { item ->
+                    items(filtered, key = { it.id }) { item ->
                         VaultRow(
                             item = item,
                             imageLoader = imageLoader,
+                            nowPlayingUri = nowPlayingUri,
                             onPlay = {
-                                onPlay(item.uri, item.title, item.kind.playerKind())
+                                val sameKind = visible.filter { it.kind == item.kind }
+                                val index = sameKind.indexOfFirst { it.id == item.id }
+                                    .coerceAtLeast(0)
+                                val tracks = sameKind.map { candidate ->
+                                    PlayerTrack(
+                                        uri = candidate.uri,
+                                        title = candidate.title,
+                                        kind = candidate.kind.playerKind(),
+                                    )
+                                }
+                                PlaybackQueueStore.remember(item.uri, tracks, index)
+                                onPlayMedia(
+                                    PlayerRoute(
+                                        uri = item.uri,
+                                        title = item.title,
+                                        kind = item.kind.playerKind(),
+                                        index = index,
+                                    ),
+                                )
                             },
                             onDetails = { detailsFor = item },
                             onEdit = {
@@ -248,6 +293,7 @@ fun LibraryScreen(
                         )
                     }
                 }
+            }
             }
 
         }
@@ -306,31 +352,13 @@ private fun LibrarySectionToggle(
     onSelect: (LibrarySection) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = ReelTheme.colors
-    SingleChoiceSegmentedButtonRow(modifier = modifier) {
-        LibrarySection.entries.forEachIndexed { index, section ->
-            SegmentedButton(
+    Row(modifier = modifier) {
+        LibrarySection.entries.forEach { section ->
+            ReelUnderlineTab(
+                text = stringResource(section.labelRes),
                 selected = selected == section,
                 onClick = { onSelect(section) },
-                shape = SegmentedButtonDefaults.itemShape(
-                    index = index,
-                    count = LibrarySection.entries.size,
-                ),
-                colors = SegmentedButtonDefaults.colors(
-                    activeContainerColor = colors.accent.copy(alpha = 0.16f),
-                    activeContentColor = colors.accent,
-                    activeBorderColor = colors.accent.copy(alpha = 0.5f),
-                    inactiveContainerColor = colors.elevated,
-                    inactiveContentColor = colors.textSecondary,
-                    inactiveBorderColor = colors.strokeSubtle,
-                ),
-                icon = {},
-                label = {
-                    Text(
-                        text = stringResource(section.labelRes),
-                        style = ReelTheme.type.bodyM,
-                    )
-                },
+                modifier = Modifier.weight(1f),
             )
         }
     }
@@ -340,6 +368,7 @@ private fun LibrarySectionToggle(
 private fun VaultRow(
     item: VaultItem,
     imageLoader: ImageLoader,
+    nowPlayingUri: String?,
     onPlay: () -> Unit,
     onDetails: () -> Unit,
     onEdit: () -> Unit,
@@ -361,18 +390,42 @@ private fun VaultRow(
                 modifier = Modifier.size(72.dp),
             )
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = item.title,
-                    style = ReelTheme.type.bodyL,
-                    color = colors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (nowPlayingUri != null && item.uri == nowPlayingUri) {
+                        Icon(
+                            imageVector = ReelIcons.AudioLines,
+                            contentDescription = stringResource(R.string.library_now_playing),
+                            tint = colors.accent,
+                            modifier = Modifier
+                                .padding(end = ReelTheme.spacing.xxs)
+                                .size(16.dp),
+                        )
+                    }
+                    Text(
+                        text = item.title,
+                        style = ReelTheme.type.bodyL,
+                        color = if (nowPlayingUri != null && item.uri == nowPlayingUri) {
+                            colors.accent
+                        } else {
+                            colors.textPrimary
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Spacer(Modifier.height(ReelTheme.spacing.xxs))
                 Text(
-                    text = "${item.kind.label()} · ${item.createdLabel()}",
+                    text = if (nowPlayingUri != null && item.uri == nowPlayingUri) {
+                        stringResource(R.string.library_now_playing)
+                    } else {
+                        "${item.kind.label()} · ${item.createdLabel()}"
+                    },
                     style = ReelTheme.type.label,
-                    color = colors.textTertiary,
+                    color = if (nowPlayingUri != null && item.uri == nowPlayingUri) {
+                        colors.accent
+                    } else {
+                        colors.textTertiary
+                    },
                 )
             }
             Box {
