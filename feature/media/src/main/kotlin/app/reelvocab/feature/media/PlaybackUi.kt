@@ -5,11 +5,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -41,6 +41,9 @@ import app.reelvocab.core.designsystem.theme.ReelTheme
 import kotlinx.coroutines.delay
 
 internal const val KEY_MEDIA_KIND = "media_kind"
+
+private const val QUEUE_ROW_HEIGHT_DP = 52
+private const val MAX_QUEUE_ROWS = 6
 
 @Composable
 fun rememberPlaybackController(enabled: Boolean = true): MediaController? {
@@ -81,11 +84,26 @@ fun MediaMiniPlayer(
     var position by remember(controller) { mutableLongStateOf(0L) }
     var duration by remember(controller) { mutableLongStateOf(0L) }
     var currentIndex by remember(controller) { mutableIntStateOf(0) }
+    var queueTitles by remember(controller) { mutableStateOf<List<String>>(emptyList()) }
     var expanded by remember { mutableStateOf(false) }
     var queueSearch by rememberSaveable { mutableStateOf("") }
     val colors = ReelTheme.colors
     val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
+
+    fun buildTitles(player: Player): List<String> {
+        val out = ArrayList<String>(player.mediaItemCount)
+        for (i in 0 until player.mediaItemCount) {
+            val media = player.getMediaItemAt(i)
+            val text = media.mediaMetadata.title?.toString().orEmpty()
+            out.add(
+                text.ifBlank {
+                    media.localConfiguration?.uri?.toString()?.substringAfterLast('/').orEmpty()
+                },
+            )
+        }
+        return out
+    }
 
     DisposableEffect(controller) {
         if (controller == null) {
@@ -106,6 +124,7 @@ fun MediaMiniPlayer(
             duration = controller.duration.coerceAtLeast(0L)
             position = controller.currentPosition.coerceAtLeast(0L)
             currentIndex = controller.currentMediaItemIndex
+            queueTitles = buildTitles(controller)
             onDispose { controller.removeListener(listener) }
         }
     }
@@ -117,6 +136,9 @@ fun MediaMiniPlayer(
             duration = player.duration.coerceAtLeast(0L)
             playing = player.isPlaying
             currentIndex = player.currentMediaItemIndex
+            if (player.mediaItemCount != queueTitles.size) {
+                queueTitles = buildTitles(player)
+            }
             delay(500L)
         }
     }
@@ -130,14 +152,6 @@ fun MediaMiniPlayer(
         (position.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
     } else {
         0f
-    }
-
-    fun titleAt(index: Int): String {
-        val media = controller?.getMediaItemAt(index) ?: return ""
-        val text = media.mediaMetadata.title?.toString().orEmpty()
-        return text.ifBlank {
-            media.localConfiguration?.uri?.toString()?.substringAfterLast('/').orEmpty()
-        }
     }
 
     fun extractQueue(): List<PlayerTrack> {
@@ -167,10 +181,12 @@ fun MediaMiniPlayer(
             .background(colors.surface),
     ) {
         if (expanded) {
-            val count = controller?.mediaItemCount ?: 0
+            val titles = queueTitles
             val query = queueSearch.trim()
-            val matches = (0 until count).filter { i ->
-                query.isEmpty() || titleAt(i).contains(query, ignoreCase = true)
+            val matches = if (query.isEmpty()) {
+                titles.indices.toList()
+            } else {
+                titles.indices.filter { titles[it].contains(query, ignoreCase = true) }
             }
             Row(
                 modifier = Modifier
@@ -201,25 +217,27 @@ fun MediaMiniPlayer(
                     )
                 }
             }
-            Column(
+            val rows = titles.size.coerceIn(1, MAX_QUEUE_ROWS)
+            LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 320.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .height((rows * QUEUE_ROW_HEIGHT_DP).dp),
             ) {
                 if (matches.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.media_queue_no_matches),
-                        style = ReelTheme.type.bodyM,
-                        color = colors.textSecondary,
-                        modifier = Modifier.padding(
-                            horizontal = ReelTheme.spacing.m,
-                            vertical = ReelTheme.spacing.s,
-                        ),
-                    )
+                    item {
+                        Text(
+                            text = stringResource(R.string.media_queue_no_matches),
+                            style = ReelTheme.type.bodyM,
+                            color = colors.textSecondary,
+                            modifier = Modifier.padding(
+                                horizontal = ReelTheme.spacing.m,
+                                vertical = ReelTheme.spacing.s,
+                            ),
+                        )
+                    }
                 }
-                for (i in matches) {
-                    val label = titleAt(i)
+                items(matches, key = { it }) { i ->
+                    val label = titles.getOrElse(i) { "" }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
