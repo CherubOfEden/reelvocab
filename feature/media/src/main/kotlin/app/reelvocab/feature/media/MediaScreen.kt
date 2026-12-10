@@ -113,6 +113,7 @@ fun MediaScreen(
     onEdit: (uri: String, title: String, kind: String) -> Unit,
     modifier: Modifier = Modifier,
     embedded: Boolean = false,
+    nowPlayingUri: String? = null,
     viewModel: MediaViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -364,6 +365,7 @@ fun MediaScreen(
                 MediaRow(
                     item = item,
                     queue = queue,
+                    nowPlayingUri = nowPlayingUri,
                     onPlay = onPlay,
                     onDetails = { detailsFor = item },
                     onEdit = {
@@ -502,6 +504,7 @@ private fun MediaPermissionCard(
 private fun MediaRow(
     item: MediaItem,
     queue: List<PlayerTrack>,
+    nowPlayingUri: String?,
     onPlay: (PlayerRoute) -> Unit,
     onDetails: () -> Unit,
     onEdit: () -> Unit,
@@ -536,18 +539,42 @@ private fun MediaRow(
         ) {
             MediaThumbnail(item = item)
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = item.title,
-                    style = ReelTheme.type.bodyL,
-                    color = colors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (nowPlayingUri != null && item.uri == nowPlayingUri) {
+                        Icon(
+                            imageVector = ReelIcons.AudioLines,
+                            contentDescription = stringResource(R.string.media_now_playing),
+                            tint = colors.accent,
+                            modifier = Modifier
+                                .padding(end = ReelTheme.spacing.xxs)
+                                .size(16.dp),
+                        )
+                    }
+                    Text(
+                        text = item.title,
+                        style = ReelTheme.type.bodyL,
+                        color = if (nowPlayingUri != null && item.uri == nowPlayingUri) {
+                            colors.accent
+                        } else {
+                            colors.textPrimary
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Spacer(Modifier.height(ReelTheme.spacing.xxs))
                 Text(
-                    text = mediaSubtitle(item),
+                    text = if (nowPlayingUri != null && item.uri == nowPlayingUri) {
+                        stringResource(R.string.media_now_playing)
+                    } else {
+                        mediaSubtitle(item)
+                    },
                     style = ReelTheme.type.caption,
-                    color = colors.textTertiary,
+                    color = if (nowPlayingUri != null && item.uri == nowPlayingUri) {
+                        colors.accent
+                    } else {
+                        colors.textTertiary
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

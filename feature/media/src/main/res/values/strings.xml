@@ -56,6 +56,7 @@
     <string name="media_queue_search">Search queue</string>
     <string name="media_search_go">Search</string>
     <string name="media_queue_no_matches">No matches in the queue.</string>
+    <string name="media_now_playing">Now playing</string>
     <string name="media_controls_lock">Lock screen</string>
     <string name="media_unlock">Tap to unlock</string>
     <string name="media_controls_forward">Forward %1$d seconds</string>

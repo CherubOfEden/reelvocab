@@ -100,6 +100,7 @@ fun LibraryScreen(
     onEdit: (uri: String, title: String, kind: String) -> Unit,
     onPlayMedia: (PlayerRoute) -> Unit,
     modifier: Modifier = Modifier,
+    nowPlayingUri: String? = null,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -160,6 +161,7 @@ fun LibraryScreen(
                 onEdit = onEdit,
                 modifier = Modifier.weight(1f),
                 embedded = true,
+                nowPlayingUri = nowPlayingUri,
             )
         } else {
             LazyColumn(
@@ -234,6 +236,7 @@ fun LibraryScreen(
                         VaultRow(
                             item = item,
                             imageLoader = imageLoader,
+                            nowPlayingUri = nowPlayingUri,
                             onPlay = {
                                 val sameKind = visible.filter { it.kind == item.kind }
                                 val index = sameKind.indexOfFirst { it.id == item.id }
@@ -359,6 +362,7 @@ private fun LibrarySectionToggle(
 private fun VaultRow(
     item: VaultItem,
     imageLoader: ImageLoader,
+    nowPlayingUri: String?,
     onPlay: () -> Unit,
     onDetails: () -> Unit,
     onEdit: () -> Unit,
@@ -380,18 +384,42 @@ private fun VaultRow(
                 modifier = Modifier.size(72.dp),
             )
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = item.title,
-                    style = ReelTheme.type.bodyL,
-                    color = colors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (nowPlayingUri != null && item.uri == nowPlayingUri) {
+                        Icon(
+                            imageVector = ReelIcons.AudioLines,
+                            contentDescription = stringResource(R.string.library_now_playing),
+                            tint = colors.accent,
+                            modifier = Modifier
+                                .padding(end = ReelTheme.spacing.xxs)
+                                .size(16.dp),
+                        )
+                    }
+                    Text(
+                        text = item.title,
+                        style = ReelTheme.type.bodyL,
+                        color = if (nowPlayingUri != null && item.uri == nowPlayingUri) {
+                            colors.accent
+                        } else {
+                            colors.textPrimary
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Spacer(Modifier.height(ReelTheme.spacing.xxs))
                 Text(
-                    text = "${item.kind.label()} · ${item.createdLabel()}",
+                    text = if (nowPlayingUri != null && item.uri == nowPlayingUri) {
+                        stringResource(R.string.library_now_playing)
+                    } else {
+                        "${item.kind.label()} · ${item.createdLabel()}"
+                    },
                     style = ReelTheme.type.label,
-                    color = colors.textTertiary,
+                    color = if (nowPlayingUri != null && item.uri == nowPlayingUri) {
+                        colors.accent
+                    } else {
+                        colors.textTertiary
+                    },
                 )
             }
             Box {
