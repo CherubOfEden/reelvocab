@@ -486,6 +486,22 @@ fun PlayerScreen(
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                if (exo is ExoPlayer &&
+                    reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO &&
+                    exo.repeatMode == Player.REPEAT_MODE_OFF
+                ) {
+                    val finished = exo.previousMediaItemIndex
+                    if (finished >= 0) {
+                        exo.pause()
+                        exo.seekTo(finished, 0L)
+                        exo.playWhenReady = false
+                        currentTitle = tracks.getOrNull(finished)?.title ?: route.title
+                        currentUri = tracks.getOrNull(finished)?.uri ?: route.uri
+                        positionMs = 0L
+                        refreshPlayerState()
+                        return
+                    }
+                }
                 val index = exo?.currentMediaItemIndex ?: return
                 currentTitle = tracks.getOrNull(index)?.title ?: route.title
                 currentUri = tracks.getOrNull(index)?.uri ?: route.uri

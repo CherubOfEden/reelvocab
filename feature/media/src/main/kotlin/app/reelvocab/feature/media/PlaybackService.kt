@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -27,6 +29,25 @@ class PlaybackService : MediaSessionService() {
             )
             .setHandleAudioBecomingNoisy(true)
             .build()
+        player.pauseAtEndOfMediaItems = true
+        player.addListener(object : Player.Listener {
+            private var reverting = false
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                if (reverting) return
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO &&
+                    player.repeatMode == Player.REPEAT_MODE_OFF
+                ) {
+                    val finished = player.previousMediaItemIndex
+                    if (finished >= 0) {
+                        reverting = true
+                        player.pause()
+                        player.seekTo(finished, 0L)
+                        player.playWhenReady = false
+                        reverting = false
+                    }
+                }
+            }
+        })
         mediaSession = MediaSession.Builder(this, player)
             .setSessionActivity(openAppIntent())
             .build()

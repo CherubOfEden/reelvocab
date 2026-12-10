@@ -249,7 +249,15 @@ fun MediaMiniPlayer(
             IconButton(
                 onClick = {
                     val player = controller ?: return@IconButton
-                    if (player.isPlaying) player.pause() else player.play()
+                    if (player.isPlaying) {
+                        player.pause()
+                    } else {
+                        val dur = player.duration
+                        val atEnd = player.playbackState == Player.STATE_ENDED ||
+                            (dur > 0L && player.currentPosition >= dur - 300L)
+                        if (atEnd) player.seekTo(player.currentMediaItemIndex, 0L)
+                        player.play()
+                    }
                 },
             ) {
                 Icon(
