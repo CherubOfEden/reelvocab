@@ -107,7 +107,6 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.ui.PlayerView
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.feature.capture.InAppCapture
@@ -181,15 +180,7 @@ fun PlayerScreen(
 
     val audioController = rememberPlaybackController(enabled = kind != PlayerKind.Image)
     val videoPlayer = remember(route.uri, kind) {
-        if (kind == PlayerKind.Video) {
-            ExoPlayer.Builder(context).build().apply {
-                // Land rewind seeks on the nearest keyframe so playback resumes quickly
-                // (less silence between steps) instead of decoding from the previous sync.
-                setSeekParameters(SeekParameters.CLOSEST_SYNC)
-            }
-        } else {
-            null
-        }
+        if (kind == PlayerKind.Video) ExoPlayer.Builder(context).build() else null
     }
     val player: Player? = if (kind == PlayerKind.Audio) audioController else videoPlayer
     val audioCtrlState = rememberUpdatedState(audioController)
