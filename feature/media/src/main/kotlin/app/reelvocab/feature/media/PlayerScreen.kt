@@ -321,6 +321,9 @@ fun PlayerScreen(
         mutableFloatStateOf(PlayerPreferences.slowMotionSpeed(context))
     }
     var showSlowMotionDialog by remember { mutableStateOf(false) }
+    var repeatMode by remember(context) {
+        mutableIntStateOf(PlayerPreferences.repeatMode(context))
+    }
     var rewindHeld by remember { mutableStateOf(false) }
     var skipFeedback by remember { mutableStateOf<SkipFeedback?>(null) }
     val skipAccumulator = remember { SkipAccumulator() }
@@ -468,6 +471,13 @@ fun PlayerScreen(
         }
     }
 
+    LaunchedEffect(player, videoPlayer, repeatMode) {
+        player?.repeatMode = repeatMode
+        if (videoPlayer != null && videoPlayer !== player) {
+            videoPlayer.repeatMode = repeatMode
+        }
+    }
+
     DisposableEffect(player, tracks) {
         val exo = player
         val listener = object : Player.Listener {
@@ -501,6 +511,14 @@ fun PlayerScreen(
                         refreshPlayerState()
                         return
                     }
+                }
+                if (exo is ExoPlayer &&
+                    reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO &&
+                    exo.repeatMode != Player.REPEAT_MODE_OFF &&
+                    !PlayerPreferences.autoPlay(context)
+                ) {
+                    exo.pause()
+                    exo.playWhenReady = false
                 }
                 val index = exo?.currentMediaItemIndex ?: return
                 currentTitle = tracks.getOrNull(index)?.title ?: route.title
@@ -817,7 +835,7 @@ fun PlayerScreen(
                             }
                             PlayerMenu(
                                 expanded = menuOpen,
-                                player = exo,
+                                repeatMode = repeatMode,
                                 orientation = orientation,
                                 skipSeconds = skipSeconds,
                                 autoPlay = autoPlay,
@@ -829,6 +847,12 @@ fun PlayerScreen(
                                     PlayerPreferences.setAutoPlay(context, autoPlay)
                                 },
                                 onDismiss = { menuOpen = false },
+                                onRepeatMode = { mode ->
+                                    repeatMode = mode
+                                    PlayerPreferences.setRepeatMode(context, mode)
+                                    exo.repeatMode = mode
+                                    menuOpen = false
+                                },
                                 onOrientation = { requested ->
                                     orientation = requested
                                     activity?.requestedOrientation = requested
@@ -1403,7 +1427,7 @@ private fun ControlButton(
 @Composable
 private fun PlayerMenu(
     expanded: Boolean,
-    player: Player,
+    repeatMode: Int,
     orientation: Int,
     skipSeconds: Int,
     autoPlay: Boolean,
@@ -1411,6 +1435,7 @@ private fun PlayerMenu(
     slowMotionSpeed: Float,
     backgroundPlay: Boolean,
     onDismiss: () -> Unit,
+    onRepeatMode: (Int) -> Unit,
     onOrientation: (Int) -> Unit,
     onSkipDuration: () -> Unit,
     onFastForwardSpeed: () -> Unit,
@@ -1425,30 +1450,18 @@ private fun PlayerMenu(
     ) {
         RepeatOption(
             label = stringResource(R.string.media_menu_repeat_off),
-            selected = player.repeatMode == Player.REPEAT_MODE_OFF,
-            onClick = {
-                player.repeatMode = Player.REPEAT_MODE_OFF
-                setPauseAtEnd(player, true)
-                onDismiss()
-            },
+            selected = repeatMode == Player.REPEAT_MODE_OFF,
+            onClick = { onRepeatMode(Player.REPEAT_MODE_OFF) },
         )
         RepeatOption(
             label = stringResource(R.string.media_menu_repeat_one),
-            selected = player.repeatMode == Player.REPEAT_MODE_ONE,
-            onClick = {
-                player.repeatMode = Player.REPEAT_MODE_ONE
-                setPauseAtEnd(player, false)
-                onDismiss()
-            },
+            selected = repeatMode == Player.REPEAT_MODE_ONE,
+            onClick = { onRepeatMode(Player.REPEAT_MODE_ONE) },
         )
         RepeatOption(
             label = stringResource(R.string.media_menu_repeat_all),
-            selected = player.repeatMode == Player.REPEAT_MODE_ALL,
-            onClick = {
-                player.repeatMode = Player.REPEAT_MODE_ALL
-                setPauseAtEnd(player, false)
-                onDismiss()
-            },
+            selected = repeatMode == Player.REPEAT_MODE_ALL,
+            onClick = { onRepeatMode(Player.REPEAT_MODE_ALL) },
         )
         RotationOption(
             label = stringResource(R.string.media_menu_portrait),
@@ -1623,11 +1636,6 @@ private fun audioWaveform(seed: Int): FloatArray {
         val wave = abs(sin((index * 0.62f) + (seed % 19)))
         (0.16f + wave.toFloat() * 0.58f + noise * 0.26f).coerceIn(0.08f, 1f)
     }
-}
-
-@androidx.annotation.OptIn(UnstableApi::class)
-private fun setPauseAtEnd(player: Player, enabled: Boolean) {
-    if (player is ExoPlayer) player.pauseAtEndOfMediaItems = enabled
 }
 
 private fun formatTimestamp(positionMs: Long): String {

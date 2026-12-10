@@ -48,6 +48,13 @@ class PlaybackService : MediaSessionService() {
                         reverting = false
                     }
                 }
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO &&
+                    player.repeatMode != Player.REPEAT_MODE_OFF &&
+                    !PlayerPreferences.autoPlay(this@PlaybackService)
+                ) {
+                    player.pause()
+                    player.playWhenReady = false
+                }
             }
         })
         mediaSession = MediaSession.Builder(this, player)
