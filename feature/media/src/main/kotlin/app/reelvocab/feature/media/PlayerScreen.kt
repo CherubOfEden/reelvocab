@@ -159,10 +159,9 @@ fun PlayerScreen(
     val playable = kind == PlayerKind.Video || kind == PlayerKind.Audio
     val isVideo = kind == PlayerKind.Video
 
-    val tracks = remember(route.uri, route.queue) {
-        if (route.queue.isNotEmpty()) {
-            route.queue
-        } else {
+    val storedQueue = remember(route.uri, route.queue) { PlaybackQueueStore.queueFor(route.uri) }
+    val tracks: List<PlayerTrack> = remember(route.uri, route.queue, storedQueue) {
+        storedQueue ?: route.queue.ifEmpty {
             listOf(
                 PlayerTrack(
                     uri = route.uri,
@@ -173,8 +172,13 @@ fun PlayerScreen(
             )
         }
     }
-    val startIndex = remember(route.index, tracks) {
-        route.index.coerceIn(0, tracks.lastIndex.coerceAtLeast(0))
+    val startIndex = remember(route.uri, route.index, storedQueue, tracks) {
+        val raw = if (storedQueue != null) {
+            PlaybackQueueStore.indexFor(route.uri)
+        } else {
+            route.index
+        }
+        raw.coerceIn(0, tracks.lastIndex.coerceAtLeast(0))
     }
     var resumeBackgroundAudio by remember { mutableStateOf(false) }
 

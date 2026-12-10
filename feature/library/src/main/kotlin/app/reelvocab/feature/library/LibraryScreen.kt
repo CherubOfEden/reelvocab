@@ -66,6 +66,7 @@ import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.domain.model.VaultItem
 import app.reelvocab.core.domain.model.VaultKind
 import app.reelvocab.feature.media.MediaScreen
+import app.reelvocab.feature.media.PlaybackQueueStore
 import app.reelvocab.feature.media.PlayerRoute
 import app.reelvocab.feature.media.PlayerTrack
 import coil.ImageLoader
@@ -237,18 +238,19 @@ fun LibraryScreen(
                                 val sameKind = visible.filter { it.kind == item.kind }
                                 val index = sameKind.indexOfFirst { it.id == item.id }
                                     .coerceAtLeast(0)
+                                val tracks = sameKind.map { candidate ->
+                                    PlayerTrack(
+                                        uri = candidate.uri,
+                                        title = candidate.title,
+                                        kind = candidate.kind.playerKind(),
+                                    )
+                                }
+                                PlaybackQueueStore.remember(item.uri, tracks, index)
                                 onPlayMedia(
                                     PlayerRoute(
                                         uri = item.uri,
                                         title = item.title,
                                         kind = item.kind.playerKind(),
-                                        queue = sameKind.map { candidate ->
-                                            PlayerTrack(
-                                                uri = candidate.uri,
-                                                title = candidate.title,
-                                                kind = candidate.kind.playerKind(),
-                                            )
-                                        },
                                         index = index,
                                     ),
                                 )

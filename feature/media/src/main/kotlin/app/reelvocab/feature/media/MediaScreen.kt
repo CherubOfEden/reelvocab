@@ -515,13 +515,13 @@ private fun MediaRow(
     val itemIndex = itemQueue.indexOfFirst { it.uri == item.uri }.coerceAtLeast(0)
     Column(
         modifier = Modifier.clickable {
+            PlaybackQueueStore.remember(item.uri, itemQueue, itemIndex)
             onPlay(
                 PlayerRoute(
                     uri = item.uri,
                     title = item.title,
                     kind = playableKind,
                     mimeType = mimeType,
-                    queue = itemQueue,
                     index = itemIndex,
                 ),
             )

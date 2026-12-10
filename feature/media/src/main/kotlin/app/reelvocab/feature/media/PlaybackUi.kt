@@ -247,12 +247,12 @@ fun MediaMiniPlayer(
                     .clickable {
                         val queue = extractQueue()
                         if (queue.isNotEmpty()) {
+                            PlaybackQueueStore.remember(uri, queue, currentIndex)
                             onOpen(
                                 PlayerRoute(
                                     uri = uri,
                                     title = title,
                                     kind = kind,
-                                    queue = queue,
                                     index = currentIndex,
                                 ),
                             )
