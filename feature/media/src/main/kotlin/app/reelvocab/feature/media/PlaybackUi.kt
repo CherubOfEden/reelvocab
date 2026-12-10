@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +34,7 @@ import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
+import app.reelvocab.core.designsystem.component.ReelSearchField
 import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import kotlinx.coroutines.delay
@@ -79,6 +81,8 @@ fun MediaMiniPlayer(
     var duration by remember(controller) { mutableLongStateOf(0L) }
     var currentIndex by remember(controller) { mutableIntStateOf(0) }
     var expanded by remember { mutableStateOf(false) }
+    var queueSearch by rememberSaveable { mutableStateOf("") }
+    var queueFilter by rememberSaveable { mutableStateOf("") }
     val colors = ReelTheme.colors
     val context = LocalContext.current
 
@@ -163,6 +167,10 @@ fun MediaMiniPlayer(
     ) {
         if (expanded) {
             val count = controller?.mediaItemCount ?: 0
+            val query = queueFilter.trim()
+            val matches = (0 until count).filter { i ->
+                query.isEmpty() || titleAt(i).contains(query, ignoreCase = true)
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -173,8 +181,27 @@ fun MediaMiniPlayer(
                     text = stringResource(R.string.media_queue_title),
                     style = ReelTheme.type.bodyM,
                     color = colors.textSecondary,
-                    modifier = Modifier.weight(1f),
                 )
+                ReelSearchField(
+                    value = queueSearch,
+                    onValueChange = {
+                        queueSearch = it
+                        if (it.isEmpty()) queueFilter = ""
+                    },
+                    placeholder = stringResource(R.string.media_queue_search),
+                    clearDescription = stringResource(R.string.media_search_clear),
+                    onSearch = { queueFilter = queueSearch.trim() },
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = ReelTheme.spacing.s),
+                )
+                IconButton(onClick = { queueFilter = queueSearch.trim() }) {
+                    Icon(
+                        imageVector = ReelIcons.ChevronRight,
+                        contentDescription = stringResource(R.string.media_search_go),
+                        tint = colors.textPrimary,
+                    )
+                }
                 IconButton(onClick = { expanded = false }) {
                     Icon(
                         imageVector = ReelIcons.X,
@@ -189,7 +216,18 @@ fun MediaMiniPlayer(
                     .heightIn(max = 320.dp)
                     .verticalScroll(rememberScrollState()),
             ) {
-                for (i in 0 until count) {
+                if (matches.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.media_queue_no_matches),
+                        style = ReelTheme.type.bodyM,
+                        color = colors.textSecondary,
+                        modifier = Modifier.padding(
+                            horizontal = ReelTheme.spacing.m,
+                            vertical = ReelTheme.spacing.s,
+                        ),
+                    )
+                }
+                for (i in matches) {
                     val label = titleAt(i)
                     Row(
                         modifier = Modifier
