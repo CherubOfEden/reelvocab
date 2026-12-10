@@ -5,8 +5,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -15,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,6 +75,8 @@ fun MediaMiniPlayer(
     var playing by remember(controller) { mutableStateOf(false) }
     var position by remember(controller) { mutableLongStateOf(0L) }
     var duration by remember(controller) { mutableLongStateOf(0L) }
+    var currentIndex by remember(controller) { mutableIntStateOf(0) }
+    var expanded by remember { mutableStateOf(false) }
     val colors = ReelTheme.colors
 
     DisposableEffect(controller) {
@@ -83,6 +89,7 @@ fun MediaMiniPlayer(
                     playing = player.isPlaying
                     duration = player.duration.coerceAtLeast(0L)
                     position = player.currentPosition.coerceAtLeast(0L)
+                    currentIndex = player.currentMediaItemIndex
                 }
             }
             controller.addListener(listener)
@@ -90,6 +97,7 @@ fun MediaMiniPlayer(
             playing = controller.isPlaying
             duration = controller.duration.coerceAtLeast(0L)
             position = controller.currentPosition.coerceAtLeast(0L)
+            currentIndex = controller.currentMediaItemIndex
             onDispose { controller.removeListener(listener) }
         }
     }
@@ -100,6 +108,7 @@ fun MediaMiniPlayer(
             position = player.currentPosition.coerceAtLeast(0L)
             duration = player.duration.coerceAtLeast(0L)
             playing = player.isPlaying
+            currentIndex = player.currentMediaItemIndex
             delay(500L)
         }
     }
@@ -114,24 +123,100 @@ fun MediaMiniPlayer(
         0f
     }
 
+    fun titleAt(index: Int): String {
+        val media = controller?.getMediaItemAt(index) ?: return ""
+        val text = media.mediaMetadata.title?.toString().orEmpty()
+        return text.ifBlank {
+            media.localConfiguration?.uri?.toString()?.substringAfterLast('/').orEmpty()
+        }
+    }
+
+    fun playAt(index: Int) {
+        val player = controller ?: return
+        if (index !in 0 until player.mediaItemCount) return
+        player.seekTo(index, 0L)
+        player.play()
+        expanded = false
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(colors.surface)
-            .clickable {
-                onOpen(PlayerRoute(uri = uri, title = title, kind = "audio"))
-            }
-            .padding(horizontal = ReelTheme.spacing.m, vertical = ReelTheme.spacing.xs),
+            .background(colors.surface),
     ) {
+        if (expanded) {
+            val count = controller?.mediaItemCount ?: 0
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = ReelTheme.spacing.m, end = ReelTheme.spacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.media_queue_title),
+                    style = ReelTheme.type.bodyM,
+                    color = colors.textSecondary,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = { expanded = false }) {
+                    Icon(
+                        imageVector = ReelIcons.X,
+                        contentDescription = stringResource(R.string.media_close),
+                        tint = colors.textSecondary,
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 320.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                for (i in 0 until count) {
+                    val label = titleAt(i)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { playAt(i) }
+                            .padding(
+                                horizontal = ReelTheme.spacing.m,
+                                vertical = ReelTheme.spacing.s,
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = if (i == currentIndex) ReelIcons.Pause else ReelIcons.Music,
+                            contentDescription = null,
+                            tint = if (i == currentIndex) colors.accent else colors.textSecondary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = label,
+                            style = ReelTheme.type.bodyM,
+                            color = if (i == currentIndex) colors.accent else colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = ReelTheme.spacing.s),
+                        )
+                    }
+                }
+            }
+        }
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = ReelTheme.spacing.s, vertical = ReelTheme.spacing.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 imageVector = ReelIcons.Music,
                 contentDescription = null,
                 tint = colors.accent,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier
+                    .size(22.dp)
+                    .padding(start = ReelTheme.spacing.xs),
             )
             Text(
                 text = title,
@@ -141,8 +226,26 @@ fun MediaMiniPlayer(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = ReelTheme.spacing.s),
+                    .padding(horizontal = ReelTheme.spacing.s)
+                    .clickable {
+                        onOpen(PlayerRoute(uri = uri, title = title, kind = "audio"))
+                    },
             )
+            IconButton(
+                onClick = {
+                    val player = controller ?: return@IconButton
+                    if (player.hasPreviousMediaItem()) {
+                        player.seekTo(player.currentMediaItemIndex - 1, 0L)
+                        player.play()
+                    }
+                },
+            ) {
+                Icon(
+                    imageVector = ReelIcons.SkipBack,
+                    contentDescription = stringResource(R.string.media_controls_previous),
+                    tint = colors.textPrimary,
+                )
+            }
             IconButton(
                 onClick = {
                     val player = controller ?: return@IconButton
@@ -159,9 +262,32 @@ fun MediaMiniPlayer(
             }
             IconButton(
                 onClick = {
+                    val player = controller ?: return@IconButton
+                    if (player.hasNextMediaItem()) {
+                        player.seekTo(player.currentMediaItemIndex + 1, 0L)
+                        player.play()
+                    }
+                },
+            ) {
+                Icon(
+                    imageVector = ReelIcons.SkipForward,
+                    contentDescription = stringResource(R.string.media_controls_next),
+                    tint = colors.textPrimary,
+                )
+            }
+            IconButton(onClick = { expanded = !expanded }) {
+                Icon(
+                    imageVector = ReelIcons.ListFilter,
+                    contentDescription = stringResource(R.string.media_queue_title),
+                    tint = if (expanded) colors.accent else colors.textPrimary,
+                )
+            }
+            IconButton(
+                onClick = {
                     controller?.stop()
                     controller?.clearMediaItems()
                     item = null
+                    expanded = false
                 },
             ) {
                 Icon(

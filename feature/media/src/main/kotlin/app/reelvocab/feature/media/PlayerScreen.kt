@@ -326,6 +326,7 @@ fun PlayerScreen(
         mutableFloatStateOf(PlayerPreferences.slowMotionSpeed(context))
     }
     var showSlowMotionDialog by remember { mutableStateOf(false) }
+    var rewindHeld by remember { mutableStateOf(false) }
     var skipFeedback by remember { mutableStateOf<SkipFeedback?>(null) }
     val skipAccumulator = remember { SkipAccumulator() }
     var lastSkipAtMs by remember { mutableLongStateOf(Long.MIN_VALUE) }
@@ -461,6 +462,14 @@ fun PlayerScreen(
                 positionMs = exo.currentPosition.coerceAtLeast(0L)
             }
             delay(500)
+        }
+    }
+
+    LaunchedEffect(rewindHeld, fastForwardSpeed) {
+        val intervalMs = 200L
+        while (rewindHeld) {
+            seekByMs(-(fastForwardSpeed * intervalMs).toLong())
+            delay(intervalMs)
         }
     }
 
@@ -622,10 +631,10 @@ fun PlayerScreen(
                                     player?.setPlaybackSpeed(1f)
                                 }
                                 else -> {
-                                    // Left zone: fast rewind with speed change (like fast forward)
-                                    player?.setPlaybackSpeed(fastForwardSpeed)
+                                    // Left zone: fast rewind with audio (periodic backward seeks)
+                                    rewindHeld = true
                                     waitForUpOrCancellation()
-                                    player?.setPlaybackSpeed(1f)
+                                    rewindHeld = false
                                 }
                             }
                             Log.d("RVGESTURE", "longPress zone=$zone middle=$middle")
