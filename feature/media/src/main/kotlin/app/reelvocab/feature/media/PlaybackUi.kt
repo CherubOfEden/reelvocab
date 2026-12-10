@@ -80,6 +80,7 @@ fun MediaMiniPlayer(
     var currentIndex by remember(controller) { mutableIntStateOf(0) }
     var expanded by remember { mutableStateOf(false) }
     val colors = ReelTheme.colors
+    val context = LocalContext.current
 
     DisposableEffect(controller) {
         if (controller == null) {
@@ -132,6 +133,19 @@ fun MediaMiniPlayer(
         return text.ifBlank {
             media.localConfiguration?.uri?.toString()?.substringAfterLast('/').orEmpty()
         }
+    }
+
+    fun extractQueue(): List<PlayerTrack> {
+        val player = controller ?: return emptyList()
+        val list = mutableListOf<PlayerTrack>()
+        for (i in 0 until player.mediaItemCount) {
+            val media = player.getMediaItemAt(i)
+            val itemUri = media.localConfiguration?.uri?.toString() ?: ""
+            val itemTitle = media.mediaMetadata.title?.toString().orEmpty()
+            val itemKind = media.mediaMetadata.extras?.getString(KEY_MEDIA_KIND) ?: "audio"
+            list.add(PlayerTrack(uri = itemUri, title = itemTitle, kind = itemKind))
+        }
+        return list
     }
 
     fun playAt(index: Int) {
@@ -231,7 +245,20 @@ fun MediaMiniPlayer(
                     .weight(1f)
                     .padding(horizontal = ReelTheme.spacing.s)
                     .clickable {
-                        onOpen(PlayerRoute(uri = uri, title = title, kind = kind))
+                        val queue = extractQueue()
+                        if (queue.isNotEmpty()) {
+                            onOpen(
+                                PlayerRoute(
+                                    uri = uri,
+                                    title = title,
+                                    kind = kind,
+                                    queue = queue,
+                                    index = currentIndex,
+                                ),
+                            )
+                        } else {
+                            onOpen(PlayerRoute(uri = uri, title = title, kind = kind))
+                        }
                     },
             )
             IconButton(
@@ -239,7 +266,7 @@ fun MediaMiniPlayer(
                     val player = controller ?: return@IconButton
                     if (player.hasPreviousMediaItem()) {
                         player.seekTo(player.currentMediaItemIndex - 1, 0L)
-                        player.play()
+                        if (PlayerPreferences.autoPlay(context)) player.play() else player.pause()
                     }
                 },
             ) {
@@ -276,7 +303,7 @@ fun MediaMiniPlayer(
                     val player = controller ?: return@IconButton
                     if (player.hasNextMediaItem()) {
                         player.seekTo(player.currentMediaItemIndex + 1, 0L)
-                        player.play()
+                        if (PlayerPreferences.autoPlay(context)) player.play() else player.pause()
                     }
                 },
             ) {

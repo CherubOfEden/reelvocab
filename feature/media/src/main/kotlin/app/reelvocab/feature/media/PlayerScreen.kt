@@ -199,15 +199,16 @@ fun PlayerScreen(
 
     DisposableEffect(videoPlayer) {
         val vp = videoPlayer
-        if (vp != null) {
-            vp.repeatMode = Player.REPEAT_MODE_OFF
-        }
         onDispose {
             val ctrl = audioCtrlState.value
             if (vp != null && ctrl != null) {
-                if (PlayerPreferences.backgroundPlay(context) && vp.isPlaying) {
-                    // Leaving while "play in background" is ON: hand the video audio to the
-                    // background service so it keeps playing after we leave.
+                val dur = vp.duration
+                val atEnd = dur > 0L && vp.currentPosition >= dur - 300L
+                val hasContent = vp.mediaItemCount > 0
+                if (PlayerPreferences.backgroundPlay(context) && hasContent && !atEnd) {
+                    // Leaving while "play in background" is ON: hand the video to the background
+                    // service, preserving its playing/paused state, so it survives on leaving.
+                    val wasPlaying = vp.isPlaying
                     runCatching {
                         ctrl.setMediaItems(
                             buildMediaItems(),
@@ -215,7 +216,7 @@ fun PlayerScreen(
                             vp.currentPosition,
                         )
                         ctrl.prepare()
-                        ctrl.play()
+                        if (wasPlaying) ctrl.play() else ctrl.pause()
                     }
                     resumeBackgroundAudio = false
                 } else if (resumeBackgroundAudio) {
@@ -512,11 +513,9 @@ fun PlayerScreen(
         }
     }
 
-    LaunchedEffect(player, videoPlayer) {
-        player?.repeatMode = Player.REPEAT_MODE_OFF
-        if (videoPlayer != null && videoPlayer !== player) {
-            videoPlayer.repeatMode = Player.REPEAT_MODE_OFF
-        }
+    LaunchedEffect(repeatMode, player, videoPlayer) {
+        player?.repeatMode = repeatMode
+        videoPlayer?.pauseAtEndOfMediaItems = repeatMode == Player.REPEAT_MODE_OFF
     }
 
     // Background music must not fight the foreground video for sound:
@@ -539,39 +538,27 @@ fun PlayerScreen(
                 isPlaying = playing
             }
 
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                if (exo is ExoPlayer && playbackState == Player.STATE_ENDED) {
-                    val action = RepeatRules.onItemFinished(
-                        PlayerPreferences.repeatMode(context),
-                        PlayerPreferences.autoPlay(context),
-                    )
-                    RepeatRules.handleEnded(exo, action)
-                    if (action == RepeatRules.Action.STOP) {
-                        controlsVisible = true
-                        if (resumeBackgroundAudio) {
-                            resumeBackgroundAudio = false
-                            audioController?.play()
-                        }
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (!playWhenReady &&
+                    reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM
+                ) {
+                    controlsVisible = true
+                    if (resumeBackgroundAudio) {
+                        resumeBackgroundAudio = false
+                        audioController?.play()
                     }
                 }
-                refreshPlayerState()
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                if (exo is ExoPlayer && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
-                    val action = RepeatRules.onItemFinished(
-                        PlayerPreferences.repeatMode(context),
-                        PlayerPreferences.autoPlay(context),
-                    )
-                    val finished = exo.previousMediaItemIndex
-                    if (RepeatRules.handleAutoAdvance(exo, action, finished)) {
-                        val id = finished.coerceAtLeast(0)
-                        currentTitle = tracks.getOrNull(id)?.title ?: route.title
-                        currentUri = tracks.getOrNull(id)?.uri ?: route.uri
-                        positionMs = 0L
-                        refreshPlayerState()
-                        return
-                    }
+                if (exo is ExoPlayer &&
+                    reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO &&
+                    exo.repeatMode != Player.REPEAT_MODE_OFF &&
+                    !PlayerPreferences.autoPlay(context)
+                ) {
+                    // Auto-advance with auto-play off: load the next item but keep it paused.
+                    exo.pause()
+                    exo.playWhenReady = false
                 }
                 val index = exo?.currentMediaItemIndex ?: return
                 currentTitle = tracks.getOrNull(index)?.title ?: route.title
