@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -34,7 +35,7 @@ import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
-import app.reelvocab.core.designsystem.component.ReelSearchField
+import app.reelvocab.core.designsystem.component.ReelInlineSearchField
 import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import kotlinx.coroutines.delay
@@ -82,9 +83,9 @@ fun MediaMiniPlayer(
     var currentIndex by remember(controller) { mutableIntStateOf(0) }
     var expanded by remember { mutableStateOf(false) }
     var queueSearch by rememberSaveable { mutableStateOf("") }
-    var queueFilter by rememberSaveable { mutableStateOf("") }
     val colors = ReelTheme.colors
     val context = LocalContext.current
+    val keyboard = LocalSoftwareKeyboardController.current
 
     DisposableEffect(controller) {
         if (controller == null) {
@@ -167,7 +168,7 @@ fun MediaMiniPlayer(
     ) {
         if (expanded) {
             val count = controller?.mediaItemCount ?: 0
-            val query = queueFilter.trim()
+            val query = queueSearch.trim()
             val matches = (0 until count).filter { i ->
                 query.isEmpty() || titleAt(i).contains(query, ignoreCase = true)
             }
@@ -182,26 +183,16 @@ fun MediaMiniPlayer(
                     style = ReelTheme.type.bodyM,
                     color = colors.textSecondary,
                 )
-                ReelSearchField(
+                ReelInlineSearchField(
                     value = queueSearch,
-                    onValueChange = {
-                        queueSearch = it
-                        if (it.isEmpty()) queueFilter = ""
-                    },
+                    onValueChange = { queueSearch = it },
                     placeholder = stringResource(R.string.media_queue_search),
-                    clearDescription = stringResource(R.string.media_search_clear),
-                    onSearch = { queueFilter = queueSearch.trim() },
+                    goDescription = stringResource(R.string.media_search_go),
+                    onGo = { keyboard?.hide() },
                     modifier = Modifier
                         .weight(1f)
                         .padding(start = ReelTheme.spacing.s),
                 )
-                IconButton(onClick = { queueFilter = queueSearch.trim() }) {
-                    Icon(
-                        imageVector = ReelIcons.ChevronRight,
-                        contentDescription = stringResource(R.string.media_search_go),
-                        tint = colors.textPrimary,
-                    )
-                }
                 IconButton(onClick = { expanded = false }) {
                     Icon(
                         imageVector = ReelIcons.X,
