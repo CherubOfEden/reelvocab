@@ -513,10 +513,6 @@ private fun MediaRow(
     val playableKind = item.kind.toPlayerKind()
     val itemQueue = queue.filter { it.kind == playableKind }
     val itemIndex = itemQueue.indexOfFirst { it.uri == item.uri }.coerceAtLeast(0)
-    val windowStart = (itemIndex - QUEUE_WINDOW_BEFORE).coerceAtLeast(0)
-    val windowEnd = (itemIndex + QUEUE_WINDOW_AFTER + 1).coerceAtMost(itemQueue.size)
-    val itemWindow = itemQueue.subList(windowStart, windowEnd)
-    val windowIndex = (itemIndex - windowStart).coerceAtLeast(0)
     Column(
         modifier = Modifier.clickable {
             onPlay(
@@ -525,8 +521,8 @@ private fun MediaRow(
                     title = item.title,
                     kind = playableKind,
                     mimeType = mimeType,
-                    queue = itemWindow,
-                    index = windowIndex,
+                    queue = itemQueue,
+                    index = itemIndex,
                 ),
             )
         },
@@ -876,7 +872,5 @@ private fun formatFileSize(bytes: Long): String {
     return String.format(Locale.getDefault(), "%.1f %s", value, units[unit])
 }
 
-private const val QUEUE_WINDOW_BEFORE = 20
-private const val QUEUE_WINDOW_AFTER = 30
 private const val THUMBNAIL_WIDTH = 320
 private const val THUMBNAIL_HEIGHT = 200
