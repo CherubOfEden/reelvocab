@@ -315,8 +315,6 @@ private fun EditorControlsContent(
         )
         Spacer(Modifier.height(ReelTheme.spacing.xl))
     }
-        }
-    }
 }
 
 @androidx.annotation.OptIn(UnstableApi::class)
