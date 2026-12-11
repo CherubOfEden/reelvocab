@@ -4,16 +4,9 @@ import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Background
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,7 +14,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Center
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntSize
@@ -41,24 +33,14 @@ fun MediaEditorScreen(
     onBack: () -> Unit = {},
 ) {
     val colors = ReelTheme.colors
-    val screenPadding = navigationBarsPadding(LocalContext.current)
-    val statusBarHeight = screenPadding.top
-    val navBarHeight = screenPadding.bottom
-
-    // Fixed heights per Section 3.1 of the blueprint
-    val topBarHeight = 56.dp
-    val transportRowHeight = 44.dp
-    val timelineHeight = 120.dp
-    val toolStripHeight = 76.dp
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.base)
     ) {
-        // Top bar - 56 dp: X icon, title, Export button
         TopAppBar(
-            modifier = Modifier.height(topBarHeight),
+            modifier = Modifier.height(56.dp),
             onBackPressed = onBack,
             colors = TopAppBarDefaults.TopAppBarColors(
                 containerColor = colors.base,
@@ -100,29 +82,19 @@ fun MediaEditorScreen(
             }
         }
 
-        // Main column with preview
-        Column(
+        Box(
             modifier = Modifier
-                .padding(topBarHeight)
+                .padding(56.dp)
                 .fillMaxWidth()
                 .weight(1f)
                 .background(colors.base)
         ) {
-            // Preview area - weight 1f, at least 38% of height
             Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .background(Color.DarkGray)
-            ) {
-                // Preview placeholder - in real implementation would be PlayerView
-                Box(
-                    modifier.fillMaxSize().aspectRatio(16 / 9),
-                )
-            }
+                modifier = Modifier.weight(1f).background(Color.DarkGray),
+            )
 
-            // Transport row - 44 dp: Play icon, time text, Undo/Redo
             Box(
-                modifier = Modifier.height(transportRowHeight).background(colors.surface).padding(horizontal = 16.dp),
+                modifier = Modifier.height(44.dp).background(colors.surface).padding(horizontal = 16.dp),
             ) {
                 Row(
                     modifier.fillMaxSize(),
@@ -162,11 +134,9 @@ fun MediaEditorScreen(
                 }
             }
 
-            // Timeline area - 120 dp: ruler + clip blocks + playhead
             Box(
-                modifier = Modifier.height(timelineHeight).background(colors.surface).padding(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.height(120.dp).background(colors.surface).padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
-                // Ruler
                 Row(
                     modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -197,20 +167,17 @@ fun MediaEditorScreen(
                     )
                 }
 
-                // Clip blocks (fake)
                 Box(modifier.height(64.dp).background(colors.surface).padding(Modifier.vertical(4.dp)))
                 Box(modifier.height(64.dp).background(colors.surface).padding(Modifier.vertical(4.dp)))
                 Box(modifier.height(64.dp).background(colors.surface).padding(Modifier.vertical(4.dp)))
 
-                // Playhead (fixed centre)
                 Box(
                     modifier.width(32.dp).height(64.dp).background(colors.gold).align(Alignment.CenterHorizontally),
                 )
             }
 
-            // Tool strip - 76 dp, horizontal scroll: Split, Delete, Crop, Rotate, Speed, Volume
             Box(
-                modifier = Modifier.height(toolStripHeight).background(colors.surface).padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()),
+                modifier = Modifier.height(76.dp).background(colors.surface).padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()),
             ) {
                 Row(
                     modifier.fillMaxWidth().arrangement(Arrangement.SpaceEvenly).verticalAlignment(Alignment.CenterVertically),
