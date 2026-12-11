@@ -251,10 +251,13 @@ private fun EditorControlsContent(
         verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
     ) {
         if (state.kind != VaultKind.Image) {
-            TrimControls(
+            TimelineView(
                 state = state,
-                onStartChange = viewModel::setStart,
-                onEndChange = viewModel::setEnd,
+                onSelectClip = viewModel::selectClip,
+                onSplit = viewModel::splitAtPlayhead,
+                onDelete = viewModel::deleteSelected,
+                onUndo = viewModel::undo,
+                onRedo = viewModel::redo,
             )
         }
 
@@ -809,48 +812,87 @@ private fun CropRect.dragHandle(
 }
 
 @Composable
-private fun TrimControls(
+private fun TimelineView(
     state: MediaEditorUiState,
-    onStartChange: (Long) -> Unit,
-    onEndChange: (Long) -> Unit,
+    onSelectClip: (Int) -> Unit,
+    onSplit: (Long) -> Unit,
+    onDelete: () -> Unit,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
 ) {
-    val duration = state.durationMs.coerceAtLeast(1L)
-    Column(verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.xs)) {
+    val colors = ReelTheme.colors
+    val scrollState = rememberScrollState()
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = stringResource(R.string.media_editor_trim),
-                style = ReelTheme.type.label,
-                color = ReelTheme.colors.textSecondary,
-            )
-            Text(
-                text = "${formatEditorTime(state.startMs)} – ${formatEditorTime(state.endMs)}",
-                style = ReelTheme.type.mono,
-                color = ReelTheme.colors.accent,
+            Row(horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s)) {
+                ReelButton(text = "Split", onClick = { onSplit(scrollState.value.toLong() * 1000L / 60L) })
+                ReelButton(text = "Delete", onClick = onDelete, enabled = state.editState.clips.size > 1)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s)) {
+                IconButton(onClick = onUndo) {
+                    Icon(imageVector = ReelIcons.Undo, contentDescription = "Undo", tint = colors.textPrimary)
+                }
+                IconButton(onClick = onRedo) {
+                    Icon(imageVector = ReelIcons.Redo, contentDescription = "Redo", tint = colors.textPrimary)
+                }
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(80.dp)
+                .clip(RoundedCornerShape(ReelTheme.radius.card))
+                .background(colors.elevated),
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .horizontalScroll(scrollState),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Spacer(modifier = Modifier.width(150.dp))
+
+                state.editState.clips.forEachIndexed { index, clip ->
+                    val isSelected = index == state.selectedClipIndex
+                    val widthDp = (clip.durationMs * 60f / 1000f).dp.coerceAtLeast(40.dp)
+                    Box(
+                        modifier = Modifier
+                            .width(widthDp)
+                            .height(64.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(if (isSelected) colors.accent.copy(alpha = 0.3f) else colors.surface)
+                            .padding(2.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "${clip.durationMs / 1000}s",
+                            style = ReelTheme.type.caption,
+                            color = colors.textPrimary,
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(4.dp))
+                }
+
+                Spacer(modifier = Modifier.width(150.dp))
+            }
+
+            Box(
+                modifier = Modifier
+                    .width(2.dp)
+                    .fillMaxHeight()
+                    .background(colors.gold),
             )
         }
-        Text(
-            text = stringResource(R.string.media_editor_start),
-            style = ReelTheme.type.label,
-            color = ReelTheme.colors.textTertiary,
-        )
-        Slider(
-            value = state.startMs.toFloat().coerceIn(0f, duration.toFloat()),
-            onValueChange = { onStartChange(it.toLong()) },
-            valueRange = 0f..duration.toFloat(),
-        )
-        Text(
-            text = stringResource(R.string.media_editor_end),
-            style = ReelTheme.type.label,
-            color = ReelTheme.colors.textTertiary,
-        )
-        Slider(
-            value = state.endMs.toFloat().coerceIn(0f, duration.toFloat()),
-            onValueChange = { onEndChange(it.toLong()) },
-            valueRange = 0f..duration.toFloat(),
-        )
     }
 }
 
