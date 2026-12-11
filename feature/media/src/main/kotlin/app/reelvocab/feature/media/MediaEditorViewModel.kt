@@ -83,6 +83,8 @@ data class MediaEditorUiState(
     val savedUri: String? = null,
     val error: Boolean = false,
     val loadError: Boolean = false,
+    val editState: EditState = EditState(emptyList()),
+    val selectedClipIndex: Int = 0,
 )
 
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -121,10 +123,47 @@ class MediaEditorViewModel @Inject constructor(
                         endMs = probe.durationMs,
                         sourceWidth = probe.width,
                         sourceHeight = probe.height,
+                        editState = EditState(listOf(Clip(0L, probe.durationMs))),
+                        selectedClipIndex = 0,
                     )
                 }
             }
         }
+    }
+
+    fun selectClip(index: Int) {
+        _state.update { it.copy(selectedClipIndex = index.coerceIn(0, (it.editState.clips.size - 1).coerceAtLeast(0))) }
+    }
+
+    fun splitAtPlayhead(timelineMs: Long) {
+        _state.update { current ->
+            current.editState.splitAt(timelineMs).fold(
+                onSuccess = { newState -> current.copy(editState = newState) },
+                onFailure = { current }
+            )
+        }
+    }
+
+    fun deleteSelected() {
+        _state.update { current ->
+            current.editState.delete(current.selectedClipIndex).fold(
+                onSuccess = { newState ->
+                    current.copy(
+                        editState = newState,
+                        selectedClipIndex = (current.selectedClipIndex - 1).coerceAtLeast(0)
+                    )
+                },
+                onFailure = { current }
+            )
+        }
+    }
+
+    fun undo() {
+        _state.update { it.copy(editState = it.editState.undo()) }
+    }
+
+    fun redo() {
+        _state.update { it.copy(editState = it.editState.redo()) }
     }
 
     fun setStart(value: Long) {
