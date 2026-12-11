@@ -29,8 +29,8 @@ Order: N0, N1, N2, ..., N11.
 
 Feature Editor v2:
 - [x] N0 recon and api probe
-- [ ] N1 pure model and tests
-- [ ] N2 skeleton
+- [x] N1 pure model and tests
+- [x] N2 skeleton
 - [ ] N3 player in the box
 - [ ] N4 ruler and frame timeline
 - [ ] N5 split, delete, undo
