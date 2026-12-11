@@ -866,7 +866,7 @@ private fun TimelineView(
                 state.editState.clips.forEachIndexed { index, clip ->
                     val isSelected = index == state.selectedClipIndex
                     val duration = clip.srcEndMs - clip.srcStartMs
-                    val widthDp = (duration * 60f / 1000f).dp.coerceAtLeast(40.dp)
+                    val widthDp = ((duration * 60f / 1000f).toInt()).dp.coerceAtLeast(40.dp)
                     Box(
                         modifier = Modifier
                             .width(widthDp)
