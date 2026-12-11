@@ -5,7 +5,7 @@ data class Clip(
     val srcEndMs: Int,
 ) {
     init {
-        require(srcEndMs > srcStartMs) { "clip end must be after start" }
+        require(srcEndMs > srcStartMs)
     }
     val durationMs: Int get() = srcEndMs - srcStartMs
 }
@@ -15,10 +15,8 @@ data class EditState(
 ) {
     init {
         val sorted = clips.sortedBy { it.srcStartMs }
-        require(
-            clips.indices.isEmpty() || windowsSortedCopies(sorted).all { pair -> pair[0].srcEndMs <= pair[1].srcStartMs },
-            "clips must be in chronological order and non-overlapping"
-        )
+        val allInOrder = clips.indices.isEmpty() || windowsSortedCopies(sorted).all { pair -> pair[0].srcEndMs <= pair[1].srcStartMs }
+        require(allInOrder, "clips must be in chronological order and non-overlapping")
     }
 
     val durationMs: Int
