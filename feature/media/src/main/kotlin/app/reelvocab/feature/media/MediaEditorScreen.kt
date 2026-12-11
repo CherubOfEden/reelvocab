@@ -253,6 +253,7 @@ private fun EditorControlsContent(
     ) {
         if (state.kind != VaultKind.Image) {
             TimelineView(
+                uri = state.uri,
                 editState = state.editState,
                 selectedClipIndex = state.selectedClipIndex,
                 onSelectClip = { viewModel.selectClip(it) },
@@ -815,6 +816,7 @@ private fun CropRect.dragHandle(
 
 @Composable
 private fun TimelineView(
+    uri: String,
     editState: EditState,
     selectedClipIndex: Int,
     onSelectClip: (Int) -> Unit,
@@ -852,7 +854,7 @@ private fun TimelineView(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(80.dp)
+                .height(56.dp)
                 .clip(RoundedCornerShape(ReelTheme.radius.card))
                 .background(colors.elevated),
             contentAlignment = Alignment.Center,
@@ -863,17 +865,18 @@ private fun TimelineView(
                     .horizontalScroll(scrollState),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Spacer(modifier = Modifier.width(150.dp))
+                Spacer(modifier = Modifier.width(100.dp))
 
                 editState.clips.forEachIndexed { index, clip ->
                     TimelineClipItem(
+                        uri = uri,
                         clip = clip,
                         isSelected = index == selectedClipIndex,
                         colors = colors,
                     )
                 }
 
-                Spacer(modifier = Modifier.width(150.dp))
+                Spacer(modifier = Modifier.width(100.dp))
             }
 
             Box(
@@ -888,22 +891,36 @@ private fun TimelineView(
 
 @Composable
 private fun TimelineClipItem(
+    uri: String,
     clip: Clip,
     isSelected: Boolean,
     colors: app.reelvocab.core.designsystem.theme.ReelColors,
 ) {
     val duration = clip.srcEndMs - clip.srcStartMs
     val widthDp = ((duration * 60f / 1000f).toInt()).dp.coerceAtLeast(40.dp)
+    var bitmap by remember(uri, clip.srcStartMs) { mutableStateOf<Bitmap?>(null) }
+    
+    LaunchedEffect(uri, clip.srcStartMs) {
+        bitmap = ThumbnailCache.getThumbnail(uri, clip.srcStartMs)
+    }
+
     Box(
         modifier = Modifier
             .width(widthDp)
-            .height(64.dp)
+            .height(48.dp)
             .clip(RoundedCornerShape(4.dp))
             .background(if (isSelected) colors.accent.copy(alpha = 0.3f) else colors.surface)
             .padding(2.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
+        bitmap?.let { bmp ->
+            Image(
+                bitmap = bmp.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(2.dp)),
+            )
+        } ?: Text(
             text = "${duration / 1000}s",
             style = ReelTheme.type.caption,
             color = colors.textPrimary,
