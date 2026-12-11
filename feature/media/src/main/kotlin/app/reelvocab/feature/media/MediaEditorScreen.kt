@@ -8,7 +8,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.view.LayoutInflater
-import android.widget.Toast
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -392,12 +392,12 @@ private fun VideoPreview(
     var durationMs by remember(player) { mutableStateOf(0L) }
     var playing by remember(player) { mutableStateOf(false) }
 
-    DisposableEffect(player) {
-        player.setMediaItem(
-            MediaItem.Builder()
-                .setUri(android.net.Uri.parse("file://" + uri))
-                .build()
-        )
+    DisposableEffect(player, uri) {
+        val parsedUri = when {
+            uri.startsWith("content://") || uri.startsWith("file://") -> android.net.Uri.parse(uri)
+            else -> android.net.Uri.parse("file://$uri")
+        }
+        player.setMediaItem(MediaItem.fromUri(parsedUri))
         player.prepare()
         player.playWhenReady = false
         player.repeatMode = Player.REPEAT_MODE_OFF
@@ -473,12 +473,12 @@ private fun AudioPreview(
     var durationMs by remember(player) { mutableStateOf(0L) }
     var playing by remember(player) { mutableStateOf(false) }
 
-    DisposableEffect(player) {
-        player.setMediaItem(
-            MediaItem.Builder()
-                .setUri(android.net.Uri.parse("file://" + uri))
-                .build()
-        )
+    DisposableEffect(player, uri) {
+        val parsedUri = when {
+            uri.startsWith("content://") || uri.startsWith("file://") -> android.net.Uri.parse(uri)
+            else -> android.net.Uri.parse("file://$uri")
+        }
+        player.setMediaItem(MediaItem.fromUri(parsedUri))
         player.prepare()
         player.playWhenReady = false
         onDispose { player.release() }
