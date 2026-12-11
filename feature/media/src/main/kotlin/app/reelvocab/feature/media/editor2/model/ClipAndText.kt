@@ -1,4 +1,4 @@
-package app.reelvocab.editor2.model
+package app.reelvocab.feature.media.editor2.model
 
 /**
  * Represents a single clip in the project timeline.
@@ -35,3 +35,4 @@ data class TextItem(
     fun overlapsWith(other: TextItem): Boolean {
         return startMs < other.endMs && endMs > other.startMs
     }
+}
