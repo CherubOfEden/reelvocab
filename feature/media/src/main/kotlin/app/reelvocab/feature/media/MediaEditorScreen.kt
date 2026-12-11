@@ -1,6 +1,5 @@
 package app.reelvocab.feature.media
 
-import app.reelvocab.core.common.DiagLog
 import app.reelvocab.core.designsystem.icon.ReelIcons
 
 import android.content.Context
@@ -23,6 +22,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -103,7 +103,6 @@ fun MediaEditorScreen(
     BackHandler(onBack = onBack)
     LaunchedEffect(route.uri) {
         viewModel.load(route)
-        DiagLog.log("EDITOR_OPEN media=${state.sourceWidth}x${state.sourceHeight} preview=weight(1f) controls=scroll")
     }
     LaunchedEffect(state.savedUri) {
         if (state.savedUri != null) {
