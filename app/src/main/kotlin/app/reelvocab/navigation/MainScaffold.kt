@@ -394,7 +394,7 @@ fun MainScaffold(
                 val route = entry.toRoute<EditorRoute>()
                 MediaEditorScreen(
                     route = route,
-                    onBack = { navController.popBack_stack() },
+                    onBack = { navController.popBackStack() },
                 )
             }
             composable<PlayerRoute>(
