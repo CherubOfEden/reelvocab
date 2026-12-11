@@ -255,11 +255,11 @@ private fun EditorControlsContent(
             TimelineView(
                 editState = state.editState,
                 selectedClipIndex = state.selectedClipIndex,
-                onSelectClip = viewModel::selectClip,
-                onSplit = viewModel::splitAtPlayhead,
-                onDelete = viewModel::deleteSelected,
-                onUndo = viewModel::undo,
-                onRedo = viewModel::redo,
+                onSelectClip = { viewModel.selectClip(it) },
+                onSplit = { viewModel.splitAtPlayhead(it) },
+                onDelete = { viewModel.deleteSelected() },
+                onUndo = { viewModel.undo() },
+                onRedo = { viewModel.redo() },
             )
         }
 

@@ -353,6 +353,18 @@ object ReelIcons {
             "M4 21l11-11",
         )
     }
+    val Undo: ImageVector by lazy {
+        lucide("Undo", autoMirror = true,
+            "M3 7v6h6",
+            "M21 17a9 9 0 0 0-9-9 9 9 0 0 0-9 9",
+        )
+    }
+    val Redo: ImageVector by lazy {
+        lucide("Redo", autoMirror = true,
+            "M21 7v6h-6",
+            "M3 17a9 9 0 0 1 9-9 9 9 0 0 1 9 9",
+        )
+    }
 }
 
 @Composable
