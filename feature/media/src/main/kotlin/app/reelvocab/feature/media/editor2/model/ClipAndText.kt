@@ -35,3 +35,4 @@ data class TextItem(
     fun overlapsWith(other: TextItem): Boolean {
         return startMs < other.endMs && endMs > other.startMs
     }
+}
