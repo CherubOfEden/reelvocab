@@ -1,5 +1,6 @@
 package app.reelvocab.feature.media
 
+import app.reelvocab.core.common.DiagLog
 import app.reelvocab.core.designsystem.icon.ReelIcons
 
 import android.content.Context
@@ -99,7 +100,10 @@ fun MediaEditorScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     BackHandler(onBack = onBack)
-    LaunchedEffect(route.uri) { viewModel.load(route) }
+    LaunchedEffect(route.uri) {
+        viewModel.load(route)
+        DiagLog.log("EDITOR_OPEN media=${state.sourceWidth}x${state.sourceHeight} preview=weight(1f) controls=scroll")
+    }
     LaunchedEffect(state.savedUri) {
         if (state.savedUri != null) {
             Toast.makeText(context, R.string.media_editor_saved, Toast.LENGTH_SHORT).show()
@@ -165,90 +169,151 @@ fun MediaEditorScreen(
             }
 
             else -> {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = ReelTheme.spacing.screenH),
-                    verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
-                ) {
-                    EditorPreview(
-                        uri = route.uri,
-                        title = state.title.ifBlank { route.title },
-                        kind = state.kind,
-                        cropRect = state.cropRect,
-                        cropEnabled = state.crop != EditorCrop.Original,
-                        sourceWidth = state.sourceWidth,
-                        sourceHeight = state.sourceHeight,
-                        onCropRectChange = viewModel::setCropRect,
-                    )
-
-                    if (state.kind != VaultKind.Image) {
-                        TrimControls(
-                            state = state,
-                            onStartChange = viewModel::setStart,
-                            onEndChange = viewModel::setEnd,
-                        )
-                    }
-
-                    if (state.kind != VaultKind.Audio) {
-                        Text(
-                            text = stringResource(R.string.media_editor_crop),
-                            style = ReelTheme.type.label,
-                            color = ReelTheme.colors.textSecondary,
-                        )
-                        Row(
+                val isLandscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
+                    android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                if (isLandscape) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = ReelTheme.spacing.screenH),
+                        horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
+                    ) {
+                        Box(modifier = Modifier.fillMaxHeight().weight(1f)) {
+                            EditorPreview(
+                                uri = route.uri,
+                                title = state.title.ifBlank { route.title },
+                                kind = state.kind,
+                                cropRect = state.cropRect,
+                                cropEnabled = state.crop != EditorCrop.Original,
+                                sourceWidth = state.sourceWidth,
+                                sourceHeight = state.sourceHeight,
+                                onCropRectChange = viewModel::setCropRect,
+                            )
+                        }
+                        Column(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s),
+                                .fillMaxHeight()
+                                .weight(1f)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
                         ) {
-                            EditorCrop.entries.forEach { crop ->
-                                ReelChip(
-                                    text = stringResource(crop.labelRes()),
-                                    selected = state.crop == crop,
-                                    onClick = { viewModel.setCrop(crop) },
-                                )
-                            }
+                            EditorControlsContent(state, viewModel, route)
                         }
                     }
-
-                    if (state.exporting) {
-                        Text(
-                            text = stringResource(R.string.media_editor_exporting, state.progress),
-                            style = ReelTheme.type.bodyM,
-                            color = ReelTheme.colors.textSecondary,
-                        )
-                        LinearProgressIndicator(
-                            progress = { state.progress / 100f },
-                            modifier = Modifier.fillMaxWidth(),
-                            color = ReelTheme.colors.accent,
-                            trackColor = ReelTheme.colors.strokeSubtle,
-                        )
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = ReelTheme.spacing.screenH),
+                        verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                        ) {
+                            EditorPreview(
+                                uri = route.uri,
+                                title = state.title.ifBlank { route.title },
+                                kind = state.kind,
+                                cropRect = state.cropRect,
+                                cropEnabled = state.crop != EditorCrop.Original,
+                                sourceWidth = state.sourceWidth,
+                                sourceHeight = state.sourceHeight,
+                                onCropRectChange = viewModel::setCropRect,
+                            )
+                        }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
+                        ) {
+                            EditorControlsContent(state, viewModel, route)
+                        }
                     }
-
-                    if (state.error) {
-                        Text(
-                            text = stringResource(R.string.media_editor_failed),
-                            style = ReelTheme.type.bodyM,
-                            color = ReelTheme.colors.error,
-                        )
-                    }
-
-                    Text(
-                        text = stringResource(R.string.media_editor_keep_original),
-                        style = ReelTheme.type.label,
-                        color = ReelTheme.colors.textTertiary,
-                    )
-                    ReelButton(
-                        text = stringResource(R.string.media_editor_save),
-                        onClick = viewModel::export,
-                        loading = state.exporting,
-                        enabled = !state.exporting,
-                    )
-                    Spacer(Modifier.height(ReelTheme.spacing.xl))
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun EditorControlsContent(
+    state: MediaEditorUiState,
+    viewModel: MediaEditorViewModel,
+    route: EditorRoute,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
+    ) {
+        if (state.kind != VaultKind.Image) {
+            TrimControls(
+                state = state,
+                onStartChange = viewModel::setStart,
+                onEndChange = viewModel::setEnd,
+            )
+        }
+
+        if (state.kind != VaultKind.Audio) {
+            Text(
+                text = stringResource(R.string.media_editor_crop),
+                style = ReelTheme.type.label,
+                color = ReelTheme.colors.textSecondary,
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s),
+            ) {
+                EditorCrop.entries.forEach { crop ->
+                    ReelChip(
+                        text = stringResource(crop.labelRes()),
+                        selected = state.crop == crop,
+                        onClick = { viewModel.setCrop(crop) },
+                    )
+                }
+            }
+        }
+
+        if (state.exporting) {
+            Text(
+                text = stringResource(R.string.media_editor_exporting, state.progress),
+                style = ReelTheme.type.bodyM,
+                color = ReelTheme.colors.textSecondary,
+            )
+            LinearProgressIndicator(
+                progress = { state.progress / 100f },
+                modifier = Modifier.fillMaxWidth(),
+                color = ReelTheme.colors.accent,
+                trackColor = ReelTheme.colors.strokeSubtle,
+            )
+        }
+
+        if (state.error) {
+            Text(
+                text = stringResource(R.string.media_editor_failed),
+                style = ReelTheme.type.bodyM,
+                color = ReelTheme.colors.error,
+            )
+        }
+
+        Text(
+            text = stringResource(R.string.media_editor_keep_original),
+            style = ReelTheme.type.label,
+            color = ReelTheme.colors.textTertiary,
+        )
+        ReelButton(
+            text = stringResource(R.string.media_editor_save),
+            onClick = viewModel::export,
+            loading = state.exporting,
+            enabled = !state.exporting,
+        )
+        Spacer(Modifier.height(ReelTheme.spacing.xl))
+    }
         }
     }
 }
