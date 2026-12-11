@@ -47,10 +47,10 @@ class MediaTimelineTest {
         // Timeline at 750 (should be in second clip at 750)
         val mapping = state.timelineToSource(750)
         assertEquals(1, mapping?.first)
-        assertEquals(750, mapping?.second)
+        assertEquals(750L, mapping?.second)
         
         // Source mapping
         val timelinePos = state.sourceToTimeline(1, 750)
-        assertEquals(750, timelinePos)
+        assertEquals(750L, timelinePos)
     }
 }
