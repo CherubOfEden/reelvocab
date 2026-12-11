@@ -393,7 +393,11 @@ private fun VideoPreview(
     var playing by remember(player) { mutableStateOf(false) }
 
     DisposableEffect(player) {
-        player.setMediaItem(MediaItem.fromUri(android.net.Uri.parse("file://" + uri)))
+        player.setMediaItem(
+            MediaItem.Builder()
+                .setUri(android.net.Uri.parse("file://" + uri))
+                .build()
+        )
         player.prepare()
         player.playWhenReady = false
         player.repeatMode = Player.REPEAT_MODE_OFF
@@ -470,7 +474,11 @@ private fun AudioPreview(
     var playing by remember(player) { mutableStateOf(false) }
 
     DisposableEffect(player) {
-        player.setMediaItem(MediaItem.fromUri(android.net.Uri.parse("file://" + uri)))
+        player.setMediaItem(
+            MediaItem.Builder()
+                .setUri(android.net.Uri.parse("file://" + uri))
+                .build()
+        )
         player.prepare()
         player.playWhenReady = false
         onDispose { player.release() }
