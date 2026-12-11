@@ -1,4 +1,7 @@
-package app.reelvocab.editor2.model
+package app.reelvocab.feature.media.editor2.model
+
+import app.reelvocab.feature.media.editor2.model.Clip
+import app.reelvocab.feature.media.editor2.model.TextItem
 
 sealed interface Selection {
     object None : Selection
