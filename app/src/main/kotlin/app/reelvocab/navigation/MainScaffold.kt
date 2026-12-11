@@ -373,14 +373,6 @@ fun MainScaffold(
                 )
             }
 
-            composable<EditorRoute> { entry ->
-                val route = entry.toRoute<EditorRoute>()
-                MediaEditorScreen(
-                    route = route,
-                    onBack = { navController.popBackStack() },
-                    onSaved = { navController.popBackStack() },
-                )
-            }
 
             composable<NotesRoute> {
                 NotesScreen()
@@ -398,6 +390,13 @@ fun MainScaffold(
                 )
             }
 
+            composable<EditorRoute> { entry ->
+                val route = entry.toRoute<EditorRoute>()
+                MediaEditorScreen(
+                    route = route,
+                    onBack = { navController.popBackStack() },
+                )
+            }
             composable<PlayerRoute>(
                 typeMap = mapOf(typeOf<List<PlayerTrack>>() to PlayerTrackListNavType),
             ) { entry ->

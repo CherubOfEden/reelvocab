@@ -51,9 +51,11 @@ dependencies {
 
     implementation(libs.androidx.media3.exoplayer)
     api(libs.androidx.media3.session)
+    implementation(libs.androidx.media3.common)
     implementation(libs.androidx.media3.ui)
     implementation(libs.androidx.media3.transformer)
     implementation(libs.androidx.media3.effect)
+    implementation(libs.androidx.media3.inspector)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
