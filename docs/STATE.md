@@ -44,7 +44,7 @@ Feature E — Media editor:
 - [x] E0
 - [x] E1
 - [x] E2
-- [ ] E3
+- [x] E3
 - [ ] E4
 - [ ] E5
 - [ ] E6
