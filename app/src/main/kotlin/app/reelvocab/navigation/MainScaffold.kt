@@ -390,6 +390,13 @@ fun MainScaffold(
                 )
             }
 
+            composable<EditorRoute> { entry ->
+                val route = entry.toRoute<EditorRoute>()
+                MediaEditorScreen(
+                    route = route,
+                    onBack = { navController.popBack_stack() },
+                )
+            }
             composable<PlayerRoute>(
                 typeMap = mapOf(typeOf<List<PlayerTrack>>() to PlayerTrackListNavType),
             ) { entry ->
