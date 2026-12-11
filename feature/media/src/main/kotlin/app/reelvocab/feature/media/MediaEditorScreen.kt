@@ -11,7 +11,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.Text
 
@@ -20,7 +19,8 @@ fun MediaEditorScreen() {
     var showControls by remember { mutableStateOf(true) }
 
     Column(
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier
+            .background(Color.Black)
     ) {
         // Preview area
         Box(
@@ -31,7 +31,10 @@ fun MediaEditorScreen() {
         ) {
             // Preview placeholder - PlayerView added in later step
             androidx.compose.foundation.layout.Box(
-                modifier = Modifier.fillMaxSize().background(Color.DarkGray)
+                modifier = Modifier
+                    .width(300.dp)
+                    .height(200.dp)
+                    .background(Color.DarkGray)
             )
         }
 
@@ -45,7 +48,7 @@ fun MediaEditorScreen() {
                     .padding(8.dp)
             ) {
                 Text(
-                    text = "Controls — Step S1: Fixed-Width Column Layout",
+                    text = "Controls — Step S1: Fixed-Column Layout",
                     color = Color.White
                 )
             }
