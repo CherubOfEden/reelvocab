@@ -36,6 +36,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -56,6 +57,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -107,70 +109,141 @@ fun MediaEditorScreen(
         }
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(ReelTheme.colors.base)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = ReelTheme.spacing.xs, vertical = ReelTheme.spacing.xs),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = ReelIcons.ArrowLeft,
-                    contentDescription = stringResource(R.string.media_back),
-                    tint = ReelTheme.colors.textPrimary,
-                )
-            }
-            Text(
-                text = stringResource(R.string.media_editor_title),
-                style = ReelTheme.type.titleM,
-                color = ReelTheme.colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-        }
+    val config = LocalConfiguration.current
+    val isLandscape = config.isScreenWidthSizeAtLeast(ConfigurationSizeClass.EXTRA_LARGE)
 
-        when {
-            state.loading -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
+    if (isLandscape) {
+        Row(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier.weight(0.6f).fillMaxHeight().background(ReelTheme.colors.base),
+            ) {
+                LaunchedEffect(route.uri) { viewModel.load(route) }
+                LaunchedEffect(state.savedUri) {
+                    if (state.savedUri != null) {
+                        Toast.makeText(context, R.string.media_editor_saved, Toast.LENGTH_SHORT).show()
+                        onSaved()
+                    }
+                }
+                EditorPreview(
+                    uri = route.uri,
+                    title = state.title.ifBlank { route.title },
+                    kind = state.kind,
+                    cropRect = state.cropRect,
+                    cropEnabled = state.crop != EditorCrop.Original,
+                    sourceWidth = state.sourceWidth,
+                    sourceHeight = state.sourceHeight,
+                    onCropRectChange = viewModel::setCropRect,
+                )
+
+                if (state.kind != VaultKind.Image) {
+                    TrimControls(
+                        state = state,
+                        onStartChange = viewModel::setStart,
+                        onEndChange = viewModel::setEnd,
+                    )
+                }
+                if (state.exporting) {
                     Text(
-                        text = stringResource(R.string.media_editor_loading),
+                        text = stringResource(R.string.media_editor_exporting, state.progress),
                         style = ReelTheme.type.bodyM,
                         color = ReelTheme.colors.textSecondary,
                     )
+                    LinearProgressIndicator(
+                        progress = { state.progress / 100f },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = ReelTheme.colors.accent,
+                        trackColor = ReelTheme.colors.strokeSubtle,
+                    )
                 }
-            }
-
-            state.loadError -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
+                if (state.error) {
                     Text(
                         text = stringResource(R.string.media_editor_failed),
                         style = ReelTheme.type.bodyM,
-                        color = ReelTheme.colors.textSecondary,
+                        color = ReelTheme.colors.error,
                     )
                 }
+                Text(
+                    text = stringResource(R.string.media_editor_keep_original),
+                    style = ReelTheme.type.label,
+                    color = ReelTheme.colors.textTertiary,
+                )
+                ReelButton(
+                    text = stringResource(R.string.media_editor_save),
+                    onClick = viewModel::export,
+                    loading = state.exporting,
+                    enabled = !state.exporting,
+                )
+                Spacer(Modifier.height(ReelTheme.spacing.xl))
             }
-
-            else -> {
-                Column(
+            Column(
+                modifier = Modifier.weight(0.4f).fillMaxHeight().padding(horizontal = ReelTheme.spacing.m),
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = ReelIcons.ArrowLeft,
+                        contentDescription = stringResource(R.string.media_back),
+                        tint = ReelTheme.colors.textPrimary,
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.media_editor_title),
+                    style = ReelTheme.type.titleM,
+                    color = ReelTheme.colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(ReelTheme.colors.base)
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+        ) {
+            LaunchedEffect(route.uri) { viewModel.load(route) }
+            LaunchedEffect(state.savedUri) {
+                if (state.savedUri != null) {
+                    Toast.makeText(context, R.string.media_editor_saved, Toast.LENGTH_SHORT).show()
+                    onSaved()
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = ReelTheme.spacing.xs, vertical = ReelTheme.spacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = ReelIcons.ArrowLeft,
+                        contentDescription = stringResource(R.string.media_back),
+                        tint = ReelTheme.colors.textPrimary,
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.media_editor_title),
+                    style = ReelTheme.type.titleM,
+                    color = ReelTheme.colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
+            ) {
+                // Preview takes 50% height weight 1 on black background
+                Box(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = ReelTheme.spacing.screenH),
-                    verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .background(ReelTheme.colors.base),
                 ) {
                     EditorPreview(
                         uri = route.uri,
@@ -182,72 +255,46 @@ fun MediaEditorScreen(
                         sourceHeight = state.sourceHeight,
                         onCropRectChange = viewModel::setCropRect,
                     )
-
-                    if (state.kind != VaultKind.Image) {
-                        TrimControls(
-                            state = state,
-                            onStartChange = viewModel::setStart,
-                            onEndChange = viewModel::setEnd,
-                        )
-                    }
-
-                    if (state.kind != VaultKind.Audio) {
-                        Text(
-                            text = stringResource(R.string.media_editor_crop),
-                            style = ReelTheme.type.label,
-                            color = ReelTheme.colors.textSecondary,
-                        )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s),
-                        ) {
-                            EditorCrop.entries.forEach { crop ->
-                                ReelChip(
-                                    text = stringResource(crop.labelRes()),
-                                    selected = state.crop == crop,
-                                    onClick = { viewModel.setCrop(crop) },
-                                )
-                            }
-                        }
-                    }
-
-                    if (state.exporting) {
-                        Text(
-                            text = stringResource(R.string.media_editor_exporting, state.progress),
-                            style = ReelTheme.type.bodyM,
-                            color = ReelTheme.colors.textSecondary,
-                        )
-                        LinearProgressIndicator(
-                            progress = { state.progress / 100f },
-                            modifier = Modifier.fillMaxWidth(),
-                            color = ReelTheme.colors.accent,
-                            trackColor = ReelTheme.colors.strokeSubtle,
-                        )
-                    }
-
-                    if (state.error) {
-                        Text(
-                            text = stringResource(R.string.media_editor_failed),
-                            style = ReelTheme.type.bodyM,
-                            color = ReelTheme.colors.error,
-                        )
-                    }
-
-                    Text(
-                        text = stringResource(R.string.media_editor_keep_original),
-                        style = ReelTheme.type.label,
-                        color = ReelTheme.colors.textTertiary,
-                    )
-                    ReelButton(
-                        text = stringResource(R.string.media_editor_save),
-                        onClick = viewModel::export,
-                        loading = state.exporting,
-                        enabled = !state.exporting,
-                    )
-                    Spacer(Modifier.height(ReelTheme.spacing.xl))
                 }
+                if (state.kind != VaultKind.Audio) {
+                    TrimControls(
+                        state = state,
+                        onStartChange = viewModel::setStart,
+                        onEndChange = viewModel::setEnd,
+                    )
+                }
+                if (state.exporting) {
+                    Text(
+                        text = stringResource(R.string.media_editor_exporting, state.progress),
+                        style = ReelTheme.type.bodyM,
+                        color = ReelTheme.colors.textSecondary,
+                    )
+                    LinearProgressIndicator(
+                        progress = { state.progress / 100f },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = ReelTheme.colors.accent,
+                        trackColor = ReelTheme.colors.strokeSubtle,
+                    )
+                }
+                if (state.error) {
+                    Text(
+                        text = stringResource(R.string.media_editor_failed),
+                        style = ReelTheme.type.bodyM,
+                        color = ReelTheme.colors.error,
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.media_editor_keep_original),
+                    style = ReelTheme.type.label,
+                    color = ReelTheme.colors.textTertiary,
+                )
+                ReelButton(
+                    text = stringResource(R.string.media_editor_save),
+                    onClick = viewModel::export,
+                    loading = state.exporting,
+                    enabled = !state.exporting,
+                )
+                Spacer(Modifier.height(ReelTheme.spacing.xl))
             }
         }
     }
