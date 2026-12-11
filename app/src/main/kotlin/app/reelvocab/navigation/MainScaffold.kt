@@ -373,14 +373,6 @@ fun MainScaffold(
                 )
             }
 
-            composable<EditorRoute> { entry ->
-                val route = entry.toRoute<EditorRoute>()
-                MediaEditorScreen(
-                    route = route,
-                    onBack = { navController.popBackStack() },
-                    onSaved = { navController.popBackStack() },
-                )
-            }
 
             composable<NotesRoute> {
                 NotesScreen()
