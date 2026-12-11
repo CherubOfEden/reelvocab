@@ -4,6 +4,7 @@ import app.reelvocab.core.common.DiagLog
 import app.reelvocab.core.designsystem.icon.ReelIcons
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
