@@ -864,25 +864,11 @@ private fun TimelineView(
                 Spacer(modifier = Modifier.width(150.dp))
 
                 state.editState.clips.forEachIndexed { index, clip ->
-                    val isSelected = index == state.selectedClipIndex
-                    val duration = clip.srcEndMs - clip.srcStartMs
-                    val widthDp = ((duration * 60f / 1000f).toInt()).dp.coerceAtLeast(40.dp)
-                    Box(
-                        modifier = Modifier
-                            .width(widthDp)
-                            .height(64.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(if (isSelected) colors.accent.copy(alpha = 0.3f) else colors.surface)
-                            .padding(2.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = "${duration / 1000}s",
-                            style = ReelTheme.type.caption,
-                            color = colors.textPrimary,
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(4.dp))
+                    TimelineClipItem(
+                        clip = clip,
+                        isSelected = index == state.selectedClipIndex,
+                        colors = colors,
+                    )
                 }
 
                 Spacer(modifier = Modifier.width(150.dp))
@@ -896,6 +882,32 @@ private fun TimelineView(
             )
         }
     }
+}
+
+@Composable
+private fun TimelineClipItem(
+    clip: Clip,
+    isSelected: Boolean,
+    colors: app.reelvocab.core.designsystem.theme.ReelColors,
+) {
+    val duration = clip.srcEndMs - clip.srcStartMs
+    val widthDp = ((duration * 60f / 1000f).toInt()).dp.coerceAtLeast(40.dp)
+    Box(
+        modifier = Modifier
+            .width(widthDp)
+            .height(64.dp)
+            .clip(RoundedCornerShape(4.dp))
+            .background(if (isSelected) colors.accent.copy(alpha = 0.3f) else colors.surface)
+            .padding(2.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = "${duration / 1000}s",
+            style = ReelTheme.type.caption,
+            color = colors.textPrimary,
+        )
+    }
+    Spacer(modifier = Modifier.width(4.dp))
 }
 
 private suspend fun decodePreview(context: Context, uri: String): Bitmap? =
