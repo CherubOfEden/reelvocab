@@ -253,7 +253,8 @@ private fun EditorControlsContent(
     ) {
         if (state.kind != VaultKind.Image) {
             TimelineView(
-                state = state,
+                editState = state.editState,
+                selectedClipIndex = state.selectedClipIndex,
                 onSelectClip = viewModel::selectClip,
                 onSplit = viewModel::splitAtPlayhead,
                 onDelete = viewModel::deleteSelected,
@@ -814,7 +815,8 @@ private fun CropRect.dragHandle(
 
 @Composable
 private fun TimelineView(
-    state: MediaEditorUiState,
+    editState: EditState,
+    selectedClipIndex: Int,
     onSelectClip: (Int) -> Unit,
     onSplit: (Long) -> Unit,
     onDelete: () -> Unit,
@@ -835,7 +837,7 @@ private fun TimelineView(
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s)) {
                 ReelButton(text = "Split", onClick = { onSplit(scrollState.value.toLong() * 1000L / 60L) })
-                ReelButton(text = "Delete", onClick = onDelete, enabled = state.editState.clips.size > 1)
+                ReelButton(text = "Delete", onClick = onDelete, enabled = editState.clips.size > 1)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s)) {
                 IconButton(onClick = onUndo) {
@@ -863,10 +865,10 @@ private fun TimelineView(
             ) {
                 Spacer(modifier = Modifier.width(150.dp))
 
-                state.editState.clips.forEachIndexed { index, clip ->
+                editState.clips.forEachIndexed { index, clip ->
                     TimelineClipItem(
                         clip = clip,
-                        isSelected = index == state.selectedClipIndex,
+                        isSelected = index == selectedClipIndex,
                         colors = colors,
                     )
                 }
