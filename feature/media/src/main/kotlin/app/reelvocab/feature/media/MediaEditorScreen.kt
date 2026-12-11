@@ -1,67 +1,41 @@
 package app.reelvocab.feature.media
 
 import app.reelvocab.core.designsystem.icon.ReelIcons
-
-import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.net.Uri
-import android.view.LayoutInflater
-import android.widget.Toast
+import app.reelvocab.core.designsystem.theme.ReelTheme
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Background
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Center
+import androidx.compose.ui.draw.shader.BitmapShader
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shader
+import androidx.compose.ui graphics.painting.Painting
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.size
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -70,757 +44,338 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
-import app.reelvocab.core.designsystem.component.ReelButton
-import app.reelvocab.core.designsystem.component.ReelChip
-import app.reelvocab.core.designsystem.theme.ReelTheme
-import app.reelvocab.core.domain.model.VaultKind
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
 
-@Serializable
-data class EditorRoute(
-    val uri: String,
-    val title: String,
-    val kind: String,
-)
-
-@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 fun MediaEditorScreen(
-    route: EditorRoute,
-    onBack: () -> Unit,
-    onSaved: () -> Unit,
-    modifier: Modifier = Modifier,
-    viewModel: MediaEditorViewModel = hiltViewModel(),
+    route: EditorRoute = EditorRoute(uri = "", title = "video.mp4", kind = ""),
+    onBack: () -> Unit = {},
 ) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    BackHandler(onBack = onBack)
-    LaunchedEffect(route.uri) { viewModel.load(route) }
-    LaunchedEffect(state.savedUri) {
-        if (state.savedUri != null) {
-            Toast.makeText(context, R.string.media_editor_saved, Toast.LENGTH_SHORT).show()
-            onSaved()
-        }
-    }
+    val colors = ReelTheme.colors
+    val screenPadding = navigationBarsPadding(LocalContext.current)
+    val statusBarHeight = screenPadding.top
+    val navBarHeight = screenPadding.bottom
+
+    // Fixed heights per Section 3.1
+    val topBarHeight = 56.dp
+    val transportRowHeight = 44.dp
+    val timelineHeight = 120.dp
+    val toolStripHeight = 76.dp
 
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(ReelTheme.colors.base)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = ReelTheme.spacing.xs, vertical = ReelTheme.spacing.xs),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = ReelIcons.ArrowLeft,
-                    contentDescription = stringResource(R.string.media_back),
-                    tint = ReelTheme.colors.textPrimary,
-                )
-            }
-            Text(
-                text = stringResource(R.string.media_editor_title),
-                style = ReelTheme.type.titleM,
-                color = ReelTheme.colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-        }
-
-        when {
-            state.loading -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = stringResource(R.string.media_editor_loading),
-                        style = ReelTheme.type.bodyM,
-                        color = ReelTheme.colors.textSecondary,
-                    )
-                }
-            }
-
-            state.loadError -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = stringResource(R.string.media_editor_failed),
-                        style = ReelTheme.type.bodyM,
-                        color = ReelTheme.colors.textSecondary,
-                    )
-                }
-            }
-
-            else -> {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = ReelTheme.spacing.screenH),
-                    verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
-                ) {
-                    EditorPreview(
-                        uri = route.uri,
-                        title = state.title.ifBlank { route.title },
-                        kind = state.kind,
-                        cropRect = state.cropRect,
-                        cropEnabled = state.crop != EditorCrop.Original,
-                        sourceWidth = state.sourceWidth,
-                        sourceHeight = state.sourceHeight,
-                        onCropRectChange = viewModel::setCropRect,
-                    )
-
-                    if (state.kind != VaultKind.Image) {
-                        TrimControls(
-                            state = state,
-                            onStartChange = viewModel::setStart,
-                            onEndChange = viewModel::setEnd,
-                        )
-                    }
-
-                    if (state.kind != VaultKind.Audio) {
-                        Text(
-                            text = stringResource(R.string.media_editor_crop),
-                            style = ReelTheme.type.label,
-                            color = ReelTheme.colors.textSecondary,
-                        )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s),
-                        ) {
-                            EditorCrop.entries.forEach { crop ->
-                                ReelChip(
-                                    text = stringResource(crop.labelRes()),
-                                    selected = state.crop == crop,
-                                    onClick = { viewModel.setCrop(crop) },
-                                )
-                            }
-                        }
-                    }
-
-                    if (state.exporting) {
-                        Text(
-                            text = stringResource(R.string.media_editor_exporting, state.progress),
-                            style = ReelTheme.type.bodyM,
-                            color = ReelTheme.colors.textSecondary,
-                        )
-                        LinearProgressIndicator(
-                            progress = { state.progress / 100f },
-                            modifier = Modifier.fillMaxWidth(),
-                            color = ReelTheme.colors.accent,
-                            trackColor = ReelTheme.colors.strokeSubtle,
-                        )
-                    }
-
-                    if (state.error) {
-                        Text(
-                            text = stringResource(R.string.media_editor_failed),
-                            style = ReelTheme.type.bodyM,
-                            color = ReelTheme.colors.error,
-                        )
-                    }
-
-                    Text(
-                        text = stringResource(R.string.media_editor_keep_original),
-                        style = ReelTheme.type.label,
-                        color = ReelTheme.colors.textTertiary,
-                    )
-                    ReelButton(
-                        text = stringResource(R.string.media_editor_save),
-                        onClick = viewModel::export,
-                        loading = state.exporting,
-                        enabled = !state.exporting,
-                    )
-                    Spacer(Modifier.height(ReelTheme.spacing.xl))
-                }
-            }
-        }
-    }
-}
-
-@androidx.annotation.OptIn(UnstableApi::class)
-@Composable
-private fun EditorPreview(
-    uri: String,
-    title: String,
-    kind: VaultKind,
-    cropRect: CropRect,
-    cropEnabled: Boolean,
-    sourceWidth: Int,
-    sourceHeight: Int,
-    onCropRectChange: (CropRect) -> Unit,
-) {
-    val colors = ReelTheme.colors
-    val shape = RoundedCornerShape(ReelTheme.radius.card)
-    when (kind) {
-        VaultKind.Video -> VideoPreview(
-            uri = uri,
-            shape = shape,
-            cropRect = cropRect,
-            cropEnabled = cropEnabled,
-            onCropRectChange = onCropRectChange,
-        )
-
-        VaultKind.Audio -> AudioPreview(uri = uri, title = title, shape = shape)
-
-        VaultKind.Image -> {
-            val context = LocalContext.current
-            var bitmap by remember(uri) { mutableStateOf<Bitmap?>(null) }
-            LaunchedEffect(uri) { bitmap = decodePreview(context, uri) }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(shape)
-                    .background(colors.elevated),
-                contentAlignment = Alignment.Center,
-            ) {
-                bitmap?.let { image ->
-                    Image(
-                        bitmap = image.asImageBitmap(),
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } ?: Icon(
-                    imageVector = ReelIcons.Clapperboard,
-                    contentDescription = null,
-                    tint = colors.textTertiary,
-                    modifier = Modifier.size(40.dp),
-                )
-                if (cropEnabled) {
-                    CropOverlay(
-                        rect = cropRect,
-                        onRectChange = onCropRectChange,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@androidx.annotation.OptIn(UnstableApi::class)
-@Composable
-private fun VideoPreview(
-    uri: String,
-    shape: RoundedCornerShape,
-    cropRect: CropRect,
-    cropEnabled: Boolean,
-    onCropRectChange: (CropRect) -> Unit,
-) {
-    val colors = ReelTheme.colors
-    val context = LocalContext.current
-    val player = remember(uri) { ExoPlayer.Builder(context).build() }
-    var positionMs by remember(player) { mutableStateOf(0L) }
-    var durationMs by remember(player) { mutableStateOf(0L) }
-    var playing by remember(player) { mutableStateOf(false) }
-
-    DisposableEffect(player) {
-        player.setMediaItem(MediaItem.fromUri(uri))
-        player.prepare()
-        player.playWhenReady = false
-        player.repeatMode = Player.REPEAT_MODE_OFF
-        onDispose { player.release() }
-    }
-
-    LaunchedEffect(player) {
-        while (true) {
-            positionMs = player.currentPosition.coerceAtLeast(0L)
-            durationMs = player.duration.coerceAtLeast(0L)
-            playing = player.isPlaying
-            delay(250L)
-        }
-    }
-
-    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.xs)) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .weight(1f)
-                .clip(shape)
-                .background(colors.elevated),
-        ) {
-            AndroidView(
-                factory = { viewContext ->
-                    val view = LayoutInflater.from(viewContext)
-                        .inflate(R.layout.media_player_view, null) as PlayerView
-                    view.apply {
-                        this.player = player
-                        keepScreenOn = true
-                    }
-                },
-                update = { view -> view.player = player },
-                modifier = Modifier.fillMaxSize(),
-            )
-            if (cropEnabled) {
-                CropOverlay(
-                    rect = cropRect,
-                    onRectChange = onCropRectChange,
-                )
-            }
-        }
-        PlaybackControls(
-            positionMs = positionMs,
-            durationMs = durationMs,
-            playing = playing,
-            onPlayPause = {
-                if (player.isPlaying) {
-                    player.pause()
-                } else {
-                    if (durationMs > 0L && player.currentPosition >= durationMs - 250L) {
-                        player.seekTo(0L)
-                    }
-                    player.play()
-                }
-            },
-            onSeek = { player.seekTo(it) },
-        )
-    }
-}
-
-@androidx.annotation.OptIn(UnstableApi::class)
-@Composable
-private fun AudioPreview(
-    uri: String,
-    title: String,
-    shape: RoundedCornerShape,
-) {
-    val colors = ReelTheme.colors
-    val context = LocalContext.current
-    val player = remember(uri) { ExoPlayer.Builder(context).build() }
-    var positionMs by remember(player) { mutableStateOf(0L) }
-    var durationMs by remember(player) { mutableStateOf(0L) }
-    var playing by remember(player) { mutableStateOf(false) }
-
-    DisposableEffect(player) {
-        player.setMediaItem(MediaItem.fromUri(uri))
-        player.prepare()
-        player.playWhenReady = false
-        onDispose { player.release() }
-    }
-
-    LaunchedEffect(player) {
-        while (true) {
-            positionMs = player.currentPosition.coerceAtLeast(0L)
-            durationMs = player.duration.coerceAtLeast(0L)
-            playing = player.isPlaying
-            delay(250L)
-        }
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.xs)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(shape)
-                .background(colors.elevated)
-                .padding(ReelTheme.spacing.m),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
-        ) {
-            Icon(
-                imageVector = ReelIcons.AudioLines,
-                contentDescription = null,
-                tint = colors.accent,
-                modifier = Modifier.size(40.dp),
-            )
-            Text(
-                text = title,
-                style = ReelTheme.type.bodyL,
-                color = colors.textPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        PlaybackControls(
-            positionMs = positionMs,
-            durationMs = durationMs,
-            playing = playing,
-            onPlayPause = {
-                if (player.isPlaying) player.pause() else player.play()
-            },
-            onSeek = { player.seekTo(it) },
-        )
-    }
-}
-
-@Composable
-private fun PlaybackControls(
-    positionMs: Long,
-    durationMs: Long,
-    playing: Boolean,
-    onPlayPause: () -> Unit,
-    onSeek: (Long) -> Unit,
-) {
-    val colors = ReelTheme.colors
-    val duration = durationMs.coerceAtLeast(1L)
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.xs),
-    ) {
-        IconButton(onClick = onPlayPause) {
-            Icon(
-                imageVector = if (playing) ReelIcons.Pause else ReelIcons.Play,
-                contentDescription = stringResource(
-                    if (playing) R.string.media_editor_pause else R.string.media_editor_play,
-                ),
-                tint = colors.accent,
-            )
-        }
-        Slider(
-            value = positionMs.coerceIn(0L, duration).toFloat(),
-            onValueChange = { onSeek(it.toLong()) },
-            valueRange = 0f..duration.toFloat(),
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            text = formatEditorTime(positionMs),
-            style = ReelTheme.type.mono,
-            color = colors.textSecondary,
-        )
-    }
-}
-
-@Composable
-private fun CropOverlay(
-    rect: CropRect,
-    onRectChange: (CropRect) -> Unit,
-) {
-    val colors = ReelTheme.colors
-    val density = LocalDensity.current
-    val handleRadius = with(density) { 32.dp.toPx() }
-    val handleVisualRadius = with(density) { 7.dp.toPx() }
-    var viewSize by remember { mutableStateOf(IntSize.Zero) }
-    val currentRect by rememberUpdatedState(rect)
-    val currentOnRectChange by rememberUpdatedState(onRectChange)
-
-    Canvas(
         modifier = Modifier
             .fillMaxSize()
-            .onSizeChanged { viewSize = it }
-            .pointerInput(viewSize, handleRadius) {
-                if (viewSize.width <= 0 || viewSize.height <= 0) return@pointerInput
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    var frame = currentRect
-                    val handle = nearestHandle(
-                        frame,
-                        down.position,
-                        viewSize,
-                        handleRadius,
-                    ) ?: return@awaitEachGesture
-                    down.consume()
-                    val pointerId = down.id
-                    while (true) {
-                        val change = awaitPointerEvent()
-                            .changes
-                            .firstOrNull { it.id == pointerId }
-                            ?: break
-                        if (!change.pressed) break
-                        val delta = change.positionChange()
-                        if (delta != Offset.Zero) {
-                            frame = frame.dragHandle(
-                                handle = handle,
-                                dx = delta.x / viewSize.width,
-                                dy = delta.y / viewSize.height,
-                            )
-                            currentOnRectChange(frame)
-                            change.consume()
-                        }
+            .background(colors.base)
+    ) {
+        // Top bar - 56 dp
+        TopAppBar(
+            modifier = Modifier.height(topBarHeight),
+            elevation = MaterialTheme.elevationSurfacesSmall,
+            onBackPressed = onBack,
+            colors = TopAppBarDefaults.TopAppBarColors(
+                containerColor = colors.base,
+                secondaryContainerColor = colors.elevated,
+            ),
+        ) {
+            Row(
+                modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                arrangement = Arrangement.SpaceBetween,
+            ) {
+                // Back button (X)
+                IconButton(
+                    onClick = onBack,
+                    contentDescription = stringResource(R.string.back),
+                ) {
+                    Icon(
+                        imageVector = ReelIcons.ArrowBack,
+                        contentDescription = null,
+                        tint = colors.textPrimary,
+                    )
+                }
+
+                // Title
+                Text(
+                    text = route.title,
+                    style = ReelTheme.type.titleL,
+                    color = colors.textPrimary,
+                    overflow = TextOverflow.Ellipsis,
+                )
+
+                // Export button
+                IconButton(
+                    contentDescription = stringResource(R.string.export),
+                ) {
+                    Icon(
+                        imageVector = ReelIcons.Share2,
+                        contentDescription = null,
+                        tint = colors.gold,
+                    )
+                }
+            }
+        }
+
+        // Main column with preview
+        Column(
+            modifier = Modifier
+                .padding(topBarHeight)
+                .fillMaxWidth()
+                .weight(1f)
+                .background(colors.base)
+        ) {
+            // Preview area - weight 1f, at least 38% of height
+            // On 800dp phone: 432dp (54%). On 640dp phone: 272dp (42%).
+            // We'll use weight(1f) and let the parent layout handle sizing.
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .background(Color.DarkGray)
+            ) {
+                // Preview placeholder - in real implementation would be PlayerView
+                // For now, just a gray box representing the preview
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .aspectRatio(16 / 9)
+                )
+            }
+
+            // Transport row - 44 dp
+            Box(
+                modifier = Modifier
+                    .height(transportRowHeight)
+                    .background(colors.surface)
+                    .padding(horizontal = 16.dp)
+            ) {
+                Row(
+                    modifier.fillMaxSize(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    // Play icon
+                    IconButton(
+                        contentDescription = stringResource(R.string.play),
+                    ) {
+                        Icon(
+                            imageVector = ReelIcons.PlayArrow,
+                            contentDescription = null,
+                            tint = colors.gold,
+                        )
+                    }
+
+                    // Time text
+                    Text(
+                        text = "00:12 / 01:30",
+                        style = ReelTheme.type.bodyM,
+                        color = colors.textPrimary,
+                    )
+
+                    // Undo/Redo icons
+                    IconButton(enabled = false) {
+                        Icon(
+                            imageVector = ReelIcons.Undo,
+                            contentDescription = null,
+                            tint = colors.textTertiary,
+                        )
+                    }
+                    IconButton(enabled = false) {
+                        Icon(
+                            imageVector = ReelIcons.Redo,
+                            contentDescription = null,
+                            tint = colors.textTertiary,
+                        )
                     }
                 }
-            },
-    ) {
-        val left = rect.left * size.width
-        val top = rect.top * size.height
-        val right = rect.right * size.width
-        val bottom = rect.bottom * size.height
-        val shade = colors.cropScrim
-        drawRect(shade, topLeft = Offset.Zero, size = Size(size.width, top))
-        drawRect(shade, topLeft = Offset(0f, bottom), size = Size(size.width, size.height - bottom))
-        drawRect(shade, topLeft = Offset(0f, top), size = Size(left, bottom - top))
-        drawRect(
-            shade,
-            topLeft = Offset(right, top),
-            size = Size(size.width - right, bottom - top),
-        )
-        drawRect(
-            color = Color.White,
-            topLeft = Offset(left, top),
-            size = Size((right - left).coerceAtLeast(0f), (bottom - top).coerceAtLeast(0f)),
-            style = Stroke(width = 2.dp.toPx()),
-        )
-        for (step in 1..2) {
-            val x = left + (right - left) * step / 3f
-            val y = top + (bottom - top) * step / 3f
-            drawLine(
-                color = Color.White.copy(alpha = 0.45f),
-                start = Offset(x, top),
-                end = Offset(x, bottom),
-                strokeWidth = 1.dp.toPx(),
-            )
-            drawLine(
-                color = Color.White.copy(alpha = 0.45f),
-                start = Offset(left, y),
-                end = Offset(right, y),
-                strokeWidth = 1.dp.toPx(),
-            )
-        }
-        cropHandleCenters(rect, size).forEach { (handle, point) ->
-            val radius = if (handle.isCorner) handleVisualRadius else handleVisualRadius * 0.72f
-            drawCircle(
-                color = Color.Black.copy(alpha = 0.55f),
-                radius = radius + 1.5.dp.toPx(),
-                center = point,
-            )
-            drawCircle(
-                color = colors.accent,
-                radius = radius,
-                center = point,
-            )
+            }
+
+            // Timeline area - 120 dp
+            Box(
+                modifier = Modifier
+                    .height(timelineHeight)
+                    .background(colors.surface)
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                // Ruler
+                Row(
+                    modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = "0:00",
+                        style = ReelTheme.type.caption,
+                        color = colors.textTertiary,
+                    )
+                    Spacer(Modifier.width(80))
+                    Text(
+                        text = "0:05",
+                        style = ReelTheme.type.caption,
+                        color = colors.textTertiary,
+                    )
+                    Spacer(Modifier.width(80))
+                    Text(
+                        text = "0:10",
+                        style = ReelTheme.type.caption,
+                        color = colors.textTertiary,
+                    )
+                    Spacer(Modifier.width(80))
+                    Text(
+                        text = "0:15",
+                        style = ReelTheme.type.caption,
+                        color = colors.textTertiary,
+                    )
+                }
+
+                // Clip blocks (fake)
+                // Simulating 3 clip blocks
+                Box(
+                    modifier
+                        .height(64.dp)
+                        .background(colors.surface)
+                        .padding(Modifier.vertical(4.dp))
+                )
+                Box(
+                    modifier
+                        .height(64.dp)
+                        .background(colors.surface)
+                        .padding(Modifier.vertical(4.dp))
+                )
+                Box(
+                    modifier
+                        .height(64.dp)
+                        .background(colors.surface)
+                        .padding(Modifier.vertical(4.dp))
+                )
+
+                // Playhead (fixed centre)
+                Box(
+                    modifier
+                        .width(32.dp)
+                        .height(64.dp)
+                        .background(colors.gold)
+                        .align(Alignment.CenterHorizontally)
+                )
+            }
+
+            // Tool strip - 76 dp, horizontal scroll
+            Box(
+                modifier = Modifier
+                    .height(toolStripHeight)
+                    .background(colors.surface)
+                    .padding(horizontal = 16.dp)
+                    .horizontalScroll(rememberScrollState())
+            ) {
+                // Tool cells - each 64dp wide, 76dp tall
+                // But in a horizontal scroll, we show them as scrollable
+                Row(
+                    modifier
+                        .fillMaxWidth()
+                        .arrangement(Arrangement.SpaceEvenly),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    // Split tool
+                    ToolCell(
+                        icon = ReelIcons.Scissors,
+                        label = "Split",
+                        isActive = false,
+                        colors = colors,
+                    )
+
+                    // Delete tool
+                    ToolCell(
+                        icon = ReelIcons.Trash2,
+                        label = "Delete",
+                        isActive = false,
+                        colors = colors,
+                    )
+
+                    // Crop tool
+                    ToolCell(
+                        icon = ReelIcons.Crop,
+                        label = "Crop",
+                        isActive = false,
+                        colors = colors,
+                    )
+
+                    // Rotate tool
+                    ToolCell(
+                        icon = ReelIcons.Rotate9d,
+                        label = "Rotate",
+                        isActive = false,
+                        colors = colors,
+                    )
+
+                    // Speed tool
+                    ToolCell(
+                        icon = ReelIcons.Speed,
+                        label = "1.0x",
+                        isActive = true,
+                        colors = colors,
+                    )
+
+                    // Volume tool
+                    ToolCell(
+                        icon = ReelIcons.Volume,
+                        label = "Vol",
+                        isActive = false,
+                        colors = colors,
+                    )
+                }
+            }
         }
     }
 }
 
-private enum class CropHandle {
-    Left,
-    Top,
-    Right,
-    Bottom,
-    TopLeft,
-    TopRight,
-    BottomLeft,
-    BottomRight,
-    ;
-
-    val isCorner: Boolean
-        get() = this == TopLeft || this == TopRight || this == BottomLeft || this == BottomRight
-}
-
-private fun cropHandleCenters(
-    rect: CropRect,
-    size: Size,
-): List<Pair<CropHandle, Offset>> {
-    val left = rect.left * size.width
-    val top = rect.top * size.height
-    val right = rect.right * size.width
-    val bottom = rect.bottom * size.height
-    val centerX = (left + right) / 2f
-    val centerY = (top + bottom) / 2f
-    return listOf(
-        CropHandle.TopLeft to Offset(left, top),
-        CropHandle.TopRight to Offset(right, top),
-        CropHandle.BottomLeft to Offset(left, bottom),
-        CropHandle.BottomRight to Offset(right, bottom),
-        CropHandle.Top to Offset(centerX, top),
-        CropHandle.Bottom to Offset(centerX, bottom),
-        CropHandle.Left to Offset(left, centerY),
-        CropHandle.Right to Offset(right, centerY),
+@Composable
+fun ToolCell(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    isActive: Boolean,
+    colors: ReelColors,
+) {
+    IconButton(
+        enabled = isActive,
+        contentDescription = label,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (isActive) colors.gold else colors.textTertiary,
+        )
+    }
+    Text(
+        text = label,
+        style = ReelTheme.type.caption,
+        color = if (isActive) colors.gold else colors.textTertiary,
+        modifier = Modifier.padding(8.dp),
     )
 }
 
-private fun nearestHandle(
-    rect: CropRect,
-    offset: Offset,
-    size: IntSize,
-    threshold: Float,
-): CropHandle? {
-    val left = rect.left * size.width
-    val top = rect.top * size.height
-    val right = rect.right * size.width
-    val bottom = rect.bottom * size.height
-    val cornerThreshold = threshold * 1.25f
-    val nearLeft = offset.x in (left - threshold)..(left + threshold)
-    val nearRight = offset.x in (right - threshold)..(right + threshold)
-    val nearTop = offset.y in (top - threshold)..(top + threshold)
-    val nearBottom = offset.y in (bottom - threshold)..(bottom + threshold)
-    val cornerLeft = offset.x in (left - cornerThreshold)..(left + cornerThreshold)
-    val cornerRight = offset.x in (right - cornerThreshold)..(right + cornerThreshold)
-    val cornerTop = offset.y in (top - cornerThreshold)..(top + cornerThreshold)
-    val cornerBottom = offset.y in (bottom - cornerThreshold)..(bottom + cornerThreshold)
-
-    return when {
-        cornerLeft && cornerTop -> CropHandle.TopLeft
-        cornerRight && cornerTop -> CropHandle.TopRight
-        cornerLeft && cornerBottom -> CropHandle.BottomLeft
-        cornerRight && cornerBottom -> CropHandle.BottomRight
-        nearTop && offset.x in left..right -> CropHandle.Top
-        nearBottom && offset.x in left..right -> CropHandle.Bottom
-        nearLeft && offset.y in top..bottom -> CropHandle.Left
-        nearRight && offset.y in top..bottom -> CropHandle.Right
-        else -> null
-    }
-}
-
-private fun CropRect.dragHandle(
-    handle: CropHandle,
-    dx: Float,
-    dy: Float,
-): CropRect {
-    val minSize = MIN_CROP_SIZE
-    val safeLeft = left.coerceIn(0f, 1f - minSize)
-    val safeTop = top.coerceIn(0f, 1f - minSize)
-    val safeRight = right.coerceIn(safeLeft + minSize, 1f)
-    val safeBottom = bottom.coerceIn(safeTop + minSize, 1f)
-    return when (handle) {
-        CropHandle.Left -> CropRect(
-            left = (safeLeft + dx).coerceIn(0f, safeRight - minSize),
-            top = safeTop,
-            right = safeRight,
-            bottom = safeBottom,
-        )
-
-        CropHandle.Top -> CropRect(
-            left = safeLeft,
-            top = (safeTop + dy).coerceIn(0f, safeBottom - minSize),
-            right = safeRight,
-            bottom = safeBottom,
-        )
-
-        CropHandle.Right -> CropRect(
-            left = safeLeft,
-            top = safeTop,
-            right = (safeRight + dx).coerceIn(safeLeft + minSize, 1f),
-            bottom = safeBottom,
-        )
-
-        CropHandle.Bottom -> CropRect(
-            left = safeLeft,
-            top = safeTop,
-            right = safeRight,
-            bottom = (safeBottom + dy).coerceIn(safeTop + minSize, 1f),
-        )
-
-        CropHandle.TopLeft -> CropRect(
-            left = (safeLeft + dx).coerceIn(0f, safeRight - minSize),
-            top = (safeTop + dy).coerceIn(0f, safeBottom - minSize),
-            right = safeRight,
-            bottom = safeBottom,
-        )
-
-        CropHandle.TopRight -> CropRect(
-            left = safeLeft,
-            top = (safeTop + dy).coerceIn(0f, safeBottom - minSize),
-            right = (safeRight + dx).coerceIn(safeLeft + minSize, 1f),
-            bottom = safeBottom,
-        )
-
-        CropHandle.BottomLeft -> CropRect(
-            left = (safeLeft + dx).coerceIn(0f, safeRight - minSize),
-            top = safeTop,
-            right = safeRight,
-            bottom = (safeBottom + dy).coerceIn(safeTop + minSize, 1f),
-        )
-
-        CropHandle.BottomRight -> CropRect(
-            left = safeLeft,
-            top = safeTop,
-            right = (safeRight + dx).coerceIn(safeLeft + minSize, 1f),
-            bottom = (safeBottom + dy).coerceIn(safeTop + minSize, 1f),
-        )
-    }
+@Composable
+fun DefaultText(text: String, style: TextStyle, color: Color): Text {
+    Text(
+        text = text,
+        style = style,
+        color = color,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Composable
-private fun TrimControls(
-    state: MediaEditorUiState,
-    onStartChange: (Long) -> Unit,
-    onEndChange: (Long) -> Unit,
+fun DefaultIcon(
+    imageVector: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String?,
+    tint: Color,
+    contentColor: Color,
 ) {
-    val duration = state.durationMs.coerceAtLeast(1L)
-    Column(verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.xs)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = stringResource(R.string.media_editor_trim),
-                style = ReelTheme.type.label,
-                color = ReelTheme.colors.textSecondary,
-            )
-            Text(
-                text = "${formatEditorTime(state.startMs)} – ${formatEditorTime(state.endMs)}",
-                style = ReelTheme.type.mono,
-                color = ReelTheme.colors.accent,
-            )
-        }
-        Text(
-            text = stringResource(R.string.media_editor_start),
-            style = ReelTheme.type.label,
-            color = ReelTheme.colors.textTertiary,
-        )
-        Slider(
-            value = state.startMs.toFloat().coerceIn(0f, duration.toFloat()),
-            onValueChange = { onStartChange(it.toLong()) },
-            valueRange = 0f..duration.toFloat(),
-        )
-        Text(
-            text = stringResource(R.string.media_editor_end),
-            style = ReelTheme.type.label,
-            color = ReelTheme.colors.textTertiary,
-        )
-        Slider(
-            value = state.endMs.toFloat().coerceIn(0f, duration.toFloat()),
-            onValueChange = { onEndChange(it.toLong()) },
-            valueRange = 0f..duration.toFloat(),
-        )
-    }
-}
-
-private suspend fun decodePreview(context: Context, uri: String): Bitmap? =
-    withContext(Dispatchers.IO) {
-        runCatching {
-            val parsed = Uri.parse(uri)
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            context.contentResolver.openInputStream(parsed)?.use { stream ->
-                BitmapFactory.decodeStream(stream, null, bounds)
-            }
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
-            var sample = 1
-            while (
-                bounds.outWidth / sample > PREVIEW_MAX_DIMENSION ||
-                bounds.outHeight / sample > PREVIEW_MAX_DIMENSION
-            ) {
-                sample *= 2
-            }
-            val options = BitmapFactory.Options().apply { inSampleSize = sample }
-            context.contentResolver.openInputStream(parsed)?.use { stream ->
-                BitmapFactory.decodeStream(stream, null, options)
-            }
-        }.getOrNull()
-    }
-
-private fun EditorCrop.labelRes(): Int = when (this) {
-    EditorCrop.Original -> R.string.media_editor_crop_original
-    EditorCrop.Free -> R.string.media_editor_crop_free
-    EditorCrop.Landscape -> R.string.media_editor_crop_landscape
-    EditorCrop.Square -> R.string.media_editor_crop_square
-    EditorCrop.Portrait -> R.string.media_editor_crop_portrait
-}
-
-private const val PREVIEW_MAX_DIMENSION = 2_048
-private const val MIN_CROP_SIZE = 0.08f
-
-private fun formatEditorTime(positionMs: Long): String {
-    val totalSeconds = (positionMs.coerceAtLeast(0L) / 1_000L).toInt()
-    val hours = totalSeconds / 3_600
-    val minutes = (totalSeconds % 3_600) / 60
-    val seconds = totalSeconds % 60
-    val base = String.format(Locale.US, "%02d:%02d", minutes, seconds)
-    return if (hours > 0) String.format(Locale.US, "%d:%s", hours, base) else base
+    Icon(
+        imageVector = imageVector,
+        contentDescription = contentDescription,
+        tint = tint,
+    )
 }
