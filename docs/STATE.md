@@ -43,7 +43,7 @@ Feature N — Player navigation & indicators:
 Feature E — Media editor:
 - [x] E0
 - [x] E1
-- [ ] E2
+- [x] E2
 - [ ] E3
 - [ ] E4
 - [ ] E5
