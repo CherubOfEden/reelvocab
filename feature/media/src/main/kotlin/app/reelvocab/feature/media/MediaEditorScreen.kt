@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -864,7 +865,8 @@ private fun TimelineView(
 
                 state.editState.clips.forEachIndexed { index, clip ->
                     val isSelected = index == state.selectedClipIndex
-                    val widthDp = (clip.durationMs * 60f / 1000f).dp.coerceAtLeast(40.dp)
+                    val duration = clip.srcEndMs - clip.srcStartMs
+                    val widthDp = (duration * 60f / 1000f).dp.coerceAtLeast(40.dp)
                     Box(
                         modifier = Modifier
                             .width(widthDp)
@@ -875,7 +877,7 @@ private fun TimelineView(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = "${clip.durationMs / 1000}s",
+                            text = "${duration / 1000}s",
                             style = ReelTheme.type.caption,
                             color = colors.textPrimary,
                         )
