@@ -16,6 +16,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import app.reelvocab.feature.media.R
 
 @OptIn(UnstableApi::class)
 @Composable
