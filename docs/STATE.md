@@ -25,7 +25,7 @@
 ## Queue
 Plan: docs/work/editor-v2-plan.md
 Protocol: one slice per message; the owner types next
-Order: N0, N1, N2, ..., N11.
+Order: N0, N1, N2, then P4, P5.
 
 Feature Editor v2:
 - [x] N0 recon and api probe
