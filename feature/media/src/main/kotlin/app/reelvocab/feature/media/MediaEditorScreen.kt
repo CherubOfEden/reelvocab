@@ -2,10 +2,9 @@ package app.reelvocab.feature.media
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,10 +22,10 @@ fun MediaEditorScreen() {
     Column(
         modifier = Modifier.fillMaxSize()
     ) {
-        // Preview area - 200dp high, fills width
+        // Preview area
         Box(
             modifier = Modifier
-                .width(Modifier.fillMaxWidth())
+                .width(300.dp)
                 .height(200.dp)
                 .background(Color.DarkGray)
         ) {
@@ -40,13 +39,13 @@ fun MediaEditorScreen() {
         if (showControls) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .width(300.dp)
                     .height(80.dp)
                     .background(Color.DarkGray)
                     .padding(8.dp)
             ) {
                 Text(
-                    text = "Controls — Step S1: Adaptive Column Layout",
+                    text = "Controls — Step S1: Fixed-Width Column Layout",
                     color = Color.White
                 )
             }
