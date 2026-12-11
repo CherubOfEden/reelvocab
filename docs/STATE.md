@@ -28,7 +28,7 @@ Protocol: one slice per message; the owner types next
 Order: N0, N1, N2, ..., N11.
 
 Feature Editor v2:
-- [ ] N0 recon and api probe
+- [x] N0 recon and api probe
 - [ ] N1 pure model and tests
 - [ ] N2 skeleton
 - [ ] N3 player in the box
