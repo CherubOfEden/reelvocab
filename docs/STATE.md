@@ -41,7 +41,7 @@ Feature N — Player navigation & indicators:
 - [x] N3 swipe navigation + auto-play
 
 Feature E — Media editor:
-- [ ] E0
+- [x] E0
 - [ ] E1
 - [ ] E2
 - [ ] E3
