@@ -36,13 +36,13 @@ class TimelineFunctionsTest {
         assertTrue(result.isSuccess)
         val (newClips, newTexts) = result.getOrThrow()
         assertEquals(2, newClips.size)
-        // A was entirely before 1000 (wait: A is [200, 700], del is [1000, 2000]) -> A remains
-        // B was [1500, 2500], del is [1000, 2000] -> starts before, ends after -> trim: 1500-1000=500, 2500-1000=1500? No, shift.
-        // B [1500, 2500] overlaps with [1000, 2000]. Overlap end [1500, 2000] removed.
-        // New B should be [1000, 2000]? Let's check logic: B.start >= delStart(1000) and B.end > delEnd(2000) -> [1000, 1500]
-        
-        assertEquals(1, newTexts.size)
+        // A [200, 700]: entirely before del [1000, 2000] -> unchanged
+        // B [1500, 2500]: startMs >= delStart (1500>=1000) && endMs > delEnd (2500>2000) -> trim to [1000, 1500]
+        assertEquals(2, newTexts.size)
         assertEquals("A", newTexts[0].id)
+        assertEquals("B", newTexts[1].id)
+        assertEquals(1000L, newTexts[1].startMs)
+        assertEquals(1500L, newTexts[1].endMs)
     }
 
     @Test
