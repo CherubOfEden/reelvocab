@@ -182,12 +182,48 @@ fun Editor2Screen(
             }
         )
 
-        // 6. Text lanes
+        // 6. Split/Delete row for clip
+        if (selectedClipIndex != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.elevated)
+                    .padding(horizontal = 48.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TextButton(onClick = { viewModel.onSplit() }) {
+                    Text("Split")
+                }
+                TextButton(onClick = { viewModel.onDelete() }) {
+                    Text("Delete")
+                }
+            }
+        }
+
+        // Split/Delete row for text
+        if (selectedTextId != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.elevated)
+                    .padding(horizontal = 48.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TextButton(onClick = { viewModel.onSplitText() }) {
+                    Text("Split")
+                }
+                TextButton(onClick = { viewModel.onDeleteText() }) {
+                    Text("Delete")
+                }
+            }
+        }
+
+        // 7. Text lanes
         Box(modifier = Modifier.height(32.dp).fillMaxWidth().background(colors.elevated).border(1.dp, Color.Magenta)) {
             Text("Text Lanes", modifier = Modifier.align(Alignment.Center), color = colors.textSecondary)
         }
 
-        // 7. Tool row: scissors (with submenu), text, canvas, Save
+        // 8. Tool row: scissors (hidden), text, canvas, Save
         Column(modifier = Modifier.height(72.dp).fillMaxWidth().background(colors.surface).border(1.dp, Color.White)) {
             // Canvas tools row
             Row(
@@ -196,14 +232,8 @@ fun Editor2Screen(
                     .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Scissors button
-                IconButton(onClick = {
-                    if (selectedClipIndex != null) {
-                        viewModel.onSplit()
-                    }
-                }) {
-                    Icon(ReelIcons.Scissors, null, tint = colors.textPrimary)
-                }
+                // Scissors button (hidden - functionality moved below timeline)
+                Spacer(Modifier.size(48.dp))
 
                 // Text button
                 IconButton(onClick = { showTextDialog = true }) {
@@ -220,42 +250,6 @@ fun Editor2Screen(
                 // Save button
                 IconButton(onClick = {}) {
                     Icon(ReelIcons.Save, null, tint = colors.textPrimary)
-                }
-            }
-
-            // Split/Delete row for clip
-            if (selectedClipIndex != null) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(colors.elevated)
-                        .padding(horizontal = 48.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    TextButton(onClick = { viewModel.onSplit() }) {
-                        Text("Split")
-                    }
-                    TextButton(onClick = { viewModel.onDelete() }) {
-                        Text("Delete")
-                    }
-                }
-            }
-
-            // Split/Delete row for text
-            if (selectedTextId != null) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(colors.elevated)
-                        .padding(horizontal = 48.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    TextButton(onClick = { viewModel.onSplitText() }) {
-                        Text("Split")
-                    }
-                    TextButton(onClick = { viewModel.onDeleteText() }) {
-                        Text("Delete")
-                    }
                 }
             }
         }
