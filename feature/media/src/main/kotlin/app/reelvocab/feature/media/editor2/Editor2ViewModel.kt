@@ -239,8 +239,8 @@ class Editor2ViewModel @Inject constructor(
                     .setUri(Uri.parse(project.sourceUri))
                     .setClippingConfiguration(
                         MediaItem.ClippingConfiguration.Builder()
-                            .setStartPositionMs(clip.startMs)
-                            .setEndPositionMs(clip.startMs + clip.durationMs)
+                            .setStartPositionMs(clip.srcStartMs)
+                            .setEndPositionMs(clip.srcEndMs)
                             .build()
                     )
                     .build()
@@ -254,8 +254,9 @@ class Editor2ViewModel @Inject constructor(
                 }
 
                 val editedItem = EditedMediaItem.Builder(mediaItem).apply {
+                    val effects = mutableListOf<androidx.media3.common.Effect>()
                     if (cropEffect != null) {
-                        setEffects(Effects(emptyList(), listOf(cropEffect)))
+                        effects.add(cropEffect)
                     }
                     // Add text overlays for this clip-time range
                     val overlays = project.texts.filter { text ->
@@ -263,9 +264,8 @@ class Editor2ViewModel @Inject constructor(
                     }.map { text ->
                         BitmapOverlay.createStaticBitmapOverlay(renderTextBitmap(text))
                     }
-                    if (overlays.isNotEmpty()) {
-                        setEffects(Effects(emptyList(), listOf(cropEffect ?: Crop(0f, 1f, 0f, 1f)) + overlays))
-                    }
+                    effects.addAll(overlays)
+                    setEffects(Effects(emptyList(), effects))
                 }.build()
                 
                 editedItem
