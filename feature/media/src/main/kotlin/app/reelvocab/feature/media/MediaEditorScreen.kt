@@ -879,12 +879,15 @@ private fun TimelineView(
             }
         }
 
+        var containerWidth by remember { mutableStateOf(0) }
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp)
                 .clip(RoundedCornerShape(ReelTheme.radius.card))
-                .background(colors.elevated),
+                .background(colors.elevated)
+                .onSizeChanged { containerWidth = it.width },
             contentAlignment = Alignment.Center,
         ) {
             Row(
@@ -895,9 +898,6 @@ private fun TimelineView(
             ) {
                 // Spacer width is set to half the container width so the first frame
                 // starts right at the center split line.
-                // We'll use onSizeChanged to get the container width.
-                var containerWidth by remember { mutableStateOf(0) }
-                
                 Spacer(
                     modifier = Modifier
                         .width(with(LocalDensity.current) { (containerWidth / 2).toDp() })
@@ -917,12 +917,6 @@ private fun TimelineView(
                         .width(with(LocalDensity.current) { (containerWidth / 2).toDp() })
                 )
             }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .onSizeChanged { containerWidth = it.width },
-            )
 
             Box(
                 modifier = Modifier
