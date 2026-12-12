@@ -259,7 +259,7 @@ class Editor2ViewModel @Inject constructor(
                         effects.add(cropEffect)
                     }
                     // Add text overlays for this clip-time range
-                    val overlays: List<androidx.media3.common.Effect> = project.texts.filter { text ->
+                    val overlays: List<androidx.media3.effect.BitmapOverlay> = project.texts.filter { text ->
                         text.startMs < clip.srcEndMs && text.endMs > clip.srcStartMs
                     }.map { text ->
                         BitmapOverlay.createStaticBitmapOverlay(renderTextBitmap(text))
@@ -273,7 +273,7 @@ class Editor2ViewModel @Inject constructor(
 
             val composition = Composition.Builder(mediaItems).build()
 
-            val instance = Transformer.Builder(context)
+            val transformerInstance = Transformer.Builder(context)
                 .addListener(object : Transformer.Listener {
                     override fun onCompleted(
                         composition: Composition,
@@ -309,9 +309,9 @@ class Editor2ViewModel @Inject constructor(
                 })
                 .build()
 
-            transformer = instance
-            instance.start(composition, output.absolutePath)
-            monitorProgress(instance)
+            transformer = transformerInstance
+            transformerInstance.start(composition, output.absolutePath)
+            monitorProgress(transformerInstance)
         }
     }
 
