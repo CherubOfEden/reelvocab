@@ -259,7 +259,7 @@ class Editor2ViewModel @Inject constructor(
                         effects.add(cropEffect)
                     }
                     // Add text overlays for this clip-time range
-                    val overlays = project.texts.filter { text ->
+                    val overlays: List<androidx.media3.common.Effect> = project.texts.filter { text ->
                         text.startMs < clip.srcEndMs && text.endMs > clip.srcStartMs
                     }.map { text ->
                         BitmapOverlay.createStaticBitmapOverlay(renderTextBitmap(text))
@@ -316,8 +316,8 @@ class Editor2ViewModel @Inject constructor(
     }
 
     private fun renderTextBitmap(text: TextItem): Bitmap {
-        val w = project.displayedW
-        val h = project.displayedH
+        val w = currentProject.displayedW
+        val h = currentProject.displayedH
         val textSize = text.sizeFrac * h
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -330,9 +330,9 @@ class Editor2ViewModel @Inject constructor(
             paint.isFakeBoldText = true
         }
         val textWidth = paint.measureText(text.text)
-        val x = w / 2 - textWidth / 2
-        val y = h / 2
-        canvas.drawText(text.text, x, y.toFloat(), paint)
+        val x = (text.cx * w) - (textWidth / 2)
+        val y = (text.cy * h) + (textSize / 3) // Simple baseline adjustment
+        canvas.drawText(text.text, x, y, paint)
         return bitmap
     }
 
