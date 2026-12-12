@@ -115,7 +115,7 @@ fun Editor2Screen(
                         tint = if (canRedo.value) colors.textPrimary else Color.Gray
                     )
                 }
-                
+
                 // Play/Pause
                 Spacer(Modifier.width(24.dp))
                 Icon(
@@ -127,15 +127,15 @@ fun Editor2Screen(
             }
         }
 
-// 4 & 5. Ruler and Frame timeline
-         val timelineState = rememberTimelineState(project.timelineDurationMs)
-         TimelineView(
-             state = timelineState,
-             project = project,
-             onTextSelected = { textItem ->
-                 textItem?.let { viewModel.onSelectText(it.id) }
-             }
-         )
+        // 4 & 5. Ruler and Frame timeline
+        val timelineState = rememberTimelineState(project.timelineDurationMs)
+        TimelineView(
+            state = timelineState,
+            project = project,
+            onTextSelected = { textItem ->
+                textItem?.let { viewModel.onSelectText(it.id) }
+            }
+        )
 
         // 6. Text lanes
         Box(modifier = Modifier.height(32.dp).fillMaxWidth().background(colors.elevated).border(1.dp, Color.Magenta)) {
@@ -148,7 +148,11 @@ fun Editor2Screen(
                 project.selection is Selection.ClipAt -> (project.selection as Selection.ClipAt).index
                 else -> null
             }
-            
+            val selectedTextId = when (val selection = project.selection) {
+                is Selection.TextOf -> selection.textId
+                else -> null
+            }
+
             // Canvas tools row
             Row(
                 modifier = Modifier
@@ -162,26 +166,26 @@ fun Editor2Screen(
                 }) {
                     Icon(ReelIcons.Scissors, null, tint = colors.textPrimary)
                 }
-                
+
                 // Text button
                 IconButton(onClick = { showTextDialog = true }) {
                     Icon(ReelIcons.Type, null, tint = colors.textPrimary)
                 }
-                
+
                 // Canvas button
                 IconButton(onClick = {}) {
                     Icon(ReelIcons.Crop, null, tint = colors.textPrimary)
                 }
-                
+
                 Spacer(Modifier.weight(1f))
-                
+
                 // Save button
                 IconButton(onClick = {}) {
                     Icon(ReelIcons.Save, null, tint = colors.textPrimary)
                 }
             }
-            
-            // Split/Delete row (placeholder for submenu)
+
+            // Split/Delete row for clip
             if (selectedClipIndex != null) {
                 Row(
                     modifier = Modifier
@@ -198,6 +202,67 @@ fun Editor2Screen(
                     }
                 }
             }
+
+            // Split/Delete row for text
+            if (selectedTextId != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(colors.elevated)
+                        .padding(horizontal = 48.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    TextButton(onClick = { viewModel.onSplitText() }) {
+                        Text("Split")
+                    }
+                    TextButton(onClick = { viewModel.onDeleteText() }) {
+                        Text("Delete")
+                    }
+                }
+            }
+        }
+
+        // Edit Text Dialog
+        if (showTextDialog) {
+            val selectedText = project.texts.find { it.id == selectedTextId }
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { showTextDialog = false },
+                title = { Text(if (selectedTextId != null) "Edit Text" else "Add Text") },
+                text = {
+                    Column {
+                        androidx.compose.material3.OutlinedTextField(
+                            value = if (selectedTextId != null && selectedText != null) selectedText.text else textInput,
+                            onValueChange = { newText ->
+                                if (selectedTextId != null && selectedText != null) {
+                                    viewModel.onEditText(selectedTextId, newText, selectedText.colorArgb, selectedText.bold, selectedText.sizeFrac)
+                                } else {
+                                    textInput = newText
+                                }
+                            },
+                            label = { Text("Text content") }
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        if (selectedTextId != null && selectedText != null) {
+                            // Already updated via onValueChange
+                            showTextDialog = false
+                        } else if (textInput.isNotBlank()) {
+                            viewModel.onAddText(textInput)
+                            textInput = ""
+                            showTextDialog = false
+                        }
+                    }) {
+                        Text("OK")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showTextDialog = false }) {
+                        Text("Cancel")
+                    }
+                }
+            )
         }
     }
 }

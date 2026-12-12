@@ -128,4 +128,51 @@ class Editor2ViewModel : ViewModel() {
         val newProject = project.copy(selection = Selection.TextOf(textId))
         _currentProject.value = newProject
     }
+
+    fun onEditText(textId: String, newText: String, newColorArgb: Int, newBold: Boolean, newSizeFrac: Float) {
+        val project = currentProject
+        val oldText = project.texts.find { it.id == textId } ?: return
+        val updatedText = oldText.copy(
+            text = newText,
+            colorArgb = newColorArgb,
+            bold = newBold,
+            sizeFrac = newSizeFrac
+        )
+        val newTexts = project.texts.map { if (it.id == textId) updatedText else it }
+        val newProject = project.copy(texts = newTexts, selection = Selection.TextOf(textId))
+        pushToHistory(newProject)
+    }
+
+    fun onSplitText() {
+        val project = currentProject
+        val selectedTextId = when (val selection = project.selection) {
+            is Selection.TextOf -> selection.textId
+            else -> return
+        }
+        val selectedText = project.texts.find { it.id == selectedTextId } ?: return
+        
+        val playheadMs = project.timelineDurationMs / 2
+        val newTexts = TimelineFunctions.splitText(
+            project.texts,
+            selectedTextId,
+            playheadMs,
+            { java.util.UUID.randomUUID().toString() }
+        ).getOrDefault(project.texts)
+        
+        val laneAssignment = TimelineFunctions.assignLanes(newTexts)
+        val newProject = project.copy(texts = newTexts, selection = Selection.None)
+        pushToHistory(newProject)
+    }
+
+    fun onDeleteText() {
+        val project = currentProject
+        val selectedTextId = when (val selection = project.selection) {
+            is Selection.TextOf -> selection.textId
+            else -> return
+        }
+        
+        val newTexts = project.texts.filter { it.id != selectedTextId }
+        val newProject = project.copy(texts = newTexts, selection = Selection.None)
+        pushToHistory(newProject)
+    }
 }
