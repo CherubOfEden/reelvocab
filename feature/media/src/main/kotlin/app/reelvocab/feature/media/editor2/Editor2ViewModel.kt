@@ -259,13 +259,13 @@ class Editor2ViewModel @Inject constructor(
                         effects.add(cropEffect)
                     }
                     // Add text overlays for this clip-time range
-                    val overlays: List<androidx.media3.effect.BitmapOverlay> = project.texts.filter { text ->
+                    val overlays = project.texts.filter { text ->
                         text.startMs < clip.srcEndMs && text.endMs > clip.srcStartMs
                     }.map { text ->
                         BitmapOverlay.createStaticBitmapOverlay(renderTextBitmap(text))
                     }
                     effects.addAll(overlays)
-                    setEffects(Effects(emptyList(), effects))
+                    setEffects(Effects(emptyList(), effects.toList()))
                 }.build()
                 
                 editedItem
@@ -299,7 +299,7 @@ class Editor2ViewModel @Inject constructor(
 
                     override fun onError(
                         composition: Composition,
-                        result: ExportResult,
+                        exportResult: ExportResult,
                         exception: ExportException,
                     ) {
                         runCatching { output.delete() }
@@ -318,12 +318,12 @@ class Editor2ViewModel @Inject constructor(
     private fun renderTextBitmap(text: TextItem): Bitmap {
         val w = currentProject.displayedW
         val h = currentProject.displayedH
-        val textSize = text.sizeFrac * h
+        val textSizePx = text.sizeFrac * h
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val paint = Paint().apply {
             color = text.colorArgb
-            textSize = textSize
+            textSize = textSizePx
             isAntiAlias = true
         }
         if (text.bold) {
@@ -331,7 +331,7 @@ class Editor2ViewModel @Inject constructor(
         }
         val textWidth = paint.measureText(text.text)
         val x = (text.cx * w) - (textWidth / 2)
-        val y = (text.cy * h) + (textSize / 3) // Simple baseline adjustment
+        val y = (text.cy * h) + (textSizePx / 3) // Simple baseline adjustment
         canvas.drawText(text.text, x, y, paint)
         return bitmap
     }
