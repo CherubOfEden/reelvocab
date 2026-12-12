@@ -100,4 +100,25 @@ class Editor2ViewModel : ViewModel() {
             _currentProject.value = newHistory.present
         }
     }
+
+    fun onAddText(text: String, colorArgb: Int = 0xFFFFFFF0.toInt(), bold: Boolean = false, sizeFrac: Float = 0.05f) {
+        val project = currentProject
+        val playheadMs = project.timelineDurationMs / 2
+
+        val newText = TimelineFunctions.addTextDefaults(
+            id = java.util.UUID.randomUUID().toString(),
+            text = text,
+            playheadMs = playheadMs,
+            projectDurationMs = project.timelineDurationMs,
+            colorArgb = colorArgb,
+            bold = bold,
+            sizeFrac = sizeFrac
+        )
+
+        val newTexts = project.texts + newText
+        val laneAssignment = TimelineFunctions.assignLanes(newTexts)
+        
+        val newProject = project.copy(texts = newTexts, selection = Selection.TextOf(newText.id))
+        pushToHistory(newProject)
+    }
 }
