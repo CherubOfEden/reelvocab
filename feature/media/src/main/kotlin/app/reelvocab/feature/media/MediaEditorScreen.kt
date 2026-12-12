@@ -945,7 +945,7 @@ private fun TimelineClipItem(
             Image(
                 bitmap = bmp.asImageBitmap(),
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
+                contentScale = ContentScale.Fit, // Changed from Crop to Fit
                 modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(2.dp)),
             )
         } ?: Text(
