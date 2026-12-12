@@ -133,11 +133,12 @@ private fun TimelineCanvas(
     totalDurationMs: Long,
     pxPerSecond: Float
 ) {
+    val colors = ReelTheme.colors
     Canvas(modifier = Modifier.fillMaxSize()) {
         val width = size.width
         val height = size.height
 
-        // Draw placeholder clips as gray rectangles
+        // Draw placeholder clips as rectangles using Palette tokens
         val clipWidth = 100f
         val clipHeight = 40f
         val gap = 2f
@@ -148,7 +149,7 @@ private fun TimelineCanvas(
                 val x = i * (clipWidth + gap)
                 if (x - clipWidth/2 < width && x + clipWidth/2 > 0) {
                     drawRect(
-                        color = Color(0xFF444444),
+                        color = colors.elevated,
                         topLeft = Offset(x, (height - clipHeight) / 2),
                         size = androidx.compose.ui.geometry.Size(clipWidth, clipHeight)
                     )
