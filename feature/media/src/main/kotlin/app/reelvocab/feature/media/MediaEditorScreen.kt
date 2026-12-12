@@ -872,30 +872,36 @@ private fun TimelineView(
     val itemWidth = 60.dp
     val itemWidthPx = with(density) { itemWidth.toPx() }
 
-    // Calculate current time based on scroll position
-    // Each item width represents 1 second
+    // Calculate time at current scroll position
+        // Each item width represents 1 second
     val scrollPixels = scrollState.value.toFloat()
-    val currentMs = (scrollPixels / itemWidthPx * 1000f).toLong().coerceAtLeast(0L)
+    val displayTimeMs = (scrollPixels / itemWidthPx * 1000f).toLong().coerceAtLeast(0L)
 
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s),
     ) {
-        // Counter above split line - shows real-time time at split position
-        Box(
+        // Counter with undo/redo buttons
+        Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(24.dp),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            IconButton(onClick = onUndo, enabled = editState.history.isNotEmpty()) {
+                Icon(ReelIcons.Undo, null, tint = if (editState.history.isNotEmpty()) colors.accent else colors.textTertiary)
+            }
             Text(
-                text = formatEditorTime(currentMs),
+                text = formatEditorTime(displayTimeMs),
                 style = ReelTheme.type.mono.copy(fontSize = 12.sp),
                 color = colors.gold,
                 modifier = Modifier
                     .background(colors.elevated.copy(alpha = 0.9f), RoundedCornerShape(4.dp))
                     .padding(horizontal = 8.dp, vertical = 2.dp),
             )
+            IconButton(onClick = onRedo, enabled = editState.redoStack.isNotEmpty()) {
+                Icon(ReelIcons.Redo, null, tint = if (editState.redoStack.isNotEmpty()) colors.accent else colors.textTertiary)
+            }
         }
 
         // Timeline with ruler, thumbnails, and split line
@@ -982,11 +988,6 @@ private fun TimelineView(
                     .horizontalScroll(scrollState),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Spacer(
-                    modifier = Modifier
-                        .width(with(density) { (containerWidth / 2).toDp() })
-                )
-
                 editState.clips.forEachIndexed { index, clip ->
                     TimelineClipItem(
                         uri = uri,
@@ -995,11 +996,6 @@ private fun TimelineView(
                         colors = colors,
                     )
                 }
-
-                Spacer(
-                    modifier = Modifier
-                        .width(with(density) { (containerWidth / 2).toDp() })
-                )
             }
 
             // Split line at center
