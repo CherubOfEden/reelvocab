@@ -278,19 +278,23 @@ private fun EditorControlsContent(
                     text = stringResource(R.string.media_editor_crop),
                     style = ReelTheme.type.label,
                     color = ReelTheme.colors.textSecondary,
+                    modifier = Modifier.padding(end = ReelTheme.spacing.m),
                 )
                 
                 // Split/Delete icons
-                Row(horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     IconButton(
                         onClick = { viewModel.splitAtPlayhead(scrollState.value.toLong() * 1000L / 60L) },
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(28.dp)
                     ) {
                         Icon(ReelIcons.Scissors, null, tint = ReelTheme.colors.accent)
                     }
                     IconButton(
                         onClick = { viewModel.deleteSelected() },
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(28.dp)
                     ) {
                         Icon(ReelIcons.Trash2, null, tint = ReelTheme.colors.error)
                     }
