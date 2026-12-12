@@ -101,6 +101,7 @@ private enum class LibrarySection(val labelRes: Int) {
 fun LibraryScreen(
     onOpenDeck: () -> Unit,
     onEdit: (uri: String, title: String, kind: String) -> Unit,
+    onEdit2: (uri: String, width: Int, height: Int) -> Unit,
     onPlayMedia: (PlayerRoute) -> Unit,
     modifier: Modifier = Modifier,
     nowPlayingUri: String? = null,
@@ -170,6 +171,7 @@ fun LibraryScreen(
             MediaScreen(
                 onPlay = onPlayMedia,
                 onEdit = onEdit,
+                onEdit2 = onEdit2,
                 modifier = Modifier.weight(1f),
                 embedded = true,
                 nowPlayingUri = nowPlayingUri,
