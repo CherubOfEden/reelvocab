@@ -70,14 +70,14 @@ fun Editor2Screen(
                     Icon(
                         ReelIcons.Undo,
                         null,
-                        tint = if (canUndo.value) colors.textPrimary else colors.onSurface.copy(alpha = 0.38f)
+                        tint = if (canUndo.value) colors.textPrimary else Color.Gray
                     )
                 }
                 IconButton(onClick = { viewModel.onRedo() }) {
                     Icon(
                         ReelIcons.Redo,
                         null,
-                        tint = if (canRedo.value) colors.textPrimary else colors.onSurface.copy(alpha = 0.38f)
+                        tint = if (canRedo.value) colors.textPrimary else Color.Gray
                     )
                 }
                 
