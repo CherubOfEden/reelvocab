@@ -37,6 +37,7 @@ internal object ReelArgb {
     const val DarkScrim: Long = 0x99000000
     const val LightScrim: Long = 0x99000000
     const val CropScrim: Long = 0xE6000000
+    const val Bronze: Long = 0xFFCD7F32
 }
 
 @Immutable

@@ -171,7 +171,7 @@ private fun TimelineCanvas(
 
                 if (x + stripWidth > 0 && x < width) {
                     drawRect(
-                        color = Color(0xFFCD7F32).copy(alpha = 0.35f), // Bronze tint
+                        color = ReelTheme.colors.goldDim.copy(alpha = 0.35f), // Bronze tint
                         topLeft = Offset(x, y),
                         size = androidx.compose.ui.geometry.Size(stripWidth, stripHeight)
                     )
