@@ -988,6 +988,8 @@ private fun TimelineView(
                     .horizontalScroll(scrollState),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                Spacer(modifier = Modifier.width(with(density) { (containerWidth / 2f).toDp() }))
+
                 editState.clips.forEachIndexed { index, clip ->
                     TimelineClipItem(
                         uri = uri,
@@ -996,6 +998,8 @@ private fun TimelineView(
                         colors = colors,
                     )
                 }
+
+                Spacer(modifier = Modifier.width(with(density) { (containerWidth / 2f).toDp() }))
             }
 
             // Split line at center
