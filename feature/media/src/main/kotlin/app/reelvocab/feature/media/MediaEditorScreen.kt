@@ -1013,6 +1013,7 @@ private fun TimelineView(
     }
 }
 
+@Composable
 private fun TimelineClipItem(
     uri: String,
     clip: Clip,
