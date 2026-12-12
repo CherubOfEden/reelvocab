@@ -144,7 +144,7 @@ class Editor2ViewModel : ViewModel() {
     fun onSplitText() {
         val project = currentProject
         val selectedTextId = when (val selection = project.selection) {
-            is Selection.TextOf -> selection.textId
+            is Selection.TextOf -> selection.id
             else -> return
         }
         val selectedText = project.texts.find { it.id == selectedTextId } ?: return
@@ -164,7 +164,7 @@ class Editor2ViewModel : ViewModel() {
     fun onDeleteText() {
         val project = currentProject
         val selectedTextId = when (val selection = project.selection) {
-            is Selection.TextOf -> selection.textId
+            is Selection.TextOf -> selection.id
             else -> return
         }
         
