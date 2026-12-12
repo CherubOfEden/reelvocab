@@ -1,7 +1,12 @@
 package app.reelvocab.feature.media.editor2
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -13,12 +18,18 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.feature.media.editor2.model.Selection
+import android.graphics.RectF
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @Composable
 fun Editor2Screen(
@@ -37,6 +48,7 @@ fun Editor2Screen(
     var textInput by remember { mutableStateOf("") }
     var showCanvasDialog by remember { mutableStateOf(false) }
     var cropRatio by remember { mutableStateOf(0f) }
+    var useDragHandles by remember { mutableStateOf(true) } // true = drag, false = swipe
     
     val selectedTextId = when (val selection = project.selection) {
         is Selection.TextOf -> selection.id
@@ -61,7 +73,7 @@ fun Editor2Screen(
 
     // Text input dialog
     if (showTextDialog) {
-        val editingText = selectedTextId?.let { project.texts.find { t -> t.id == it } }
+        val editingText = selectedTextId?.let { project.texts.find { t -> it.id == t.id } }
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showTextDialog = false },
             title = { Text(if (editingText != null) "Edit Text" else "Add Text") },
@@ -258,7 +270,26 @@ fun Editor2Screen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("Select Aspect Ratio:", color = colors.textSecondary)
+                        Text("Crop Mode:", color = colors.textSecondary)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "Drag",
+                                color = if (useDragHandles) colors.gold else colors.textSecondary
+                            )
+                            androidx.compose.material3.Switch(
+                                checked = useDragHandles,
+                                onCheckedChange = { useDragHandles = it }
+                            )
+                            Text(
+                                "Swipe",
+                                color = if (!useDragHandles) colors.gold else colors.textSecondary
+                            )
+                        }
+                        
+                        Text("Aspect Ratio:", color = colors.textSecondary)
                         CropChips(
                             selectedRatio = cropRatio,
                             onSelect = { ratio ->
@@ -269,10 +300,6 @@ fun Editor2Screen(
                 },
                 confirmButton = {
                     TextButton(onClick = {
-                        // Apply crop with selected ratio
-                        if (cropRatio != 0f && cropRatio != -1f) {
-                            // TODO: Apply the crop
-                        }
                         showCanvasDialog = false
                     }) {
                         Text("Done", color = colors.gold)
@@ -281,6 +308,7 @@ fun Editor2Screen(
                 dismissButton = {
                     TextButton(onClick = {
                         cropRatio = 0f
+                        useDragHandles = true
                         showCanvasDialog = false
                     }) {
                         Text("Reset", color = colors.textSecondary)
