@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Paint
 import android.net.Uri
 import android.view.LayoutInflater
 import android.widget.Toast
@@ -66,6 +68,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.ExperimentalComposeUiApi
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -253,6 +257,8 @@ private fun EditorControlsContent(
 ) {
     var selectedClipIndex by remember { mutableStateOf(state.selectedClipIndex) }
     val scrollState = rememberScrollState()
+    val density = LocalDensity.current
+    val itemWidthPx = with(density) { 60.dp.toPx() }
     
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -291,7 +297,7 @@ private fun EditorControlsContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(
-                        onClick = { viewModel.splitAtPlayhead(scrollState.value.toLong() * 1000L / 60L) },
+                        onClick = { viewModel.splitAtPlayhead((scrollState.value.toLong() * 1000L / itemWidthPx).coerceAtLeast(0L)) },
                         modifier = Modifier.size(28.dp)
                     ) {
                         Icon(ReelIcons.Scissors, null, tint = ReelTheme.colors.accent)
@@ -848,6 +854,7 @@ private fun CropRect.dragHandle(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun TimelineView(
     uri: String,
@@ -859,48 +866,110 @@ private fun TimelineView(
     onRedo: () -> Unit,
 ) {
     val colors = ReelTheme.colors
+    val density = LocalDensity.current
+    val containerHeight = 36.dp // Reduced height for thumbnail row only
+    var containerWidth by remember { mutableStateOf(0) }
+    val itemWidth = 60.dp
+    val itemWidthPx = with(density) { itemWidth.toPx() }
+
+    // Calculate current time based on scroll position
+    // Each item width represents 1 second
+    val scrollPixels = scrollState.value.toFloat()
+    val currentMs = (scrollPixels / itemWidthPx * 1000f).toLong().coerceAtLeast(0L)
 
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s)) {
-                IconButton(onClick = onUndo) {
-                    Icon(imageVector = ReelIcons.Undo, contentDescription = "Undo", tint = colors.textPrimary)
-                }
-                IconButton(onClick = onRedo) {
-                    Icon(imageVector = ReelIcons.Redo, contentDescription = "Redo", tint = colors.textPrimary)
-                }
-            }
-        }
-
-        var containerWidth by remember { mutableStateOf(0) }
-
+        // Counter above split line - shows real-time time at split position
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
-                .clip(RoundedCornerShape(ReelTheme.radius.card))
-                .background(colors.elevated)
-                .onSizeChanged { containerWidth = it.width },
+                .height(24.dp),
             contentAlignment = Alignment.Center,
         ) {
+            Text(
+                text = formatEditorTime(currentMs),
+                style = ReelTheme.type.mono.copy(fontSize = 12.sp),
+                color = colors.gold,
+                modifier = Modifier
+                    .background(colors.elevated.copy(alpha = 0.9f), RoundedCornerShape(4.dp))
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            )
+        }
+
+        // Timeline with ruler, thumbnails, and split line
+        var rulerHeight by remember { mutableStateOf(0) }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(containerHeight)
+                .clip(RoundedCornerShape(ReelTheme.radius.card))
+                .background(colors.elevated)
+                .onSizeChanged { rulerHeight = it.height },
+            contentAlignment = Alignment.Center,
+        ) {
+            // Ruler marks above thumbnails
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(24.dp)
+            ) {
+                val durationMs = editState.durationMs
+                val numSeconds = (durationMs / 1000L).toInt()
+
+                // Dynamic step: show labels more sparsely for long videos
+                // Under 60s: every 1s (even numbers only)
+                // 60s-300s: every 2s
+                // Over 300s: every 5s, 10s, or 30s depending on range
+                val stepSeconds = when {
+                    numSeconds <= 60 -> 2 // even seconds: 0, 2, 4...
+                    numSeconds <= 300 -> 10
+                    numSeconds <= 600 -> 30
+                    else -> 60
+                }
+
+                val centerX = size.width / 2
+                val halfWidth = centerX
+
+                for (i in 0..numSeconds) {
+                    val x = (i * itemWidthPx) - scrollPixels + centerX - (containerWidth / 2)
+                    if (x >= -50f && x <= size.width + 50f) {
+                        if (i % stepSeconds == 0) {
+                            // Even mark: show number
+                            drawContext.canvas.nativeCanvas.drawText(
+                                i.toString(),
+                                x,
+                                18.dp.toPx(),
+                                android.graphics.Paint().apply {
+                                    color = android.graphics.Color.WHITE
+                                    textSize = 10.dp.toPx()
+                                    textAlign = android.graphics.Paint.Align.CENTER
+                                    isAntiAlias = true
+                                }
+                            )
+                        } else {
+                            // Odd mark: show dot
+                            drawCircle(
+                                color = Color.Gray,
+                                radius = 2.dp.toPx(),
+                                center = Offset(x, 12.dp.toPx())
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Thumbnails row
             Row(
                 modifier = Modifier
                     .fillMaxSize()
                     .horizontalScroll(scrollState),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Spacer width is set to half the container width so the first frame
-                // starts right at the center split line.
                 Spacer(
                     modifier = Modifier
-                        .width(with(LocalDensity.current) { (containerWidth / 2).toDp() })
+                        .width(with(density) { (containerWidth / 2).toDp() })
                 )
 
                 editState.clips.forEachIndexed { index, clip ->
@@ -914,10 +983,11 @@ private fun TimelineView(
 
                 Spacer(
                     modifier = Modifier
-                        .width(with(LocalDensity.current) { (containerWidth / 2).toDp() })
+                        .width(with(density) { (containerWidth / 2).toDp() })
                 )
             }
 
+            // Split line at center
             Box(
                 modifier = Modifier
                     .width(2.dp)
@@ -928,7 +998,6 @@ private fun TimelineView(
     }
 }
 
-@Composable
 private fun TimelineClipItem(
     uri: String,
     clip: Clip,
@@ -1018,10 +1087,14 @@ private const val PREVIEW_MAX_DIMENSION = 2_048
 private const val MIN_CROP_SIZE = 0.08f
 
 private fun formatEditorTime(positionMs: Long): String {
-    val totalSeconds = (positionMs.coerceAtLeast(0L) / 1_000L).toInt()
-    val hours = totalSeconds / 3_600
-    val minutes = (totalSeconds % 3_600) / 60
-    val seconds = totalSeconds % 60
-    val base = String.format(Locale.US, "%02d:%02d", minutes, seconds)
-    return if (hours > 0) String.format(Locale.US, "%d:%s", hours, base) else base
+    val ms = positionMs.coerceAtLeast(0L) % 1000L
+    val hours = (positionMs / 3_600_000L).toInt()
+    val minutes = ((positionMs / 60_000L) % 60).toInt()
+    val seconds = ((positionMs / 1000L) % 60).toInt()
+    val tenths = (ms / 100).toInt()
+    return if (hours > 0) {
+        String.format(Locale.US, "%d:%02d:%02d.%d", hours, minutes, seconds, tenths)
+    } else {
+        String.format(Locale.US, "%02d:%02d.%d", minutes, seconds, tenths)
+    }
 }
