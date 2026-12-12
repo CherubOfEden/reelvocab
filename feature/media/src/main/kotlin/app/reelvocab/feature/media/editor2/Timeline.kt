@@ -9,7 +9,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -111,16 +113,18 @@ private fun RulerCanvas(
 
                 // Draw label using drawContext
                 val label = formatTime(tickMs.toLong())
-                drawContext.canvas.nativeCanvas.drawText(
-                    label,
-                    x,
-                    height - 4.dp.toPx(),
-                    android.graphics.Paint().apply {
-                        textSize = (10.sp).toPx()
-                        isAntiAlias = true
-                        color = android.graphics.Color.GRAY
-                    }
-                )
+                drawIntoCanvas { canvas ->
+                    canvas.nativeCanvas.drawText(
+                        label,
+                        x,
+                        height - 4.dp.toPx(),
+                        android.graphics.Paint().apply {
+                            textSize = (10.sp).toPx()
+                            isAntiAlias = true
+                            color = android.graphics.Color.GRAY
+                        }
+                    )
+                }
             }
         }
     }
