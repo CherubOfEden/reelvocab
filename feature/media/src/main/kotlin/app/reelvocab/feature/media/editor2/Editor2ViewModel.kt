@@ -258,11 +258,13 @@ class Editor2ViewModel @Inject constructor(
                         setEffects(Effects(emptyList(), listOf(cropEffect)))
                     }
                     // Add text overlays for this clip-time range
-                    project.texts.forEach { text ->
-                        if (text.startTimeMs >= clip.startMs && text.startTimeMs < (clip.startMs + clip.durationMs)) {
-                            val bitmap = renderTextBitmap(text)
-                            addOverlay(BitmapOverlay(bitmap))
-                        }
+                    val overlays = project.texts.filter { text ->
+                        text.startMs < clip.srcEndMs && text.endMs > clip.srcStartMs
+                    }.map { text ->
+                        BitmapOverlay.createStaticBitmapOverlay(renderTextBitmap(text))
+                    }
+                    if (overlays.isNotEmpty()) {
+                        setEffects(Effects(emptyList(), listOf(cropEffect ?: Crop(0f, 1f, 0f, 1f)) + overlays))
                     }
                 }.build()
                 
