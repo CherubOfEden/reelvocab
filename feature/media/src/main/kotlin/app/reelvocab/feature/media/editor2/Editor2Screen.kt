@@ -36,7 +36,7 @@ fun Editor2Screen(
     var textInput by remember { mutableStateOf("") }
     
     val selectedTextId = when (val selection = project.selection) {
-        is Selection.TextOf -> selection.textId
+        is Selection.TextOf -> selection.id
         else -> null
     }
 

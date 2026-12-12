@@ -1,7 +1,6 @@
 package app.reelvocab.feature.media.editor2
 
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import app.reelvocab.feature.media.editor2.model.Clip
 import app.reelvocab.feature.media.editor2.model.Project
@@ -101,7 +100,7 @@ class Editor2ViewModel : ViewModel() {
         }
     }
 
-    fun onAddText(text: String, colorArgb: Int = Color.White.toArgb(), bold: Boolean = false, sizeFrac: Float = 0.05f) {
+    fun onAddText(text: String, colorArgb: Int = 0xFFFFFFFF.toInt(), bold: Boolean = false, sizeFrac: Float = 0.05f) {
         val project = currentProject
         val playheadMs = project.timelineDurationMs / 2
 
