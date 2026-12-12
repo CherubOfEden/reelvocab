@@ -65,6 +65,7 @@ class Editor2ViewModel @Inject constructor(
     val canUndo: Boolean get() = history.past.isNotEmpty()
     val canRedo: Boolean get() = history.future.isNotEmpty()
 
+    @OptIn(UnstableApi::class)
     private var transformer: Transformer? = null
 
     private fun createDummyProject(): Project {
