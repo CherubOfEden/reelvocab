@@ -36,7 +36,7 @@ Feature Editor v2:
 - [x] N5 split, delete, undo
 - [x] N6 text
 - [x] N7 canvas with drag handles
-- [ ] N8 canvas with swipe
+- [x] N8 canvas with swipe
 - [ ] N9 save
 - [ ] N10 polish
 - [ ] N11 make it default
