@@ -92,6 +92,8 @@ fun Editor2Screen(
                 contentH = contentH,
                 boxWidth = boxSize.width.toFloat(),
                 boxHeight = boxSize.height.toFloat(),
+                project = project,
+                colors = colors,
             )
         }
 
