@@ -47,15 +47,9 @@ fun Editor2Screen(
             Text("⏪ Undo  ⏸️ Play/Pause  ⏯️ Full", modifier = Modifier.align(Alignment.Center), color = colors.textPrimary)
         }
 
-        // 4. Duration ruler
-        Box(modifier = Modifier.height(24.dp).fillMaxWidth().background(colors.elevated).border(1.dp, Color.Yellow)) {
-            Text("⏱ 0:00 / 1:30", modifier = Modifier.align(Alignment.Center), color = colors.textSecondary)
-        }
-
-        // 5. Frame timeline
-        Box(modifier = Modifier.height(56.dp).fillMaxWidth().background(colors.surface).border(1.dp, Color.Cyan)) {
-            Text("🕒 Frame Timeline", modifier = Modifier.align(Alignment.Center), color = colors.textPrimary)
-        }
+        // 4 & 5. Ruler and Frame timeline
+        val timelineState = rememberTimelineState(90000L) // 1:30 in ms
+        TimelineView(state = timelineState)
 
         // 6. Text lanes
         Box(modifier = Modifier.height(32.dp).fillMaxWidth().background(colors.elevated).border(1.dp, Color.Magenta)) {
