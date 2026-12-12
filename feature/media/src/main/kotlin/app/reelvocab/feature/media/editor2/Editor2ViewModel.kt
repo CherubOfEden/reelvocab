@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+@OptIn(UnstableApi::class)
 @HiltViewModel
 class Editor2ViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -65,7 +66,6 @@ class Editor2ViewModel @Inject constructor(
     val canUndo: Boolean get() = history.past.isNotEmpty()
     val canRedo: Boolean get() = history.future.isNotEmpty()
 
-    @OptIn(UnstableApi::class)
     private var transformer: Transformer? = null
 
     private fun createDummyProject(): Project {
