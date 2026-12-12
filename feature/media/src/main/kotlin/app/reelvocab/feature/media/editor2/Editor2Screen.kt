@@ -103,8 +103,8 @@ fun Editor2Screen(
 
         // 7. Tool row: scissors (with submenu), text, canvas, Save
         Column(modifier = Modifier.height(72.dp).fillMaxWidth().background(colors.surface).border(1.dp, Color.White)) {
-            val selectedClipIndex = when (project.selection) {
-                is Selection.ClipAt -> project.selection.index
+            val selectedClipIndex = when {
+                project.selection is Selection.ClipAt -> (project.selection as Selection.ClipAt).index
                 else -> null
             }
             
