@@ -121,4 +121,11 @@ class Editor2ViewModel : ViewModel() {
         val newProject = project.copy(texts = newTexts, selection = Selection.TextOf(newText.id))
         pushToHistory(newProject)
     }
+
+    fun onSelectText(textId: String) {
+        val project = currentProject
+        val textItem = project.texts.find { it.id == textId } ?: return
+        val newProject = project.copy(selection = Selection.TextOf(textId))
+        _currentProject.value = newProject
+    }
 }

@@ -1,10 +1,17 @@
 package app.reelvocab.feature.media.editor2
 
+import android.graphics.DashPathEffect
+import android.graphics.Paint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -18,13 +25,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.feature.media.editor2.model.Project
+import app.reelvocab.feature.media.editor2.model.Selection
+import app.reelvocab.feature.media.editor2.model.TextItem
 import app.reelvocab.feature.media.editor2.model.TimelineFunctions
 
 @Composable
 fun TimelineView(
     state: TimelineState,
     modifier: Modifier = Modifier,
-    project: Project = Project("", 0, 0, 0, emptyList(), emptyList())
+    project: Project = Project("", 0, 0, 0, emptyList(), emptyList()),
+    onTextSelected: (TextItem?) -> Unit = {},
 ) {
     val colors = ReelTheme.colors
     val density = LocalDensity.current
@@ -52,6 +62,8 @@ fun TimelineView(
         }
 
         // Frame Timeline - scrollable with content
+        val laneAssignments = TimelineFunctions.assignLanes(project.texts)
+        
         Box(
             modifier = Modifier
                 .height(80.dp) // Increased height for text lanes
@@ -67,7 +79,13 @@ fun TimelineView(
                 scrollOffset = state.scrollOffset,
                 project = project,
                 pxPerSecond = state.pxPerSecond,
-                clipColor = colors.elevated
+                clipColor = colors.elevated,
+                selectedTextId = project.selection as? Selection.TextOf? ?.id,
+                laneAssignments = laneAssignments,
+                onTextTap = { textId ->
+                    val selectedText = project.texts.find { it.id == textId }
+                    onTextSelected(selectedText)
+                }
             )
         }
     }
@@ -136,46 +154,80 @@ private fun TimelineCanvas(
     scrollOffset: Float,
     project: Project,
     pxPerSecond: Float,
-    clipColor: Color
+    clipColor: Color,
+    selectedTextId: String? = null,
+    laneAssignments: Map<String, Int> = emptyMap(),
+    onTextTap: (String) -> Unit = {},
 ) {
     val textStripColor = ReelTheme.colors.goldDim.copy(alpha = 0.35f)
-    val laneAssignments = TimelineFunctions.assignLanes(project.texts)
+    val density = LocalDensity.current
+    val stripHeight = 20f
     
     Canvas(modifier = Modifier.fillMaxSize()) {
         val width = size.width
         val height = size.height
-
-        // Draw clips from project
-        translate(-scrollOffset, 0f) {
+        
+        drawIntoCanvas { canvas ->
+            // Draw clips from project
             val clipHeight = 40f
             var accumulatedMs = 0L
 
             for (clip in project.clips) {
-                val x = (accumulatedMs / 1000f) * pxPerSecond
+                val x = (accumulatedMs / 1000f) * pxPerSecond - scrollOffset
                 if (x - 100f < width && x < width + 100f) {
-                    drawRect(
-                        color = clipColor,
-                        topLeft = Offset(x, (height - clipHeight) / 2 - 10f),
-                        size = androidx.compose.ui.geometry.Size(100f, clipHeight)
+                    canvas.nativeCanvas.drawRect(
+                        x,
+                        (height - clipHeight) / 2 - 10f,
+                        x + 100f,
+                        (height - clipHeight) / 2 - 10f + clipHeight,
+                        android.graphics.Paint().apply {
+                            color = android.graphics.Color.parseColor("#FF302A23")
+                        }
                     )
                 }
                 accumulatedMs += clip.durationMs
             }
 
             // Draw text strips
-            val stripHeight = 20f
             for (text in project.texts) {
                 val lane = laneAssignments[text.id] ?: 0
-                val x = (text.startMs / 1000f) * pxPerSecond
+                val x = (text.startMs / 1000f) * pxPerSecond - scrollOffset
                 val stripWidth = ((text.endMs - text.startMs) / 1000f) * pxPerSecond
                 val y = (height - stripHeight) / 2 + 30f + (lane * (stripHeight + 5f))
 
                 if (x + stripWidth > 0 && x < width) {
-                    drawRect(
-                        color = textStripColor,
-                        topLeft = Offset(x, y),
-                        size = androidx.compose.ui.geometry.Size(stripWidth, stripHeight)
+                    val isSelected = text.id == selectedTextId
+                    val paint = android.graphics.Paint().apply {
+                        color = android.graphics.Color.parseColor("#7E6344") // goldDim with alpha
+                        alpha = (0.35f * 255).toInt()
+                        isAntiAlias = true
+                        style = android.graphics.Paint.Style.FILL
+                    }
+                    
+                    canvas.nativeCanvas.drawRect(
+                        x,
+                        y,
+                        x + stripWidth,
+                        y + stripHeight,
+                        paint
                     )
+                    
+                    // Draw selection box if selected
+                    if (isSelected) {
+                        val dashedPaint = android.graphics.Paint().apply {
+                            color = android.graphics.Color.parseColor("#B08A5A") // gold
+                            style = android.graphics.Paint.Style.STROKE
+                            strokeWidth = 2f
+                            pathEffect = DashPathEffect(floatArrayOf(4f, 4f), 0f)
+                        }
+                        canvas.nativeCanvas.drawRect(
+                            x - 2,
+                            y - 2,
+                            x + stripWidth + 2,
+                            y + stripHeight + 2,
+                            dashedPaint
+                        )
+                    }
                 }
             }
         }

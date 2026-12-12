@@ -127,9 +127,15 @@ fun Editor2Screen(
             }
         }
 
-        // 4 & 5. Ruler and Frame timeline
-        val timelineState = rememberTimelineState(project.timelineDurationMs)
-        TimelineView(state = timelineState, project = project)
+// 4 & 5. Ruler and Frame timeline
+         val timelineState = rememberTimelineState(project.timelineDurationMs)
+         TimelineView(
+             state = timelineState,
+             project = project,
+             onTextSelected = { textItem ->
+                 textItem?.let { viewModel.onSelectText(it.id) }
+             }
+         )
 
         // 6. Text lanes
         Box(modifier = Modifier.height(32.dp).fillMaxWidth().background(colors.elevated).border(1.dp, Color.Magenta)) {
