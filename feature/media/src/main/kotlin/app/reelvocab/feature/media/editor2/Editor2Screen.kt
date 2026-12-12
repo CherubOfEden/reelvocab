@@ -73,7 +73,7 @@ fun Editor2Screen(
 
     // Text input dialog
     if (showTextDialog) {
-        val editingText = selectedTextId?.let { project.texts.find { t -> it.id == t.id } }
+        val editingText = selectedTextId?.let { id -> project.texts.find { t -> id == t.id } }
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showTextDialog = false },
             title = { Text(if (editingText != null) "Edit Text" else "Add Text") },
