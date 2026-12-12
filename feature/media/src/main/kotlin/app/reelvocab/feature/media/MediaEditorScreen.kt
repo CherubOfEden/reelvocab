@@ -102,6 +102,10 @@ fun MediaEditorScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    
+    LaunchedEffect(context) {
+        ThumbnailCache.init(context)
+    }
     BackHandler(onBack = onBack)
     LaunchedEffect(route.uri) {
         viewModel.load(route)
