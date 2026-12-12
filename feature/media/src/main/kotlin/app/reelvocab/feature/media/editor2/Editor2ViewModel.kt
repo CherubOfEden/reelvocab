@@ -39,7 +39,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 @Suppress("androidx.media3.common.util.UnstableApiUsage")
-@OptIn(UnstableApi::class)
+@androidx.annotation.OptIn(UnstableApi::class)
 @HiltViewModel
 class Editor2ViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
