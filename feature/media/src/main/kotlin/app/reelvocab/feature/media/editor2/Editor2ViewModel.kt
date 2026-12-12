@@ -1,13 +1,59 @@
 package app.reelvocab.feature.media.editor2
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.net.Uri
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.BitmapOverlay
+import androidx.media3.effect.Crop
+import androidx.media3.transformer.Composition
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.Effects
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.ProgressHolder
+import androidx.media3.transformer.Transformer
+import app.reelvocab.core.domain.model.MediaVaultRepository
+import app.reelvocab.core.domain.model.VaultItem
+import app.reelvocab.core.domain.model.VaultKind
 import app.reelvocab.feature.media.editor2.model.Clip
 import app.reelvocab.feature.media.editor2.model.Project
 import app.reelvocab.feature.media.editor2.model.Selection
+import app.reelvocab.feature.media.editor2.model.TextItem
 import app.reelvocab.feature.media.editor2.model.TimelineFunctions
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import javax.inject.Inject
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
-class Editor2ViewModel : ViewModel() {
+@HiltViewModel
+class Editor2ViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val vault: MediaVaultRepository,
+) : ViewModel() {
+
+    data class ExportState(
+        val exporting: Boolean = false,
+        val progress: Int = 0,
+        val savedUri: String? = null,
+        val error: Boolean = false,
+    )
+
+    private val _exportState = MutableStateFlow(ExportState())
+    val exportState: StateFlow<ExportState> = _exportState.asStateFlow()
+
     private val _currentProject = mutableStateOf(createDummyProject())
     val currentProject: Project get() = _currentProject.value
 
@@ -18,6 +64,8 @@ class Editor2ViewModel : ViewModel() {
 
     val canUndo: Boolean get() = history.past.isNotEmpty()
     val canRedo: Boolean get() = history.future.isNotEmpty()
+
+    private var transformer: Transformer? = null
 
     private fun createDummyProject(): Project {
         val duration = 90000L // 1:30
@@ -171,5 +219,137 @@ class Editor2ViewModel : ViewModel() {
         val newTexts = project.texts.filter { it.id != selectedTextId }
         val newProject = project.copy(texts = newTexts, selection = Selection.None)
         pushToHistory(newProject)
+    }
+
+    @OptIn(UnstableApi::class)
+    fun onSave() {
+        val project = currentProject
+        if (_exportState.value.exporting || project.clips.isEmpty()) return
+
+        _exportState.update { it.copy(exporting = true, progress = 0, error = false, savedUri = null) }
+
+        viewModelScope.launch {
+            val startedAt = System.currentTimeMillis()
+            val vaultDir = File(context.filesDir, "vault").apply { mkdirs() }
+            val output = File(vaultDir, "edit_$startedAt.mp4")
+
+            // Build media items for each clip with effects
+            val mediaItems = project.clips.mapIndexed { index, clip ->
+                val mediaItem = MediaItem.Builder()
+                    .setUri(Uri.parse(project.sourceUri))
+                    .setClippingConfiguration(
+                        MediaItem.ClippingConfiguration.Builder()
+                            .setStartPositionMs(clip.startMs)
+                            .setEndPositionMs(clip.startMs + clip.durationMs)
+                            .build()
+                    )
+                    .build()
+                
+                val cropEffect = project.crop?.let { crop ->
+                    val l = 2f * crop.left - 1f
+                    val r = 2f * crop.right - 1f
+                    val t = 1f - 2f * crop.top
+                    val b = 1f - 2f * crop.bottom
+                    Crop(l, r, b, t)
+                }
+
+                val editedItem = EditedMediaItem.Builder(mediaItem).apply {
+                    if (cropEffect != null) {
+                        setEffects(Effects(emptyList(), listOf(cropEffect)))
+                    }
+                    // Add text overlays for this clip-time range
+                    project.texts.forEach { text ->
+                        if (text.startTimeMs >= clip.startMs && text.startTimeMs < (clip.startMs + clip.durationMs)) {
+                            val bitmap = renderTextBitmap(text)
+                            addOverlay(BitmapOverlay(bitmap))
+                        }
+                    }
+                }.build()
+                
+                editedItem
+            }
+
+            val composition = Composition.Builder(mediaItems).build()
+
+            val instance = Transformer.Builder(context)
+                .addListener(object : Transformer.Listener {
+                    override fun onCompleted(
+                        composition: Composition,
+                        result: ExportResult,
+                    ) {
+                        val savedItem = VaultItem(
+                            id = "edit_$startedAt",
+                            uri = "file://${output.absolutePath}",
+                            title = "Video (edited)",
+                            kind = VaultKind.Video,
+                            createdAtEpochMs = startedAt,
+                        )
+                        runCatching { vault.add(savedItem) }
+                        transformer = null
+                        _exportState.update {
+                            it.copy(
+                                exporting = false,
+                                progress = 100,
+                                savedUri = savedItem.uri,
+                            )
+                        }
+                    }
+
+                    override fun onError(
+                        composition: Composition,
+                        result: ExportResult,
+                        exception: ExportException,
+                    ) {
+                        runCatching { output.delete() }
+                        transformer = null
+                        _exportState.update { it.copy(exporting = false, progress = 0, error = true) }
+                    }
+                })
+                .build()
+
+            transformer = instance
+            instance.start(composition, output.absolutePath)
+            monitorProgress(instance)
+        }
+    }
+
+    private fun renderTextBitmap(text: TextItem): Bitmap {
+        val w = project.displayedW
+        val h = project.displayedH
+        val textSize = text.sizeFrac * h
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint().apply {
+            color = text.colorArgb
+            textSize = textSize
+            isAntiAlias = true
+        }
+        if (text.bold) {
+            paint.isFakeBoldText = true
+        }
+        val textWidth = paint.measureText(text.text)
+        val x = w / 2 - textWidth / 2
+        val y = h / 2
+        canvas.drawText(text.text, x, y.toFloat(), paint)
+        return bitmap
+    }
+
+    private fun monitorProgress(instance: Transformer) {
+        viewModelScope.launch {
+            val holder = ProgressHolder()
+            while (_exportState.value.exporting && transformer === instance) {
+                val state = instance.getProgress(holder)
+                if (state == Transformer.PROGRESS_STATE_AVAILABLE) {
+                    _exportState.update { it.copy(progress = holder.progress.coerceIn(0, 100)) }
+                }
+                delay(220L)
+            }
+        }
+    }
+
+    override fun onCleared() {
+        transformer?.cancel()
+        transformer = null
+        super.onCleared()
     }
 }
