@@ -18,6 +18,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.feature.media.editor2.model.Selection
+import kotlin.math.abs
 
 @Composable
 fun Editor2Screen(
@@ -248,6 +249,7 @@ fun Editor2Screen(
 
         // Canvas/Crop Dialog
         if (showCanvasDialog) {
+            val originalAspect = project.displayedW.toFloat() / project.displayedH.toFloat()
             AlertDialog(
                 onDismissRequest = { showCanvasDialog = false },
                 title = { Text("Canvas & Crop", color = colors.textPrimary) },
@@ -267,6 +269,10 @@ fun Editor2Screen(
                 },
                 confirmButton = {
                     TextButton(onClick = {
+                        // Apply crop with selected ratio
+                        if (cropRatio != 0f && cropRatio != -1f) {
+                            // TODO: Apply the crop
+                        }
                         showCanvasDialog = false
                     }) {
                         Text("Done", color = colors.gold)
