@@ -272,7 +272,7 @@ class Editor2ViewModel @Inject constructor(
                 editedItem
             }
 
-            val composition = Composition.Builder(listOf(androidx.media3.transformer.EditedMediaItemSequence(mediaItems))).build()
+            val composition = Composition.Builder(mediaItems).build()
 
             val transformerInstance = Transformer.Builder(context)
                 .addListener(object : Transformer.Listener {
