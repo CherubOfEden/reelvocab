@@ -22,7 +22,11 @@ fun Editor2Screen(
     val colors = ReelTheme.colors
     val boxSize = PreviewMath.calculatePreviewBox(contentW, contentH, 328f, 424f)
 
-    Column(modifier = Modifier.fillMaxSize().background(colors.base)) {
+    Column(modifier = Modifier
+        .fillMaxSize()
+        .background(colors.base)
+        .windowInsetsPadding(WindowInsets.navigationBars)
+    ) {
         // 1. Top bar
         Box(modifier = Modifier.height(48.dp).fillMaxWidth().background(colors.surface)) {
             Text("Editor v2", modifier = Modifier.align(Alignment.Center), color = colors.textPrimary)
