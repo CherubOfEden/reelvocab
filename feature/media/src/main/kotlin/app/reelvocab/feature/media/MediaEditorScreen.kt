@@ -56,10 +56,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.ExperimentalComposeUiApi
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -680,7 +678,7 @@ private fun CropOverlay(
             size = Size(size.width - right, bottom - top),
         )
         drawRect(
-            color = Color.White,
+            color = androidx.compose.ui.graphics.Color.White,
             topLeft = Offset(left, top),
             size = Size((right - left).coerceAtLeast(0f), (bottom - top).coerceAtLeast(0f)),
             style = Stroke(width = 2.dp.toPx()),
@@ -689,13 +687,13 @@ private fun CropOverlay(
             val x = left + (right - left) * step / 3f
             val y = top + (bottom - top) * step / 3f
             drawLine(
-                color = Color.White.copy(alpha = 0.45f),
+                color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.45f),
                 start = Offset(x, top),
                 end = Offset(x, bottom),
                 strokeWidth = 1.dp.toPx(),
             )
             drawLine(
-                color = Color.White.copy(alpha = 0.45f),
+                color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.45f),
                 start = Offset(left, y),
                 end = Offset(right, y),
                 strokeWidth = 1.dp.toPx(),
@@ -704,7 +702,7 @@ private fun CropOverlay(
         cropHandleCenters(rect, size).forEach { (handle, point) ->
             val radius = if (handle.isCorner) handleVisualRadius else handleVisualRadius * 0.72f
             drawCircle(
-                color = Color.Black.copy(alpha = 0.55f),
+                color = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f),
                 radius = radius + 1.5.dp.toPx(),
                 center = point,
             )
@@ -856,7 +854,7 @@ private fun CropRect.dragHandle(
     }
 }
 
-@OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TimelineView(
     uri: String,
@@ -938,7 +936,7 @@ private fun TimelineView(
                     if (x >= -50f && x <= size.width + 50f) {
                         if (i % labelStep == 0) {
                             // Label position: show number
-                            nativeCanvas.drawText(
+                            drawContext.canvas.nativeCanvas.drawText(
                                 i.toString(),
                                 x,
                                 18.dp.toPx(),
@@ -953,7 +951,7 @@ private fun TimelineView(
                             // Mark position: show number or dot based on even/odd
                             if (i % 2 == 0) {
                                 // Even second: show number
-                                nativeCanvas.drawText(
+                                drawContext.canvas.nativeCanvas.drawText(
                                     i.toString(),
                                     x,
                                     18.dp.toPx(),
@@ -967,7 +965,7 @@ private fun TimelineView(
                             } else {
                                 // Odd second: show dot
                                 drawCircle(
-                                    color = Color.Gray,
+                                    color = androidx.compose.ui.graphics.Color.Gray,
                                     radius = 2.dp.toPx(),
                                     center = Offset(x, 12.dp.toPx())
                                 )
