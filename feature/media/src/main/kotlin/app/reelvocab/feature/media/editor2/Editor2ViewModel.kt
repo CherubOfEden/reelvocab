@@ -264,20 +264,20 @@ class Editor2ViewModel @Inject constructor(
                     }.map { text ->
                         BitmapOverlay.createStaticBitmapOverlay(renderTextBitmap(text))
                     }
-                    effects.addAll(overlays)
-                    setEffects(Effects(emptyList(), effects.toList()))
+                    effects.addAll(overlays as List<androidx.media3.common.Effect>)
+                    setEffects(Effects(emptyList(), effects))
                 }.build()
                 
                 editedItem
             }
 
-            val composition = Composition.Builder(mediaItems).build()
+            val composition = Composition.Builder(listOf(androidx.media3.transformer.EditedMediaItemSequence(mediaItems))).build()
 
             val transformerInstance = Transformer.Builder(context)
                 .addListener(object : Transformer.Listener {
                     override fun onCompleted(
                         composition: Composition,
-                        result: ExportResult,
+                        exportResult: ExportResult,
                     ) {
                         val savedItem = VaultItem(
                             id = "edit_$startedAt",
@@ -286,15 +286,17 @@ class Editor2ViewModel @Inject constructor(
                             kind = VaultKind.Video,
                             createdAtEpochMs = startedAt,
                         )
-                        runCatching { vault.add(savedItem) }
-                        transformer = null
-                        _exportState.update {
-                            it.copy(
-                                exporting = false,
-                                progress = 100,
-                                savedUri = savedItem.uri,
-                            )
+                        viewModelScope.launch {
+                            runCatching { vault.add(savedItem) }
+                            _exportState.update {
+                                it.copy(
+                                    exporting = false,
+                                    progress = 100,
+                                    savedUri = savedItem.uri,
+                                )
+                            }
                         }
+                        transformer = null
                     }
 
                     override fun onError(
@@ -303,8 +305,10 @@ class Editor2ViewModel @Inject constructor(
                         exception: ExportException,
                     ) {
                         runCatching { output.delete() }
+                        viewModelScope.launch {
+                            _exportState.update { it.copy(exporting = false, progress = 0, error = true) }
+                        }
                         transformer = null
-                        _exportState.update { it.copy(exporting = false, progress = 0, error = true) }
                     }
                 })
                 .build()
