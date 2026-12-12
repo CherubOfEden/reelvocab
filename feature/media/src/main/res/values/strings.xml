@@ -91,6 +91,7 @@
     <string name="media_more">More options</string>
     <string name="media_menu_details">Details</string>
     <string name="media_menu_edit">Edit</string>
+    <string name="media_menu_edit2">Edit2</string>
     <string name="media_menu_delete">Delete</string>
     <string name="media_share">Share</string>
     <string name="media_share_failed">No app can share this item.</string>

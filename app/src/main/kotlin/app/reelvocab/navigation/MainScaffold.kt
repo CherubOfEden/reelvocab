@@ -81,8 +81,10 @@ import app.reelvocab.feature.dictionary.DictionaryScreen
 import app.reelvocab.feature.library.LibraryRoute
 import app.reelvocab.feature.library.LibraryScreen
 import app.reelvocab.feature.media.EditorRoute
+import app.reelvocab.feature.media.Editor2Route
 import app.reelvocab.feature.media.MediaEditorScreen
 import app.reelvocab.feature.media.MediaMiniPlayer
+import app.reelvocab.feature.media.editor2.Editor2Screen
 import app.reelvocab.feature.media.MediaRoute
 import app.reelvocab.feature.media.MediaScreen
 import app.reelvocab.feature.media.PlayerRoute
@@ -204,7 +206,8 @@ fun MainScaffold(
 
     val showBottomBar =
         currentRoute?.contains(PlayerRoute::class.qualifiedName ?: "") != true &&
-            currentRoute?.contains(EditorRoute::class.qualifiedName ?: "") != true
+            currentRoute?.contains(EditorRoute::class.qualifiedName ?: "") != true &&
+            currentRoute?.contains(Editor2Route::class.qualifiedName ?: "") != true
     val showMiniPlayer = currentRoute?.contains(PlayerRoute::class.qualifiedName ?: "") != true
     val pipActive by CaptureSessionService.runningFlow.collectAsStateWithLifecycle()
     val playbackController = rememberPlaybackController()
@@ -368,6 +371,11 @@ fun MainScaffold(
                             EditorRoute(uri = uri, title = title, kind = kind),
                         )
                     },
+                    onEdit2 = { uri, width, height ->
+                        navController.navigate(
+                            Editor2Route(uri = uri, width = width, height = height),
+                        )
+                    },
                     onPlayMedia = { playerRoute -> navController.navigate(playerRoute) },
                     nowPlayingUri = nowPlayingUri,
                 )
@@ -382,6 +390,16 @@ fun MainScaffold(
                 )
             }
 
+            composable<Editor2Route> { entry ->
+                val route = entry.toRoute<Editor2Route>()
+                Editor2Screen(
+                    onBack = { navController.popBackStack() },
+                    uri = route.uri,
+                    contentW = route.width,
+                    contentH = route.height,
+                )
+            }
+
             composable<NotesRoute> {
                 NotesScreen()
             }
@@ -392,6 +410,11 @@ fun MainScaffold(
                     onEdit = { uri, title, kind ->
                         navController.navigate(
                             EditorRoute(uri = uri, title = title, kind = kind),
+                        )
+                    },
+                    onEdit2 = { uri, width, height ->
+                        navController.navigate(
+                            Editor2Route(uri = uri, width = width, height = height),
                         )
                     },
                     nowPlayingUri = nowPlayingUri,

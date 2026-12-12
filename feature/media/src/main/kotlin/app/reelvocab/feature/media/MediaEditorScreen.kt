@@ -102,6 +102,10 @@ fun MediaEditorScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    
+    LaunchedEffect(context) {
+        ThumbnailCache.init(context)
+    }
     BackHandler(onBack = onBack)
     LaunchedEffect(route.uri) {
         viewModel.load(route)
@@ -247,6 +251,9 @@ private fun EditorControlsContent(
     viewModel: MediaEditorViewModel,
     route: EditorRoute,
 ) {
+    var selectedClipIndex by remember { mutableStateOf(state.selectedClipIndex) }
+    val scrollState = rememberScrollState()
+    
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
@@ -256,20 +263,47 @@ private fun EditorControlsContent(
                 uri = state.uri,
                 editState = state.editState,
                 selectedClipIndex = state.selectedClipIndex,
+                scrollState = scrollState,
                 onSelectClip = { viewModel.selectClip(it) },
-                onSplit = { viewModel.splitAtPlayhead(it) },
-                onDelete = { viewModel.deleteSelected() },
                 onUndo = { viewModel.undo() },
                 onRedo = { viewModel.redo() },
             )
+            
+
         }
 
         if (state.kind != VaultKind.Audio) {
-            Text(
-                text = stringResource(R.string.media_editor_crop),
-                style = ReelTheme.type.label,
-                color = ReelTheme.colors.textSecondary,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
+            ) {
+                Text(
+                    text = stringResource(R.string.media_editor_crop),
+                    style = ReelTheme.type.label,
+                    color = ReelTheme.colors.textSecondary,
+                    modifier = Modifier.padding(end = ReelTheme.spacing.m),
+                )
+                
+                // Split/Delete icons
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = { viewModel.splitAtPlayhead(scrollState.value.toLong() * 1000L / 60L) },
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(ReelIcons.Scissors, null, tint = ReelTheme.colors.accent)
+                    }
+                    IconButton(
+                        onClick = { viewModel.deleteSelected() },
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(ReelIcons.Trash2, null, tint = ReelTheme.colors.error)
+                    }
+                }
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -819,14 +853,12 @@ private fun TimelineView(
     uri: String,
     editState: EditState,
     selectedClipIndex: Int,
+    scrollState: androidx.compose.foundation.ScrollState,
     onSelectClip: (Int) -> Unit,
-    onSplit: (Long) -> Unit,
-    onDelete: () -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
 ) {
     val colors = ReelTheme.colors
-    val scrollState = rememberScrollState()
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -837,10 +869,6 @@ private fun TimelineView(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s)) {
-                ReelButton(text = "Split", onClick = { onSplit(scrollState.value.toLong() * 1000L / 60L) })
-                ReelButton(text = "Delete", onClick = onDelete, enabled = editState.clips.size > 1)
-            }
             Row(horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s)) {
                 IconButton(onClick = onUndo) {
                     Icon(imageVector = ReelIcons.Undo, contentDescription = "Undo", tint = colors.textPrimary)

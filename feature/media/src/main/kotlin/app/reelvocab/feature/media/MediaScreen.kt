@@ -89,6 +89,13 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
 @Serializable
+data class Editor2Route(
+    val uri: String,
+    val width: Int = 1080,
+    val height: Int = 1920,
+)
+
+@Serializable
 data object MediaRoute
 
 @Serializable
@@ -114,6 +121,7 @@ data class PlayerRoute(
 fun MediaScreen(
     onPlay: (PlayerRoute) -> Unit,
     onEdit: (uri: String, title: String, kind: String) -> Unit,
+    onEdit2: (uri: String, width: Int, height: Int) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier,
     embedded: Boolean = false,
     nowPlayingUri: String? = null,
@@ -407,6 +415,9 @@ fun MediaScreen(
                     onEdit = {
                         onEdit(item.uri, item.title, item.kind.toPlayerKind())
                     },
+                    onEdit2 = {
+                        onEdit2(item.uri, 1080, 1920)
+                    },
                     onShare = { share(item) },
                     onDelete = { deleteFor = item },
                 )
@@ -545,6 +556,7 @@ private fun MediaRow(
     onPlay: (PlayerRoute) -> Unit,
     onDetails: () -> Unit,
     onEdit: () -> Unit,
+    onEdit2: () -> Unit,
     onShare: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -643,6 +655,14 @@ private fun MediaRow(
                         onClick = {
                             menuOpen = false
                             onEdit()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.media_menu_edit2)) },
+                        leadingIcon = { Icon(ReelIcons.Pencil, contentDescription = null) },
+                        onClick = {
+                            menuOpen = false
+                            onEdit2()
                         },
                     )
                     DropdownMenuItem(
