@@ -925,34 +925,46 @@ private fun TimelineClipItem(
     colors: app.reelvocab.core.designsystem.theme.ReelColors,
 ) {
     val duration = clip.srcEndMs - clip.srcStartMs
-    val widthDp = ((duration * 60f / 1000f).toInt()).dp.coerceAtLeast(40.dp)
-    var bitmap by remember(uri, clip.srcStartMs) { mutableStateOf<Bitmap?>(null) }
+    val seconds = (duration / 1000L).coerceAtLeast(1L).toInt()
+    val itemWidth = 60.dp
     
-    LaunchedEffect(uri, clip.srcStartMs) {
-        bitmap = ThumbnailCache.getThumbnail(uri, clip.srcStartMs)
-    }
-
-    Box(
+    Row(
         modifier = Modifier
-            .width(widthDp)
-            .height(48.dp)
-            .clip(RoundedCornerShape(4.dp))
-            .background(if (isSelected) colors.accent.copy(alpha = 0.3f) else colors.surface)
+            .background(if (isSelected) colors.accent.copy(alpha = 0.3f) else colors.surface, RoundedCornerShape(4.dp))
             .padding(2.dp),
-        contentAlignment = Alignment.Center,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        bitmap?.let { bmp ->
-            Image(
-                bitmap = bmp.asImageBitmap(),
-                contentDescription = null,
-                contentScale = ContentScale.Fit, // Changed from Crop to Fit
-                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(2.dp)),
-            )
-        } ?: Text(
-            text = "${duration / 1000}s",
-            style = ReelTheme.type.caption,
-            color = colors.textPrimary,
-        )
+        for (i in 0 until seconds) {
+            val timeMs = clip.srcStartMs + (i * 1000L)
+            var bitmap by remember(uri, timeMs) { mutableStateOf<Bitmap?>(null) }
+            
+            LaunchedEffect(uri, timeMs) {
+                bitmap = ThumbnailCache.getThumbnail(uri, timeMs)
+            }
+
+            Box(
+                modifier = Modifier
+                    .width(itemWidth)
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(colors.elevated),
+                contentAlignment = Alignment.Center,
+            ) {
+                bitmap?.let { bmp ->
+                    Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } ?: Text(
+                    text = "${i + 1}s",
+                    style = ReelTheme.type.caption,
+                    color = colors.textPrimary,
+                )
+            }
+        }
     }
     Spacer(modifier = Modifier.width(4.dp))
 }
