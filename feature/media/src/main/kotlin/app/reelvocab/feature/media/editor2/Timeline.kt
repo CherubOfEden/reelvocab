@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.feature.media.editor2.model.Project
+import app.reelvocab.feature.media.editor2.model.TimelineFunctions
 
 @Composable
 fun TimelineView(
@@ -53,7 +54,7 @@ fun TimelineView(
         // Frame Timeline - scrollable with content
         Box(
             modifier = Modifier
-                .height(64.dp)
+                .height(80.dp) // Increased height for text lanes
                 .fillMaxWidth()
                 .background(colors.surface)
                 .pointerInput(Unit) {
@@ -137,6 +138,8 @@ private fun TimelineCanvas(
     pxPerSecond: Float,
     clipColor: Color
 ) {
+    val laneAssignments = TimelineFunctions.assignLanes(project.texts)
+    
     Canvas(modifier = Modifier.fillMaxSize()) {
         val width = size.width
         val height = size.height
@@ -151,11 +154,28 @@ private fun TimelineCanvas(
                 if (x - 100f < width && x < width + 100f) {
                     drawRect(
                         color = clipColor,
-                        topLeft = Offset(x, (height - clipHeight) / 2),
+                        topLeft = Offset(x, (height - clipHeight) / 2 - 10f),
                         size = androidx.compose.ui.geometry.Size(100f, clipHeight)
                     )
                 }
                 accumulatedMs += clip.durationMs
+            }
+
+            // Draw text strips
+            val stripHeight = 20f
+            for (text in project.texts) {
+                val lane = laneAssignments[text.id] ?: 0
+                val x = (text.startMs / 1000f) * pxPerSecond
+                val stripWidth = ((text.endMs - text.startMs) / 1000f) * pxPerSecond
+                val y = (height - stripHeight) / 2 + 30f + (lane * (stripHeight + 5f))
+
+                if (x + stripWidth > 0 && x < width) {
+                    drawRect(
+                        color = Color(0xFFCD7F32).copy(alpha = 0.35f), // Bronze tint
+                        topLeft = Offset(x, y),
+                        size = androidx.compose.ui.geometry.Size(stripWidth, stripHeight)
+                    )
+                }
             }
         }
     }
