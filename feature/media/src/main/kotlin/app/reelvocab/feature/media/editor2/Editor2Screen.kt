@@ -3,12 +3,12 @@ package app.reelvocab.feature.media.editor2
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +34,8 @@ fun Editor2Screen(
     
     var showTextDialog by remember { mutableStateOf(false) }
     var textInput by remember { mutableStateOf("") }
+    var showCanvasDialog by remember { mutableStateOf(false) }
+    var cropRatio by remember { mutableStateOf(0f) }
     
     val selectedTextId = when (val selection = project.selection) {
         is Selection.TextOf -> selection.id
@@ -195,7 +197,7 @@ fun Editor2Screen(
                 }
 
                 // Canvas button
-                IconButton(onClick = {}) {
+                IconButton(onClick = { showCanvasDialog = true }) {
                     Icon(ReelIcons.Crop, null, tint = colors.textPrimary)
                 }
 
@@ -242,6 +244,43 @@ fun Editor2Screen(
                     }
                 }
             }
+        }
+
+        // Canvas/Crop Dialog
+        if (showCanvasDialog) {
+            AlertDialog(
+                onDismissRequest = { showCanvasDialog = false },
+                title = { Text("Canvas & Crop", color = colors.textPrimary) },
+                text = {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("Select Aspect Ratio:", color = colors.textSecondary)
+                        CropChips(
+                            selectedRatio = cropRatio,
+                            onSelect = { ratio ->
+                                cropRatio = ratio
+                            }
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showCanvasDialog = false
+                    }) {
+                        Text("Done", color = colors.gold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = {
+                        cropRatio = 0f
+                        showCanvasDialog = false
+                    }) {
+                        Text("Reset", color = colors.textSecondary)
+                    }
+                }
+            )
         }
     }
 }

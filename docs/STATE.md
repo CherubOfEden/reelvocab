@@ -35,7 +35,7 @@ Feature Editor v2:
 - [x] N4 ruler and frame timeline
 - [x] N5 split, delete, undo
 - [x] N6 text
-- [ ] N7 canvas with drag handles
+- [x] N7 canvas with drag handles
 - [ ] N8 canvas with swipe
 - [ ] N9 save
 - [ ] N10 polish
