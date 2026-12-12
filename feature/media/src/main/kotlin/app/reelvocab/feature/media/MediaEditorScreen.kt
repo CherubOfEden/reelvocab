@@ -292,7 +292,7 @@ private fun EditorControlsContent(
                         onClick = { viewModel.deleteSelected() },
                         modifier = Modifier.size(24.dp)
                     ) {
-                        Icon(ReelIcons.Trash, null, tint = ReelTheme.colors.error)
+                        Icon(ReelIcons.Trash2, null, tint = ReelTheme.colors.error)
                     }
                 }
             }
