@@ -1,0 +1,102 @@
+package app.reelvocab.feature.media.editor2
+
+import androidx.compose.runtime.mutableStateOf
+import androidx.lifecycle.ViewModel
+import app.reelvocab.feature.media.editor2.model.Clip
+import app.reelvocab.feature.media.editor2.model.Project
+import app.reelvocab.feature.media.editor2.model.Selection
+import app.reelvocab.feature.media.editor2.model.TimelineFunctions
+import kotlin.uuid.Uuid
+
+class Editor2ViewModel : ViewModel() {
+    private val _currentProject = mutableStateOf(createDummyProject())
+    val currentProject: Project get() = _currentProject.value
+
+    private val _history = mutableStateOf(
+        app.reelvocab.feature.media.editor2.model.History(present = _currentProject.value)
+    )
+    val history: app.reelvocab.feature.media.editor2.model.History get() = _history.value
+
+    val canUndo: Boolean get() = history.past.isNotEmpty()
+    val canRedo: Boolean get() = history.future.isNotEmpty()
+
+    private fun createDummyProject(): Project {
+        val duration = 90000L // 1:30
+        val clip = Clip(0L, duration)
+        return Project(
+            sourceUri = "file:///sdcard/test_video.mp4", // Placeholder
+            sourceDurationMs = duration,
+            displayedW = 1080,
+            displayedH = 1920,
+            clips = listOf(clip)
+        )
+    }
+
+    fun onSplit() {
+        val project = currentProject
+        val selectedClipIndex = when (val selection = project.selection) {
+            is Selection.ClipAt -> selection.index
+            else -> findClipUnderPlayhead()
+        } ?: return
+
+        val playheadMs = project.timelineDurationMs / 2 // Midpoint for demo
+        val clips = project.clips
+
+        TimelineFunctions.splitClip(clips, playheadMs).onSuccess { newClips ->
+            val newProject = project.copy(clips = newClips, selection = Selection.None)
+            pushToHistory(newProject)
+        }
+    }
+
+    fun onDelete() {
+        val project = currentProject
+        val selectedClipIndex = when (val selection = project.selection) {
+            is Selection.ClipAt -> selection.index
+            else -> findClipUnderPlayhead()
+        } ?: return
+
+        val texts = project.texts
+        TimelineFunctions.deleteClipWithRipple(project.clips, texts, selectedClipIndex)
+            .onSuccess { (newClips, newTexts) ->
+                val newProject = project.copy(clips = newClips, texts = newTexts, selection = Selection.None)
+                pushToHistory(newProject)
+            }
+    }
+
+    private fun findClipUnderPlayhead(): Int? {
+        // Simplified: find middle clip
+        val clips = currentProject.clips
+        if (clips.isEmpty()) return null
+        val playheadMs = currentProject.timelineDurationMs / 2
+        var accumulated = 0L
+        for (i in clips.indices) {
+            val clip = clips[i]
+            if (playheadMs in accumulated..(accumulated + clip.durationMs)) {
+                return i
+            }
+            accumulated += clip.durationMs
+        }
+        return null
+    }
+
+    private fun pushToHistory(newProject: Project) {
+        _history.value = history.push(newProject)
+        _currentProject.value = newProject
+    }
+
+    fun onUndo() {
+        if (canUndo) {
+            val newHistory = history.undo()
+            _history.value = newHistory
+            _currentProject.value = newHistory.present
+        }
+    }
+
+    fun onRedo() {
+        if (canRedo) {
+            val newHistory = history.redo()
+            _history.value = newHistory
+            _currentProject.value = newHistory.present
+        }
+    }
+}

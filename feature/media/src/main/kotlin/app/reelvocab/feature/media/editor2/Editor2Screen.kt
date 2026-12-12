@@ -2,18 +2,21 @@ package app.reelvocab.feature.media.editor2
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.IconButton
-import androidx.compose.runtime.Composable
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
-import app.reelvocab.feature.media.editor2.PreviewMath
+import app.reelvocab.feature.media.editor2.model.Selection
 
 @Composable
 fun Editor2Screen(
@@ -21,8 +24,13 @@ fun Editor2Screen(
     uri: String,
     contentW: Int,
     contentH: Int,
+    viewModel: Editor2ViewModel = viewModel()
 ) {
+    var project by remember { mutableStateOf(viewModel.currentProject) }
     val colors = ReelTheme.colors
+    val canUndo = remember { derivedStateOf { viewModel.canUndo } }
+    val canRedo = remember { derivedStateOf { viewModel.canRedo } }
+    
     val boxSize = PreviewMath.calculatePreviewBox(contentW, contentH, 328f, 424f)
 
     Column(modifier = Modifier
@@ -32,12 +40,17 @@ fun Editor2Screen(
     ) {
         // 1. Top bar
         Box(modifier = Modifier.height(48.dp).fillMaxWidth().background(colors.surface)) {
+            IconButton(onClick = onBack) {
+                Icon(ReelIcons.ChevronRight, null, tint = colors.textPrimary)
+            }
             Text("Editor v2", modifier = Modifier.align(Alignment.Center), color = colors.textPrimary)
         }
 
         // 2. Preview Area with aspect-ratio-fitting PreviewBox
         Box(
-            modifier = Modifier.weight(1f).fillMaxWidth().background(Color.Black).border(1.dp, Color.Red),
+            modifier = Modifier.weight(1f).fillMaxWidth()
+                .background(Color.Black)
+                .border(1.dp, Color.Red),
             contentAlignment = Alignment.Center
         ) {
             PlayerInBox(
@@ -51,28 +64,99 @@ fun Editor2Screen(
 
         // 3. Control row: undo/redo (left), play/pause (center), full-view (right)
         Box(modifier = Modifier.height(48.dp).fillMaxWidth().background(colors.surface).border(1.dp, Color.Blue)) {
-            Text("⏪ Undo  ⏸️ Play/Pause  ⏯️ Full", modifier = Modifier.align(Alignment.Center), color = colors.textPrimary)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // Undo/Redo
+                IconButton(onClick = { viewModel.onUndo() }) {
+                    Icon(
+                        ReelIcons.Undo,
+                        null,
+                        tint = if (canUndo.value) colors.textPrimary else colors.onSurface.copy(alpha = 0.38f)
+                    )
+                }
+                IconButton(onClick = { viewModel.onRedo() }) {
+                    Icon(
+                        ReelIcons.Redo,
+                        null,
+                        tint = if (canRedo.value) colors.textPrimary else colors.onSurface.copy(alpha = 0.38f)
+                    )
+                }
+                
+                // Play/Pause
+                Spacer(Modifier.width(24.dp))
+                Icon(
+                    ReelIcons.Pause,
+                    null,
+                    modifier = Modifier.size(24.dp),
+                    tint = colors.textPrimary
+                )
+            }
         }
 
         // 4 & 5. Ruler and Frame timeline
-        val timelineState = rememberTimelineState(90000L) // 1:30 in ms
-        TimelineView(state = timelineState)
+        val timelineState = rememberTimelineState(project.timelineDurationMs)
+        TimelineView(state = timelineState, project = project)
 
         // 6. Text lanes
         Box(modifier = Modifier.height(32.dp).fillMaxWidth().background(colors.elevated).border(1.dp, Color.Magenta)) {
-            Text("📝 Text Lanes", modifier = Modifier.align(Alignment.Center), color = colors.textSecondary)
+            Text("Text Lanes", modifier = Modifier.align(Alignment.Center), color = colors.textSecondary)
         }
 
-        // 7. Tool row: scissors, text, canvas, Save
-        Row(
-            modifier = Modifier.height(72.dp).fillMaxWidth().background(colors.surface).padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = {}) { Icon(ReelIcons.Scissors, null, tint = colors.textPrimary) }
-            IconButton(onClick = {}) { Icon(ReelIcons.Type, null, tint = colors.textPrimary) }
-            IconButton(onClick = {}) { Icon(ReelIcons.Crop, null, tint = colors.textPrimary) }
-            Spacer(modifier = Modifier.weight(1f))
-            IconButton(onClick = {}) { Icon(ReelIcons.Save, null, tint = colors.textPrimary) }
+        // 7. Tool row: scissors (with submenu), text, canvas, Save
+        Column(modifier = Modifier.height(72.dp).fillMaxWidth().background(colors.surface).border(1.dp, Color.White)) {
+            val selectedClipIndex = when (project.selection) {
+                is Selection.ClipAt -> project.selection.index
+                else -> null
+            }
+            
+            // Canvas tools row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Scissors button
+                IconButton(onClick = {
+                    // TODO: Show submenu with Split and Delete
+                }) {
+                    Icon(ReelIcons.Scissors, null, tint = colors.textPrimary)
+                }
+                
+                // Text button
+                IconButton(onClick = {}) {
+                    Icon(ReelIcons.Type, null, tint = colors.textPrimary)
+                }
+                
+                // Canvas button
+                IconButton(onClick = {}) {
+                    Icon(ReelIcons.Crop, null, tint = colors.textPrimary)
+                }
+                
+                Spacer(Modifier.weight(1f))
+                
+                // Save button
+                IconButton(onClick = {}) {
+                    Icon(ReelIcons.Save, null, tint = colors.textPrimary)
+                }
+            }
+            
+            // Split/Delete row (placeholder for submenu)
+            if (selectedClipIndex != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(colors.elevated)
+                        .padding(horizontal = 48.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    TextButton(onClick = { viewModel.onSplit() }) {
+                        Text("Split")
+                    }
+                    TextButton(onClick = { viewModel.onDelete() }) {
+                        Text("Delete")
+                    }
+                }
+            }
         }
     }
 }

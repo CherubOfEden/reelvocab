@@ -9,22 +9,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.reelvocab.core.designsystem.theme.ReelTheme
-
-// Re-export translate for use in Canvas
-import androidx.compose.ui.graphics.drawscope.translate
+import app.reelvocab.feature.media.editor2.model.Project
 
 @Composable
 fun TimelineView(
     state: TimelineState,
     modifier: Modifier = Modifier,
-    totalDurationMs: Long = 90000L
+    project: Project = Project("", 0, 0, 0)
 ) {
     val colors = ReelTheme.colors
     val density = LocalDensity.current
@@ -46,7 +44,7 @@ fun TimelineView(
             RulerCanvas(
                 scrollOffset = state.scrollOffset,
                 visibleWidth = visibleWidth,
-                totalDurationMs = totalDurationMs,
+                totalDurationMs = project.timelineDurationMs,
                 pxPerSecond = state.pxPerSecond
             )
         }
@@ -65,7 +63,7 @@ fun TimelineView(
         ) {
             TimelineCanvas(
                 scrollOffset = state.scrollOffset,
-                totalDurationMs = totalDurationMs,
+                project = project,
                 pxPerSecond = state.pxPerSecond
             )
         }
@@ -131,30 +129,29 @@ private fun RulerCanvas(
 @Composable
 private fun TimelineCanvas(
     scrollOffset: Float,
-    totalDurationMs: Long,
+    project: Project,
     pxPerSecond: Float
 ) {
-    val colors = ReelTheme.colors
     Canvas(modifier = Modifier.fillMaxSize()) {
         val width = size.width
         val height = size.height
 
-        // Draw placeholder clips as rectangles using Palette tokens
-        val clipWidth = 100f
-        val clipHeight = 40f
-        val gap = 2f
-
-        // Translate the canvas by scroll offset
+        // Draw clips from project
         translate(-scrollOffset, 0f) {
-            for (i in 0..10) {
-                val x = i * (clipWidth + gap)
-                if (x - clipWidth/2 < width && x + clipWidth/2 > 0) {
+            val clipHeight = 40f
+            val gap = 2f
+            var accumulatedMs = 0L
+
+            for (clip in project.clips) {
+                val x = (accumulatedMs / 1000f) * pxPerSecond
+                if (x - 100f < width && x < width + 100f) {
                     drawRect(
-                        color = colors.elevated,
+                        color = ReelTheme.colors.elevated,
                         topLeft = Offset(x, (height - clipHeight) / 2),
-                        size = androidx.compose.ui.geometry.Size(clipWidth, clipHeight)
+                        size = androidx.compose.ui.geometry.Size(100f, clipHeight)
                     )
                 }
+                accumulatedMs += clip.durationMs
             }
         }
     }
