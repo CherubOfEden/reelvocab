@@ -3,12 +3,15 @@ package app.reelvocab.feature.media.editor2
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.feature.media.editor2.PreviewMath
 
@@ -61,8 +64,15 @@ fun Editor2Screen(
         }
 
         // 7. Tool row: scissors, text, canvas, Save
-        Box(modifier = Modifier.height(72.dp).fillMaxWidth().background(colors.surface).border(1.dp, Color.White)) {
-            Text("✂️  📝  🎨  💾", modifier = Modifier.align(Alignment.Center), color = colors.textPrimary)
+        Row(
+            modifier = Modifier.height(72.dp).fillMaxWidth().background(colors.surface).padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = {}) { Icon(ReelIcons.Scissors, null, tint = colors.textPrimary) }
+            IconButton(onClick = {}) { Icon(ReelIcons.Type, null, tint = colors.textPrimary) }
+            IconButton(onClick = {}) { Icon(ReelIcons.Crop, null, tint = colors.textPrimary) }
+            Spacer(modifier = Modifier.weight(1f))
+            IconButton(onClick = {}) { Icon(ReelIcons.Save, null, tint = colors.textPrimary) }
         }
     }
 }
