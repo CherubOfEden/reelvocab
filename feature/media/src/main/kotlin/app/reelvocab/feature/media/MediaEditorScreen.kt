@@ -952,10 +952,13 @@ private fun TimelineClipItem(
                 contentAlignment = Alignment.Center,
             ) {
                 bitmap?.let { bmp ->
+                    // To fill the frame perfectly, use ContentScale.Crop and fillMaxSize().
+                    // This automatically cuts the excess sides (top/bottom or left/right)
+                    // and centers the image, covering the box without leaving blank space.
                     Image(
                         bitmap = bmp.asImageBitmap(),
                         contentDescription = null,
-                        contentScale = ContentScale.Fit,
+                        contentScale = ContentScale.Crop, 
                         modifier = Modifier.fillMaxSize(),
                     )
                 } ?: Text(
