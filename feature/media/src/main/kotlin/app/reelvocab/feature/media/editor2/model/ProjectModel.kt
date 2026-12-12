@@ -26,6 +26,10 @@ data class CropRect(
     val right: Float,
     val bottom: Float,
 ) {
+    val width: Float get() = right - left
+    val height: Float get() = bottom - top
+    val aspect: Float get() = width / height
+
     val isFull: Boolean
         get() = left <= 0f && top <= 0f && right >= 1f && bottom >= 1f
 
@@ -35,6 +39,10 @@ data class CropRect(
         right = right.coerceIn(0f, 1f),
         bottom = bottom.coerceIn(0f, 1f),
     )
+
+    companion object {
+        val Full = CropRect(0f, 0f, 1f, 1f)
+    }
 }
 
 data class History(
