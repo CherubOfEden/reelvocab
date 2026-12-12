@@ -40,6 +40,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,6 +59,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.ExperimentalComposeUiApi
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
@@ -69,7 +72,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.graphics.ExperimentalComposeUiApi
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -297,7 +299,7 @@ private fun EditorControlsContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(
-                        onClick = { viewModel.splitAtPlayhead((scrollState.value.toLong() * 1000L / itemWidthPx).coerceAtLeast(0L)) },
+                        onClick = { viewModel.splitAtPlayhead((scrollState.value * 1000L / itemWidthPx.toLong()).coerceAtLeast(0L)) },
                         modifier = Modifier.size(28.dp)
                     ) {
                         Icon(ReelIcons.Scissors, null, tint = ReelTheme.colors.accent)
@@ -936,7 +938,7 @@ private fun TimelineView(
                     if (x >= -50f && x <= size.width + 50f) {
                         if (i % labelStep == 0) {
                             // Label position: show number
-                            drawContext.canvas.nativeCanvas.drawText(
+                            nativeCanvas.drawText(
                                 i.toString(),
                                 x,
                                 18.dp.toPx(),
@@ -951,7 +953,7 @@ private fun TimelineView(
                             // Mark position: show number or dot based on even/odd
                             if (i % 2 == 0) {
                                 // Even second: show number
-                                drawContext.canvas.nativeCanvas.drawText(
+                                nativeCanvas.drawText(
                                     i.toString(),
                                     x,
                                     18.dp.toPx(),
