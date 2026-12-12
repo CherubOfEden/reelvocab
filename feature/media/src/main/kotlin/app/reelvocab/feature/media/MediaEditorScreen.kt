@@ -893,7 +893,15 @@ private fun TimelineView(
                     .horizontalScroll(scrollState),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Spacer(modifier = Modifier.width(100.dp))
+                // Spacer width is set to half the container width so the first frame
+                // starts right at the center split line.
+                // We'll use onSizeChanged to get the container width.
+                var containerWidth by remember { mutableStateOf(0) }
+                
+                Spacer(
+                    modifier = Modifier
+                        .width(with(LocalDensity.current) { (containerWidth / 2).toDp() })
+                )
 
                 editState.clips.forEachIndexed { index, clip ->
                     TimelineClipItem(
@@ -904,8 +912,17 @@ private fun TimelineView(
                     )
                 }
 
-                Spacer(modifier = Modifier.width(100.dp))
+                Spacer(
+                    modifier = Modifier
+                        .width(with(LocalDensity.current) { (containerWidth / 2).toDp() })
+                )
             }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onSizeChanged { containerWidth = it.width },
+            )
 
             Box(
                 modifier = Modifier
