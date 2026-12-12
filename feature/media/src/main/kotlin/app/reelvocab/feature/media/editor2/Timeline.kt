@@ -138,6 +138,7 @@ private fun TimelineCanvas(
     pxPerSecond: Float,
     clipColor: Color
 ) {
+    val textStripColor = ReelTheme.colors.goldDim.copy(alpha = 0.35f)
     val laneAssignments = TimelineFunctions.assignLanes(project.texts)
     
     Canvas(modifier = Modifier.fillMaxSize()) {
@@ -171,7 +172,7 @@ private fun TimelineCanvas(
 
                 if (x + stripWidth > 0 && x < width) {
                     drawRect(
-                        color = ReelTheme.colors.goldDim.copy(alpha = 0.35f), // Bronze tint
+                        color = textStripColor,
                         topLeft = Offset(x, y),
                         size = androidx.compose.ui.geometry.Size(stripWidth, stripHeight)
                     )
