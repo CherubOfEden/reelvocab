@@ -278,6 +278,20 @@ private fun EditorControlsContent(
                     ReelButton(text = "Delete", onClick = { viewModel.deleteSelected() })
                 }
             }
+            
+            // Split/Delete row for clip
+            if (state.editState.clips.size > 1) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(ReelTheme.colors.elevated)
+                        .padding(horizontal = 48.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ReelButton(text = "Split", onClick = { viewModel.splitAtPlayhead(scrollState.value.toLong() * 1000L / 60L) })
+                    ReelButton(text = "Delete", onClick = { viewModel.deleteSelected() })
+                }
+            }
         }
 
         if (state.kind != VaultKind.Audio) {
