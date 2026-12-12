@@ -922,7 +922,7 @@ private fun TimelineView(
                 // Under 60s: every 1s (even numbers only)
                 // 60s-300s: every 2s
                 // Over 300s: every 5s, 10s, or 30s depending on range
-                val stepSeconds = when {
+                val labelStep = when {
                     numSeconds <= 60 -> 2 // even seconds: 0, 2, 4...
                     numSeconds <= 300 -> 10
                     numSeconds <= 600 -> 30
@@ -930,13 +930,12 @@ private fun TimelineView(
                 }
 
                 val centerX = size.width / 2
-                val halfWidth = centerX
 
                 for (i in 0..numSeconds) {
                     val x = (i * itemWidthPx) - scrollPixels + centerX - (containerWidth / 2)
                     if (x >= -50f && x <= size.width + 50f) {
-                        if (i % stepSeconds == 0) {
-                            // Even mark: show number
+                        if (i % labelStep == 0) {
+                            // Label position: show number
                             drawContext.canvas.nativeCanvas.drawText(
                                 i.toString(),
                                 x,
@@ -949,12 +948,28 @@ private fun TimelineView(
                                 }
                             )
                         } else {
-                            // Odd mark: show dot
-                            drawCircle(
-                                color = Color.Gray,
-                                radius = 2.dp.toPx(),
-                                center = Offset(x, 12.dp.toPx())
-                            )
+                            // Mark position: show number or dot based on even/odd
+                            if (i % 2 == 0) {
+                                // Even second: show number
+                                drawContext.canvas.nativeCanvas.drawText(
+                                    i.toString(),
+                                    x,
+                                    18.dp.toPx(),
+                                    android.graphics.Paint().apply {
+                                        color = android.graphics.Color.WHITE
+                                        textSize = 10.dp.toPx()
+                                        textAlign = android.graphics.Paint.Align.CENTER
+                                        isAntiAlias = true
+                                    }
+                                )
+                            } else {
+                                // Odd second: show dot
+                                drawCircle(
+                                    color = Color.Gray,
+                                    radius = 2.dp.toPx(),
+                                    center = Offset(x, 12.dp.toPx())
+                                )
+                            }
                         }
                     }
                 }
