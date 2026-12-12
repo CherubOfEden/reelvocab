@@ -28,7 +28,8 @@ class Editor2ViewModel : ViewModel() {
             sourceDurationMs = duration,
             displayedW = 1080,
             displayedH = 1920,
-            clips = listOf(clip)
+            clips = listOf(clip),
+            texts = emptyList()
         )
     }
 

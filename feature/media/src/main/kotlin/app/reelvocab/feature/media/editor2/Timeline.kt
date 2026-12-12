@@ -10,7 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -22,7 +21,7 @@ import app.reelvocab.feature.media.editor2.model.Project
 fun TimelineView(
     state: TimelineState,
     modifier: Modifier = Modifier,
-    project: Project = Project("", 0, 0, 0)
+    project: Project = Project("", 0, 0, 0, emptyList(), emptyList())
 ) {
     val colors = ReelTheme.colors
     val density = LocalDensity.current
@@ -64,7 +63,8 @@ fun TimelineView(
             TimelineCanvas(
                 scrollOffset = state.scrollOffset,
                 project = project,
-                pxPerSecond = state.pxPerSecond
+                pxPerSecond = state.pxPerSecond,
+                clipColor = colors.elevated
             )
         }
     }
@@ -130,7 +130,8 @@ private fun RulerCanvas(
 private fun TimelineCanvas(
     scrollOffset: Float,
     project: Project,
-    pxPerSecond: Float
+    pxPerSecond: Float,
+    clipColor: Color
 ) {
     Canvas(modifier = Modifier.fillMaxSize()) {
         val width = size.width
@@ -139,14 +140,13 @@ private fun TimelineCanvas(
         // Draw clips from project
         translate(-scrollOffset, 0f) {
             val clipHeight = 40f
-            val gap = 2f
             var accumulatedMs = 0L
 
             for (clip in project.clips) {
                 val x = (accumulatedMs / 1000f) * pxPerSecond
                 if (x - 100f < width && x < width + 100f) {
                     drawRect(
-                        color = ReelTheme.colors.elevated,
+                        color = clipColor,
                         topLeft = Offset(x, (height - clipHeight) / 2),
                         size = androidx.compose.ui.geometry.Size(100f, clipHeight)
                     )
