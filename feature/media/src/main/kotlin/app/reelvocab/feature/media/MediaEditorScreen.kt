@@ -265,41 +265,37 @@ private fun EditorControlsContent(
                 onRedo = { viewModel.redo() },
             )
             
-            // Split/Delete row for clip
-            if (state.editState.clips.size > 1) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(ReelTheme.colors.elevated)
-                        .padding(horizontal = 48.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ReelButton(text = "Split", onClick = { viewModel.splitAtPlayhead(scrollState.value.toLong() * 1000L / 60L) })
-                    ReelButton(text = "Delete", onClick = { viewModel.deleteSelected() })
-                }
-            }
-            
-            // Split/Delete row for clip
-            if (state.editState.clips.size > 1) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(ReelTheme.colors.elevated)
-                        .padding(horizontal = 48.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ReelButton(text = "Split", onClick = { viewModel.splitAtPlayhead(scrollState.value.toLong() * 1000L / 60L) })
-                    ReelButton(text = "Delete", onClick = { viewModel.deleteSelected() })
-                }
-            }
+
         }
 
         if (state.kind != VaultKind.Audio) {
-            Text(
-                text = stringResource(R.string.media_editor_crop),
-                style = ReelTheme.type.label,
-                color = ReelTheme.colors.textSecondary,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
+            ) {
+                Text(
+                    text = stringResource(R.string.media_editor_crop),
+                    style = ReelTheme.type.label,
+                    color = ReelTheme.colors.textSecondary,
+                )
+                
+                // Split/Delete icons
+                Row(horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s)) {
+                    IconButton(
+                        onClick = { viewModel.splitAtPlayhead(scrollState.value.toLong() * 1000L / 60L) },
+                        modifier = Modifier.size(24.dp)
+                    ) {
+                        Icon(ReelIcons.Scissors, null, tint = ReelTheme.colors.accent)
+                    }
+                    IconButton(
+                        onClick = { viewModel.deleteSelected() },
+                        modifier = Modifier.size(24.dp)
+                    ) {
+                        Icon(ReelIcons.Trash, null, tint = ReelTheme.colors.error)
+                    }
+                }
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
