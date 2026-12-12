@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
@@ -37,7 +38,7 @@ fun Editor2Screen(
     uri: String,
     contentW: Int,
     contentH: Int,
-    viewModel: Editor2ViewModel = viewModel()
+    viewModel: Editor2ViewModel = hiltViewModel()
 ) {
     val project = viewModel.currentProject
     val colors = ReelTheme.colors
