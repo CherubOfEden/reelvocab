@@ -26,12 +26,45 @@ fun Editor2Screen(
     contentH: Int,
     viewModel: Editor2ViewModel = viewModel()
 ) {
-    var project by remember { mutableStateOf(viewModel.currentProject) }
+    val project = viewModel.currentProject
     val colors = ReelTheme.colors
     val canUndo = remember { derivedStateOf { viewModel.canUndo } }
     val canRedo = remember { derivedStateOf { viewModel.canRedo } }
     
+    var showTextDialog by remember { mutableStateOf(false) }
+    var textInput by remember { mutableStateOf("") }
+    
     val boxSize = PreviewMath.calculatePreviewBox(contentW, contentH, 328f, 424f)
+
+    if (showTextDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showTextDialog = false },
+            title = { Text("Add Text") },
+            text = {
+                androidx.compose.material3.OutlinedTextField(
+                    value = textInput,
+                    onValueChange = { textInput = it },
+                    label = { Text("Text content") }
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (textInput.isNotBlank()) {
+                        viewModel.onAddText(textInput)
+                        textInput = ""
+                        showTextDialog = false
+                    }
+                }) {
+                    Text("OK")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTextDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
 
     Column(modifier = Modifier
         .fillMaxSize()
@@ -123,7 +156,7 @@ fun Editor2Screen(
                 }
                 
                 // Text button
-                IconButton(onClick = {}) {
+                IconButton(onClick = { showTextDialog = true }) {
                     Icon(ReelIcons.Type, null, tint = colors.textPrimary)
                 }
                 
