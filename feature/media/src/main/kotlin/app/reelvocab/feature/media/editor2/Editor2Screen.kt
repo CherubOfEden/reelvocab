@@ -2,8 +2,9 @@ package app.reelvocab.feature.media.editor2
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.IconButton
@@ -34,22 +35,48 @@ fun Editor2Screen(
     var showTextDialog by remember { mutableStateOf(false) }
     var textInput by remember { mutableStateOf("") }
     
-    val boxSize = PreviewMath.calculatePreviewBox(contentW, contentH, 328f, 424f)
+    val selectedTextId = when (val selection = project.selection) {
+        is Selection.TextOf -> selection.textId
+        else -> null
+    }
 
+    val selectedClipIndex = when {
+        project.selection is Selection.ClipAt -> (project.selection as Selection.ClipAt).index
+        else -> null
+    }
+
+    // Auto-open edit dialog when text is selected
+    LaunchedEffect(selectedTextId) {
+        if (selectedTextId != null) {
+            val existingText = project.texts.find { it.id == selectedTextId }
+            textInput = existingText?.text ?: ""
+            showTextDialog = true
+        } else {
+            showTextDialog = false
+        }
+    }
+
+    // Text input dialog
     if (showTextDialog) {
+        val editingText = selectedTextId?.let { project.texts.find { t -> t.id == it } }
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showTextDialog = false },
-            title = { Text("Add Text") },
+            title = { Text(if (editingText != null) "Edit Text" else "Add Text") },
             text = {
                 androidx.compose.material3.OutlinedTextField(
-                    value = textInput,
-                    onValueChange = { textInput = it },
+                    value = editingText?.text ?: textInput,
+                    onValueChange = { newText ->
+                        textInput = newText
+                    },
                     label = { Text("Text content") }
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
-                    if (textInput.isNotBlank()) {
+                    if (editingText != null) {
+                        viewModel.onEditText(editingText.id, textInput, editingText.colorArgb, editingText.bold, editingText.sizeFrac)
+                        showTextDialog = false
+                    } else if (textInput.isNotBlank()) {
                         viewModel.onAddText(textInput)
                         textInput = ""
                         showTextDialog = false
@@ -65,6 +92,8 @@ fun Editor2Screen(
             }
         )
     }
+
+    val boxSize = PreviewMath.calculatePreviewBox(contentW, contentH, 328f, 424f)
 
     Column(modifier = Modifier
         .fillMaxSize()
@@ -144,15 +173,6 @@ fun Editor2Screen(
 
         // 7. Tool row: scissors (with submenu), text, canvas, Save
         Column(modifier = Modifier.height(72.dp).fillMaxWidth().background(colors.surface).border(1.dp, Color.White)) {
-            val selectedClipIndex = when {
-                project.selection is Selection.ClipAt -> (project.selection as Selection.ClipAt).index
-                else -> null
-            }
-            val selectedTextId = when (val selection = project.selection) {
-                is Selection.TextOf -> selection.textId
-                else -> null
-            }
-
             // Canvas tools row
             Row(
                 modifier = Modifier
@@ -162,7 +182,9 @@ fun Editor2Screen(
             ) {
                 // Scissors button
                 IconButton(onClick = {
-                    // TODO: Show submenu with Split and Delete
+                    if (selectedClipIndex != null) {
+                        viewModel.onSplit()
+                    }
                 }) {
                     Icon(ReelIcons.Scissors, null, tint = colors.textPrimary)
                 }
@@ -220,49 +242,6 @@ fun Editor2Screen(
                     }
                 }
             }
-        }
-
-        // Edit Text Dialog
-        if (showTextDialog) {
-            val selectedText = project.texts.find { it.id == selectedTextId }
-            androidx.compose.material3.AlertDialog(
-                onDismissRequest = { showTextDialog = false },
-                title = { Text(if (selectedTextId != null) "Edit Text" else "Add Text") },
-                text = {
-                    Column {
-                        androidx.compose.material3.OutlinedTextField(
-                            value = if (selectedTextId != null && selectedText != null) selectedText.text else textInput,
-                            onValueChange = { newText ->
-                                if (selectedTextId != null && selectedText != null) {
-                                    viewModel.onEditText(selectedTextId, newText, selectedText.colorArgb, selectedText.bold, selectedText.sizeFrac)
-                                } else {
-                                    textInput = newText
-                                }
-                            },
-                            label = { Text("Text content") }
-                        )
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = {
-                        if (selectedTextId != null && selectedText != null) {
-                            // Already updated via onValueChange
-                            showTextDialog = false
-                        } else if (textInput.isNotBlank()) {
-                            viewModel.onAddText(textInput)
-                            textInput = ""
-                            showTextDialog = false
-                        }
-                    }) {
-                        Text("OK")
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showTextDialog = false }) {
-                        Text("Cancel")
-                    }
-                }
-            )
         }
     }
 }

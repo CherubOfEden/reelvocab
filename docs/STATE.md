@@ -32,9 +32,9 @@ Feature Editor v2:
 - [x] N1 pure model and tests
 - [x] N2 skeleton
 - [x] N3 player in the box
-- [ ] N4 ruler and frame timeline
-- [ ] N5 split, delete, undo
-- [ ] N6 text
+- [x] N4 ruler and frame timeline
+- [x] N5 split, delete, undo
+- [x] N6 text
 - [ ] N7 canvas with drag handles
 - [ ] N8 canvas with swipe
 - [ ] N9 save

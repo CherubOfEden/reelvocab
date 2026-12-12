@@ -1,12 +1,12 @@
 package app.reelvocab.feature.media.editor2
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import app.reelvocab.feature.media.editor2.model.Clip
 import app.reelvocab.feature.media.editor2.model.Project
 import app.reelvocab.feature.media.editor2.model.Selection
 import app.reelvocab.feature.media.editor2.model.TimelineFunctions
-import kotlin.uuid.Uuid
 
 class Editor2ViewModel : ViewModel() {
     private val _currentProject = mutableStateOf(createDummyProject())
@@ -101,7 +101,7 @@ class Editor2ViewModel : ViewModel() {
         }
     }
 
-    fun onAddText(text: String, colorArgb: Int = 0xFFFFFFF0.toInt(), bold: Boolean = false, sizeFrac: Float = 0.05f) {
+    fun onAddText(text: String, colorArgb: Int = Color.White.toArgb(), bold: Boolean = false, sizeFrac: Float = 0.05f) {
         val project = currentProject
         val playheadMs = project.timelineDurationMs / 2
 
@@ -116,7 +116,6 @@ class Editor2ViewModel : ViewModel() {
         )
 
         val newTexts = project.texts + newText
-        val laneAssignment = TimelineFunctions.assignLanes(newTexts)
         
         val newProject = project.copy(texts = newTexts, selection = Selection.TextOf(newText.id))
         pushToHistory(newProject)
@@ -159,7 +158,6 @@ class Editor2ViewModel : ViewModel() {
             { java.util.UUID.randomUUID().toString() }
         ).getOrDefault(project.texts)
         
-        val laneAssignment = TimelineFunctions.assignLanes(newTexts)
         val newProject = project.copy(texts = newTexts, selection = Selection.None)
         pushToHistory(newProject)
     }
