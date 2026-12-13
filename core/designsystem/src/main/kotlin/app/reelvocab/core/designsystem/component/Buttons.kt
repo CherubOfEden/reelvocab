@@ -21,8 +21,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.reelvocab.core.designsystem.theme.ReelTheme
 
@@ -141,23 +143,40 @@ fun ReelChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     leadingIcon: ImageVector? = null,
+    leadingPainter: Painter? = null,
+    leadingIconSize: Dp = 16.dp,
 ) {
     val colors = ReelTheme.colors
+    val painter = leadingPainter
+    val vector = leadingIcon
+    val leading: (@Composable () -> Unit)? = when {
+        painter != null -> {
+            {
+                Icon(
+                    painter = painter,
+                    contentDescription = null,
+                    modifier = Modifier.size(leadingIconSize),
+                )
+            }
+        }
+        vector != null -> {
+            {
+                Icon(
+                    imageVector = vector,
+                    contentDescription = null,
+                    modifier = Modifier.size(leadingIconSize),
+                )
+            }
+        }
+        else -> null
+    }
     FilterChip(
         selected = selected,
         onClick = onClick,
         modifier = modifier,
         label = { Text(text = text, style = ReelTheme.type.bodyM) },
         shape = RoundedCornerShape(ReelTheme.radius.chip),
-        leadingIcon = leadingIcon?.let { icon ->
-            {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        },
+        leadingIcon = leading,
         colors = FilterChipDefaults.filterChipColors(
             containerColor = colors.elevated,
             labelColor = colors.textSecondary,

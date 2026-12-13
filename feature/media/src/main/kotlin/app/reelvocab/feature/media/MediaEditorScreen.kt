@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Paint
 import android.net.Uri
 import android.view.LayoutInflater
 import android.widget.Toast
@@ -13,12 +15,17 @@ import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -38,12 +46,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -51,21 +61,30 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -83,6 +102,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlin.math.roundToInt
 
 @Serializable
 data class EditorRoute(
@@ -102,6 +122,10 @@ fun MediaEditorScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    
+    LaunchedEffect(context) {
+        ThumbnailCache.init(context)
+    }
     BackHandler(onBack = onBack)
     LaunchedEffect(route.uri) {
         viewModel.load(route)
@@ -173,6 +197,97 @@ fun MediaEditorScreen(
             else -> {
                 val isLandscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
                     android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                
+                val context = LocalContext.current
+                val player = remember(route.uri) { ExoPlayer.Builder(context).build() }
+
+                val clips = state.editState.clips
+                val totalDurationMs = state.editState.durationMs
+
+                // Single shared playhead state for both the top progress bar and the bottom frame timeline.
+                var playheadMs by remember(route.uri) { mutableStateOf(0L) }
+                var playing by remember(route.uri) { mutableStateOf(false) }
+
+                val currentClips by rememberUpdatedState(clips)
+
+                // The player follows the edited timeline: one clipped media item per segment, so
+                // deleted gaps are skipped and cuts play back-to-back.
+                LaunchedEffect(player, clips, state.kind) {
+                    if (state.kind != VaultKind.Video && state.kind != VaultKind.Audio) return@LaunchedEffect
+                    if (clips.isEmpty()) return@LaunchedEffect
+                    val mediaUri = when {
+                        route.uri.startsWith("content://") || route.uri.startsWith("file://") -> android.net.Uri.parse(route.uri)
+                        else -> android.net.Uri.parse("file://${route.uri}")
+                    }
+                    val items = clips.map { clip ->
+                        MediaItem.Builder()
+                            .setUri(mediaUri)
+                            .setClippingConfiguration(
+                                MediaItem.ClippingConfiguration.Builder()
+                                    .setStartPositionMs(clip.srcStartMs)
+                                    .setEndPositionMs(clip.srcEndMs)
+                                    .build(),
+                            )
+                            .build()
+                    }
+                    val total = clips.sumOf { it.durationMs }
+                    val target = playheadMs.coerceIn(0L, total)
+                    val (index, offset) = clipOffsetAt(clips, target)
+                    val wasPlaying = player.isPlaying
+                    player.setMediaItems(items, index, offset)
+                    player.prepare()
+                    player.playWhenReady = wasPlaying
+                    playheadMs = target
+                }
+
+                DisposableEffect(player) {
+                    onDispose { player.release() }
+                }
+
+                // Poll the timeline position from the segment playlist.
+                LaunchedEffect(player, state.kind) {
+                    if (state.kind != VaultKind.Video && state.kind != VaultKind.Audio) return@LaunchedEffect
+                    while (true) {
+                        val cs = currentClips
+                        playing = player.isPlaying
+                        if (cs.isNotEmpty()) {
+                            val idx = player.currentMediaItemIndex.coerceIn(0, cs.lastIndex)
+                            val prefix = cs.take(idx).sumOf { it.durationMs }
+                            val total = cs.sumOf { it.durationMs }
+                            if (player.isPlaying) {
+                                playheadMs = (prefix + player.currentPosition).coerceIn(0L, total)
+                            }
+                        }
+                        delay(33L)
+                    }
+                }
+
+                val onSeek: (Long) -> Unit = { ms ->
+                    val cs = clips
+                    val total = cs.sumOf { it.durationMs }
+                    val clamped = ms.coerceIn(0L, total.coerceAtLeast(0L))
+                    playheadMs = clamped
+                    if ((state.kind == VaultKind.Video || state.kind == VaultKind.Audio) && cs.isNotEmpty()) {
+                        val (index, offset) = clipOffsetAt(cs, clamped)
+                        player.seekTo(index, offset)
+                    }
+                }
+                val onPause: () -> Unit = {
+                    if (player.isPlaying) player.pause()
+                }
+                val onPlayPause: () -> Unit = {
+                    if (player.isPlaying) {
+                        player.pause()
+                    } else {
+                        if (totalDurationMs > 0L && playheadMs >= totalDurationMs - 50L) {
+                            onSeek(0L)
+                        } else {
+                            onSeek(playheadMs)
+                        }
+                        player.play()
+                    }
+                }
+
                 if (isLandscape) {
                     Row(
                         modifier = Modifier
@@ -190,6 +305,12 @@ fun MediaEditorScreen(
                                 sourceWidth = state.sourceWidth,
                                 sourceHeight = state.sourceHeight,
                                 onCropRectChange = viewModel::setCropRect,
+                                player = player,
+                                playheadMs = playheadMs,
+                                durationMs = totalDurationMs,
+                                playing = playing,
+                                onPlayPause = onPlayPause,
+                                onSeek = onSeek,
                             )
                         }
                         Column(
@@ -199,7 +320,18 @@ fun MediaEditorScreen(
                                 .verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
                         ) {
-                            EditorControlsContent(state, viewModel, route)
+                            EditorControlsContent(
+                                state = state,
+                                viewModel = viewModel,
+                                route = route,
+                                player = player,
+                                playheadMs = playheadMs,
+                                durationMs = totalDurationMs,
+                                playing = playing,
+                                onSeek = onSeek,
+                                onPause = onPause,
+                                onPlayPause = onPlayPause,
+                            )
                         }
                     }
                 } else {
@@ -223,6 +355,12 @@ fun MediaEditorScreen(
                                 sourceWidth = state.sourceWidth,
                                 sourceHeight = state.sourceHeight,
                                 onCropRectChange = viewModel::setCropRect,
+                                player = player,
+                                playheadMs = playheadMs,
+                                durationMs = totalDurationMs,
+                                playing = playing,
+                                onPlayPause = onPlayPause,
+                                onSeek = onSeek,
                             )
                         }
                         Column(
@@ -232,7 +370,18 @@ fun MediaEditorScreen(
                                 .verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
                         ) {
-                            EditorControlsContent(state, viewModel, route)
+                            EditorControlsContent(
+                                state = state,
+                                viewModel = viewModel,
+                                route = route,
+                                player = player,
+                                playheadMs = playheadMs,
+                                durationMs = totalDurationMs,
+                                playing = playing,
+                                onSeek = onSeek,
+                                onPause = onPause,
+                                onPlayPause = onPlayPause,
+                            )
                         }
                     }
                 }
@@ -246,6 +395,13 @@ private fun EditorControlsContent(
     state: MediaEditorUiState,
     viewModel: MediaEditorViewModel,
     route: EditorRoute,
+    player: ExoPlayer?,
+    playheadMs: Long,
+    durationMs: Long,
+    playing: Boolean,
+    onSeek: (Long) -> Unit,
+    onPause: () -> Unit,
+    onPlayPause: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -257,19 +413,50 @@ private fun EditorControlsContent(
                 editState = state.editState,
                 selectedClipIndex = state.selectedClipIndex,
                 onSelectClip = { viewModel.selectClip(it) },
-                onSplit = { viewModel.splitAtPlayhead(it) },
-                onDelete = { viewModel.deleteSelected() },
                 onUndo = { viewModel.undo() },
                 onRedo = { viewModel.redo() },
+                playheadMs = playheadMs,
+                durationMs = if (durationMs > 0L) durationMs else state.editState.durationMs,
+                playing = playing,
+                onSeek = onSeek,
+                onPause = onPause,
             )
         }
 
         if (state.kind != VaultKind.Audio) {
-            Text(
-                text = stringResource(R.string.media_editor_crop),
-                style = ReelTheme.type.label,
-                color = ReelTheme.colors.textSecondary,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
+            ) {
+                Text(
+                    text = stringResource(R.string.media_editor_crop),
+                    style = ReelTheme.type.label,
+                    color = ReelTheme.colors.textSecondary,
+                    modifier = Modifier.padding(end = ReelTheme.spacing.m),
+                )
+                
+                // Split/Delete tool cells
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    EditorToolButton(
+                        iconRes = R.drawable.ic_editor_split,
+                        label = stringResource(R.string.editor_split),
+                        contentDescription = "Split at the line",
+                        enabled = true,
+                        onClick = { viewModel.splitAtPlayhead(playheadMs) },
+                    )
+                    EditorToolButton(
+                        iconRes = R.drawable.ic_editor_delete,
+                        label = stringResource(R.string.editor_delete),
+                        contentDescription = "Delete selected",
+                        enabled = state.editState.clips.size > 1,
+                        onClick = { viewModel.deleteSelected() },
+                    )
+                }
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -277,11 +464,21 @@ private fun EditorControlsContent(
                 horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s),
             ) {
                 EditorCrop.entries.forEach { crop ->
-                    ReelChip(
-                        text = stringResource(crop.labelRes()),
-                        selected = state.crop == crop,
-                        onClick = { viewModel.setCrop(crop) },
-                    )
+                    if (crop == EditorCrop.Free) {
+                        ReelChip(
+                            text = stringResource(R.string.editor_crop),
+                            selected = state.crop == crop,
+                            onClick = { viewModel.setCrop(crop) },
+                            leadingPainter = painterResource(R.drawable.ic_editor_crop),
+                            leadingIconSize = 20.dp,
+                        )
+                    } else {
+                        ReelChip(
+                            text = stringResource(crop.labelRes()),
+                            selected = state.crop == crop,
+                            onClick = { viewModel.setCrop(crop) },
+                        )
+                    }
                 }
             }
         }
@@ -334,6 +531,12 @@ private fun EditorPreview(
     sourceWidth: Int,
     sourceHeight: Int,
     onCropRectChange: (CropRect) -> Unit,
+    player: ExoPlayer?,
+    playheadMs: Long,
+    durationMs: Long,
+    playing: Boolean,
+    onPlayPause: () -> Unit,
+    onSeek: (Long) -> Unit,
 ) {
     val colors = ReelTheme.colors
     val shape = RoundedCornerShape(ReelTheme.radius.card)
@@ -343,10 +546,28 @@ private fun EditorPreview(
             shape = shape,
             cropRect = cropRect,
             cropEnabled = cropEnabled,
+            sourceWidth = sourceWidth,
+            sourceHeight = sourceHeight,
             onCropRectChange = onCropRectChange,
+            player = player,
+            playheadMs = playheadMs,
+            durationMs = durationMs,
+            playing = playing,
+            onPlayPause = onPlayPause,
+            onSeek = onSeek,
         )
 
-        VaultKind.Audio -> AudioPreview(uri = uri, title = title, shape = shape)
+        VaultKind.Audio -> AudioPreview(
+            uri = uri,
+            title = title,
+            shape = shape,
+            player = player,
+            playheadMs = playheadMs,
+            durationMs = durationMs,
+            playing = playing,
+            onPlayPause = onPlayPause,
+            onSeek = onSeek,
+        )
 
         VaultKind.Image -> {
             val context = LocalContext.current
@@ -373,10 +594,19 @@ private fun EditorPreview(
                     modifier = Modifier.size(40.dp),
                 )
                 if (cropEnabled) {
-                    CropOverlay(
-                        rect = cropRect,
-                        onRectChange = onCropRectChange,
-                    )
+                    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                        val contentSize = fitContentSize(sourceWidth, sourceHeight, maxWidth, maxHeight)
+                        Box(
+                            modifier = Modifier
+                                .size(contentSize.width, contentSize.height)
+                                .align(Alignment.Center),
+                        ) {
+                            CropOverlay(
+                                rect = cropRect,
+                                onRectChange = onCropRectChange,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -390,35 +620,28 @@ private fun VideoPreview(
     shape: RoundedCornerShape,
     cropRect: CropRect,
     cropEnabled: Boolean,
+    sourceWidth: Int,
+    sourceHeight: Int,
     onCropRectChange: (CropRect) -> Unit,
+    player: ExoPlayer?,
+    playheadMs: Long,
+    durationMs: Long,
+    playing: Boolean,
+    onPlayPause: () -> Unit,
+    onSeek: (Long) -> Unit,
 ) {
     val colors = ReelTheme.colors
     val context = LocalContext.current
-    val player = remember(uri) { ExoPlayer.Builder(context).build() }
-    var positionMs by remember(player) { mutableStateOf(0L) }
-    var durationMs by remember(player) { mutableStateOf(0L) }
-    var playing by remember(player) { mutableStateOf(false) }
-
-    DisposableEffect(player, uri) {
+    val activePlayer = player ?: remember(uri) { ExoPlayer.Builder(context).build().apply {
         val parsedUri = when {
             uri.startsWith("content://") || uri.startsWith("file://") -> android.net.Uri.parse(uri)
             else -> android.net.Uri.parse("file://$uri")
         }
-        player.setMediaItem(MediaItem.fromUri(parsedUri))
-        player.prepare()
-        player.playWhenReady = false
-        player.repeatMode = Player.REPEAT_MODE_OFF
-        onDispose { player.release() }
-    }
-
-    LaunchedEffect(player) {
-        while (true) {
-            positionMs = player.currentPosition.coerceAtLeast(0L)
-            durationMs = player.duration.coerceAtLeast(0L)
-            playing = player.isPlaying
-            delay(250L)
-        }
-    }
+        setMediaItem(MediaItem.fromUri(parsedUri))
+        prepare()
+        playWhenReady = false
+        repeatMode = Player.REPEAT_MODE_OFF
+    } }
 
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.xs)) {
         Box(
@@ -433,35 +656,36 @@ private fun VideoPreview(
                     val view = LayoutInflater.from(viewContext)
                         .inflate(R.layout.media_player_view, null) as PlayerView
                     view.apply {
-                        this.player = player
+                        this.player = activePlayer
                         keepScreenOn = true
                     }
                 },
-                update = { view -> view.player = player },
+                update = { view -> view.player = activePlayer },
                 modifier = Modifier.fillMaxSize(),
             )
             if (cropEnabled) {
-                CropOverlay(
-                    rect = cropRect,
-                    onRectChange = onCropRectChange,
-                )
+                // Constrain the crop overlay to the actual video content rect (ignore letterbox bars).
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val contentSize = fitContentSize(sourceWidth, sourceHeight, maxWidth, maxHeight)
+                    Box(
+                        modifier = Modifier
+                            .size(contentSize.width, contentSize.height)
+                            .align(Alignment.Center),
+                    ) {
+                        CropOverlay(
+                            rect = cropRect,
+                            onRectChange = onCropRectChange,
+                        )
+                    }
+                }
             }
         }
         PlaybackControls(
-            positionMs = positionMs,
+            positionMs = playheadMs,
             durationMs = durationMs,
             playing = playing,
-            onPlayPause = {
-                if (player.isPlaying) {
-                    player.pause()
-                } else {
-                    if (durationMs > 0L && player.currentPosition >= durationMs - 250L) {
-                        player.seekTo(0L)
-                    }
-                    player.play()
-                }
-            },
-            onSeek = { player.seekTo(it) },
+            onPlayPause = onPlayPause,
+            onSeek = onSeek,
         )
     }
 }
@@ -472,33 +696,24 @@ private fun AudioPreview(
     uri: String,
     title: String,
     shape: RoundedCornerShape,
+    player: ExoPlayer?,
+    playheadMs: Long,
+    durationMs: Long,
+    playing: Boolean,
+    onPlayPause: () -> Unit,
+    onSeek: (Long) -> Unit,
 ) {
     val colors = ReelTheme.colors
     val context = LocalContext.current
-    val player = remember(uri) { ExoPlayer.Builder(context).build() }
-    var positionMs by remember(player) { mutableStateOf(0L) }
-    var durationMs by remember(player) { mutableStateOf(0L) }
-    var playing by remember(player) { mutableStateOf(false) }
-
-    DisposableEffect(player, uri) {
+    val activePlayer = player ?: remember(uri) { ExoPlayer.Builder(context).build().apply {
         val parsedUri = when {
             uri.startsWith("content://") || uri.startsWith("file://") -> android.net.Uri.parse(uri)
             else -> android.net.Uri.parse("file://$uri")
         }
-        player.setMediaItem(MediaItem.fromUri(parsedUri))
-        player.prepare()
-        player.playWhenReady = false
-        onDispose { player.release() }
-    }
-
-    LaunchedEffect(player) {
-        while (true) {
-            positionMs = player.currentPosition.coerceAtLeast(0L)
-            durationMs = player.duration.coerceAtLeast(0L)
-            playing = player.isPlaying
-            delay(250L)
-        }
-    }
+        setMediaItem(MediaItem.fromUri(parsedUri))
+        prepare()
+        playWhenReady = false
+    } }
 
     Column(verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.xs)) {
         Row(
@@ -525,13 +740,11 @@ private fun AudioPreview(
             )
         }
         PlaybackControls(
-            positionMs = positionMs,
+            positionMs = playheadMs,
             durationMs = durationMs,
             playing = playing,
-            onPlayPause = {
-                if (player.isPlaying) player.pause() else player.play()
-            },
-            onSeek = { player.seekTo(it) },
+            onPlayPause = onPlayPause,
+            onSeek = onSeek,
         )
     }
 }
@@ -638,7 +851,7 @@ private fun CropOverlay(
             size = Size(size.width - right, bottom - top),
         )
         drawRect(
-            color = Color.White,
+            color = ComposeColor.White,
             topLeft = Offset(left, top),
             size = Size((right - left).coerceAtLeast(0f), (bottom - top).coerceAtLeast(0f)),
             style = Stroke(width = 2.dp.toPx()),
@@ -647,13 +860,13 @@ private fun CropOverlay(
             val x = left + (right - left) * step / 3f
             val y = top + (bottom - top) * step / 3f
             drawLine(
-                color = Color.White.copy(alpha = 0.45f),
+                color = ComposeColor.White.copy(alpha = 0.45f),
                 start = Offset(x, top),
                 end = Offset(x, bottom),
                 strokeWidth = 1.dp.toPx(),
             )
             drawLine(
-                color = Color.White.copy(alpha = 0.45f),
+                color = ComposeColor.White.copy(alpha = 0.45f),
                 start = Offset(left, y),
                 end = Offset(right, y),
                 strokeWidth = 1.dp.toPx(),
@@ -662,7 +875,7 @@ private fun CropOverlay(
         cropHandleCenters(rect, size).forEach { (handle, point) ->
             val radius = if (handle.isCorner) handleVisualRadius else handleVisualRadius * 0.72f
             drawCircle(
-                color = Color.Black.copy(alpha = 0.55f),
+                color = ComposeColor.Black.copy(alpha = 0.55f),
                 radius = radius + 1.5.dp.toPx(),
                 center = point,
             )
@@ -814,119 +1027,274 @@ private fun CropRect.dragHandle(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TimelineView(
     uri: String,
     editState: EditState,
     selectedClipIndex: Int,
     onSelectClip: (Int) -> Unit,
-    onSplit: (Long) -> Unit,
-    onDelete: () -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
+    playheadMs: Long,
+    durationMs: Long,
+    playing: Boolean,
+    onSeek: (Long) -> Unit,
+    onPause: () -> Unit,
 ) {
     val colors = ReelTheme.colors
-    val scrollState = rememberScrollState()
+    val density = LocalDensity.current
+    val itemWidth = 60.dp
+    val itemWidthPx = with(density) { itemWidth.toPx() }
+
+    val effectiveDuration = durationMs.coerceAtLeast(editState.durationMs).coerceAtLeast(1L)
+    val totalFrames = ((effectiveDuration + 999L) / 1000L).toInt().coerceAtLeast(1)
+    val contentWidthPx = totalFrames * itemWidthPx
+
+    val clampedPlayhead = playheadMs.coerceIn(0L, effectiveDuration)
+    val fraction = clampedPlayhead.toFloat() / effectiveDuration.toFloat()
+
+    // One source timestamp per whole second across the (possibly edited) timeline.
+    val frameTimes = remember(totalFrames, editState.clips) {
+        LongArray(totalFrames) { i ->
+            editState.timelineToSource(i * 1000L)?.second
+                ?: editState.clips.firstOrNull()?.srcStartMs
+                ?: 0L
+        }
+    }
+
+    // Observable bitmap store so the Canvas repaints as frames finish loading.
+    val bitmaps = remember(uri) { mutableStateMapOf<Long, ImageBitmap>() }
+    LaunchedEffect(uri, totalFrames, editState.clips) {
+        for (t in frameTimes.distinct()) {
+            if (!bitmaps.containsKey(t)) {
+                ThumbnailCache.getThumbnail(uri, t)?.let { bitmaps[t] = it.asImageBitmap() }
+            }
+        }
+    }
+
+    val currentPlayhead by rememberUpdatedState(clampedPlayhead)
+    val currentTotal by rememberUpdatedState(effectiveDuration)
+    val currentOnSeek by rememberUpdatedState(onSeek)
+    val currentOnPause by rememberUpdatedState(onPause)
+    val currentFraction by rememberUpdatedState(fraction)
+    val currentContentWidthPx by rememberUpdatedState(contentWidthPx)
+    val currentClips by rememberUpdatedState(editState.clips)
+    val currentOnSelect by rememberUpdatedState(onSelectClip)
+
+    // Timeline prefix per clip, used to draw the selection highlight.
+    val clipPrefix = remember(editState.clips) {
+        LongArray(editState.clips.size + 1).also { arr ->
+            for (i in editState.clips.indices) arr[i + 1] = arr[i] + editState.clips[i].durationMs
+        }
+    }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s),
+        verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.xs),
     ) {
+        // Counter + undo/redo
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s)) {
-                ReelButton(text = "Split", onClick = { onSplit(scrollState.value.toLong() * 1000L / 60L) })
-                ReelButton(text = "Delete", onClick = onDelete, enabled = editState.clips.size > 1)
+            IconButton(onClick = onUndo, enabled = editState.history.isNotEmpty()) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_editor_undo),
+                    contentDescription = "Undo",
+                    modifier = Modifier.size(24.dp),
+                    tint = if (editState.history.isNotEmpty()) colors.textPrimary else colors.textPrimary.copy(alpha = 0.38f),
+                )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s)) {
-                IconButton(onClick = onUndo) {
-                    Icon(imageVector = ReelIcons.Undo, contentDescription = "Undo", tint = colors.textPrimary)
-                }
-                IconButton(onClick = onRedo) {
-                    Icon(imageVector = ReelIcons.Redo, contentDescription = "Redo", tint = colors.textPrimary)
+            Text(
+                text = formatEditorTime(clampedPlayhead),
+                style = ReelTheme.type.mono.copy(fontSize = 12.sp),
+                color = colors.gold,
+                modifier = Modifier
+                    .background(colors.elevated.copy(alpha = 0.9f), RoundedCornerShape(4.dp))
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            )
+            IconButton(onClick = onRedo, enabled = editState.redoStack.isNotEmpty()) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_editor_redo),
+                    contentDescription = "Redo",
+                    modifier = Modifier.size(24.dp),
+                    tint = if (editState.redoStack.isNotEmpty()) colors.textPrimary else colors.textPrimary.copy(alpha = 0.38f),
+                )
+            }
+        }
+
+        // Ruler numbers/dots, strictly ABOVE the timeline box, scrolling with the strip.
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(18.dp),
+        ) {
+            val paint = android.graphics.Paint().apply {
+                color = android.graphics.Color.WHITE
+                textSize = 10.dp.toPx()
+                textAlign = android.graphics.Paint.Align.CENTER
+                isAntiAlias = true
+            }
+            // Absolute left edge of the strip: at fraction 0 it equals width/2 (the split line).
+            val stripLeft = size.width / 2f - fraction * contentWidthPx
+            val baselineY = 13.dp.toPx()
+            val dotY = baselineY - 5.dp.toPx()
+            for (i in 0..totalFrames) {
+                val x = stripLeft + i * itemWidthPx
+                if (x >= -40f && x <= size.width + 40f) {
+                    if (i % 2 == 0) {
+                        drawContext.canvas.nativeCanvas.drawText(i.toString(), x, baselineY, paint)
+                    } else {
+                        drawCircle(
+                            color = ComposeColor.Gray,
+                            radius = 1.6.dp.toPx(),
+                            center = Offset(x, dotY),
+                        )
+                    }
                 }
             }
         }
 
-        Box(
+        // Filmstrip drawn directly in absolute coordinates: x=0 is the true left edge.
+        // At fraction 0 the first frame's left edge lands exactly on the center split line.
+        Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
+                .height(52.dp)
                 .clip(RoundedCornerShape(ReelTheme.radius.card))
-                .background(colors.elevated),
-            contentAlignment = Alignment.Center,
+                .background(colors.elevated)
+                .pointerInput(contentWidthPx) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        // Touching the timeline pauses playback immediately.
+                        currentOnPause()
+                        val startPlayhead = currentPlayhead
+                        var accumulated = 0f
+                        var moved = false
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+                            val dx = change.positionChange().x
+                            if (dx != 0f) {
+                                accumulated += dx
+                                if (kotlin.math.abs(accumulated) > viewConfiguration.touchSlop) moved = true
+                                // Dragging right moves earlier; dragging left moves later.
+                                val deltaMs = (accumulated / contentWidthPx * currentTotal.toFloat()).toLong()
+                                val newMs = (startPlayhead - deltaMs).coerceIn(0L, currentTotal)
+                                currentOnSeek(newMs)
+                                change.consume()
+                            }
+                        }
+                        if (!moved) {
+                            // A tap (not a drag) selects the segment under the finger.
+                            val stripLeft = size.width / 2f - currentFraction * currentContentWidthPx
+                            val tappedMs = ((down.position.x - stripLeft) / currentContentWidthPx * currentTotal)
+                                .toLong()
+                                .coerceIn(0L, currentTotal)
+                            currentOnSelect(clipIndexAt(currentClips, tappedMs))
+                        }
+                    }
+                },
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .horizontalScroll(scrollState),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Spacer(modifier = Modifier.width(100.dp))
+            val cellH = size.height
+            val cellW = itemWidthPx
+            val splitX = size.width / 2f
+            val stripLeft = splitX - fraction * contentWidthPx
 
-                editState.clips.forEachIndexed { index, clip ->
-                    TimelineClipItem(
-                        uri = uri,
-                        clip = clip,
-                        isSelected = index == selectedClipIndex,
-                        colors = colors,
+            for (i in 0 until totalFrames) {
+                val left = stripLeft + i * cellW
+                if (left + cellW < 0f || left > size.width) continue
+                val bmp = bitmaps[frameTimes[i]]
+                if (bmp != null) {
+                    // Center-crop the thumbnail to fill the cell.
+                    val scale = maxOf(cellW / bmp.width, cellH / bmp.height)
+                    val srcW = (cellW / scale).roundToInt().coerceIn(1, bmp.width)
+                    val srcH = (cellH / scale).roundToInt().coerceIn(1, bmp.height)
+                    drawImage(
+                        image = bmp,
+                        srcOffset = IntOffset((bmp.width - srcW) / 2, (bmp.height - srcH) / 2),
+                        srcSize = IntSize(srcW, srcH),
+                        dstOffset = IntOffset(left.roundToInt(), 0),
+                        dstSize = IntSize(cellW.roundToInt(), cellH.roundToInt()),
                     )
+                } else {
+                    drawRect(color = colors.elevated, topLeft = Offset(left, 0f), size = Size(cellW, cellH))
                 }
-
-                Spacer(modifier = Modifier.width(100.dp))
+                // Thin separator between seconds.
+                drawRect(color = colors.strokeSubtle, topLeft = Offset(left, 0f), size = Size(1f, cellH))
             }
 
-            Box(
-                modifier = Modifier
-                    .width(2.dp)
-                    .fillMaxHeight()
-                    .background(colors.gold),
+            // Highlight the currently selected segment.
+            val timelineTotal = editState.durationMs
+            if (timelineTotal > 0L && selectedClipIndex in editState.clips.indices) {
+                val startTl = clipPrefix[selectedClipIndex].toFloat() / timelineTotal
+                val endTl = clipPrefix[selectedClipIndex + 1].toFloat() / timelineTotal
+                val hlStart = stripLeft + startTl * contentWidthPx
+                val hlWidth = (endTl - startTl) * contentWidthPx
+                drawRect(
+                    color = colors.accent.copy(alpha = 0.22f),
+                    topLeft = Offset(hlStart, 0f),
+                    size = Size(hlWidth, cellH),
+                )
+                drawRect(
+                    color = colors.accent,
+                    topLeft = Offset(hlStart, 0f),
+                    size = Size(hlWidth, cellH),
+                    style = Stroke(width = 2.dp.toPx()),
+                )
+            }
+
+            // Cut marks at segment boundaries.
+            if (timelineTotal > 0L && editState.clips.size > 1) {
+                for (b in 1 until editState.clips.size) {
+                    val boundaryX = stripLeft + clipPrefix[b].toFloat() / timelineTotal * contentWidthPx
+                    drawRect(
+                        color = colors.textPrimary,
+                        topLeft = Offset(boundaryX - 1f, 0f),
+                        size = Size(2f, cellH),
+                    )
+                }
+            }
+
+            // Fixed split line at the center of the container.
+            drawRect(
+                color = colors.gold,
+                topLeft = Offset(splitX - 1.dp.toPx(), 0f),
+                size = Size(2.dp.toPx(), cellH),
             )
         }
     }
 }
 
-@Composable
-private fun TimelineClipItem(
-    uri: String,
-    clip: Clip,
-    isSelected: Boolean,
-    colors: app.reelvocab.core.designsystem.theme.ReelColors,
-) {
-    val duration = clip.srcEndMs - clip.srcStartMs
-    val widthDp = ((duration * 60f / 1000f).toInt()).dp.coerceAtLeast(40.dp)
-    var bitmap by remember(uri, clip.srcStartMs) { mutableStateOf<Bitmap?>(null) }
-    
-    LaunchedEffect(uri, clip.srcStartMs) {
-        bitmap = ThumbnailCache.getThumbnail(uri, clip.srcStartMs)
+private fun clipOffsetAt(clips: List<Clip>, timelineMs: Long): Pair<Int, Long> {
+    if (clips.isEmpty()) return 0 to 0L
+    var accumulated = 0L
+    for ((index, clip) in clips.withIndex()) {
+        val end = accumulated + clip.durationMs
+        if (timelineMs < end || index == clips.lastIndex) {
+            return index to (timelineMs - accumulated).coerceIn(0L, clip.durationMs)
+        }
+        accumulated = end
     }
+    return 0 to 0L
+}
 
-    Box(
-        modifier = Modifier
-            .width(widthDp)
-            .height(48.dp)
-            .clip(RoundedCornerShape(4.dp))
-            .background(if (isSelected) colors.accent.copy(alpha = 0.3f) else colors.surface)
-            .padding(2.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        bitmap?.let { bmp ->
-            Image(
-                bitmap = bmp.asImageBitmap(),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(2.dp)),
-            )
-        } ?: Text(
-            text = "${duration / 1000}s",
-            style = ReelTheme.type.caption,
-            color = colors.textPrimary,
-        )
+private fun clipIndexAt(clips: List<Clip>, timelineMs: Long): Int =
+    clipOffsetAt(clips, timelineMs).first
+
+// Largest rect of the source's aspect ratio that fits inside the container (letterbox/pillarbox fit).
+private fun fitContentSize(srcW: Int, srcH: Int, maxW: Dp, maxH: Dp): DpSize {
+    if (srcW <= 0 || srcH <= 0 || maxW.value <= 0f || maxH.value <= 0f) return DpSize(maxW, maxH)
+    val srcAspect = srcW.toFloat() / srcH.toFloat()
+    val boxAspect = maxW.value / maxH.value
+    return if (srcAspect > boxAspect) {
+        DpSize(maxW, (maxW.value / srcAspect).dp)
+    } else {
+        DpSize((maxH.value * srcAspect).dp, maxH)
     }
-    Spacer(modifier = Modifier.width(4.dp))
 }
 
 private suspend fun decodePreview(context: Context, uri: String): Bitmap? =
@@ -960,14 +1328,76 @@ private fun EditorCrop.labelRes(): Int = when (this) {
     EditorCrop.Portrait -> R.string.media_editor_crop_portrait
 }
 
+@Composable
+private fun EditorToolButton(
+    iconRes: Int,
+    label: String,
+    contentDescription: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val colors = ReelTheme.colors
+
+    val containerColor = when {
+        !enabled -> colors.elevated.copy(alpha = 0.38f)
+        isPressed -> colors.accent.copy(alpha = 0.2f)
+        else -> colors.elevated
+    }
+
+    val contentColor = if (enabled) colors.textPrimary else colors.textPrimary.copy(alpha = 0.38f)
+
+    Box(
+        modifier = Modifier
+            .heightIn(min = 40.dp)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                enabled = enabled,
+                onClick = onClick,
+            )
+            .background(containerColor, RoundedCornerShape(8.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = contentDescription,
+                modifier = Modifier.size(20.dp),
+                tint = contentColor,
+            )
+            Text(
+                text = label,
+                style = ReelTheme.type.label.copy(
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+
 private const val PREVIEW_MAX_DIMENSION = 2_048
 private const val MIN_CROP_SIZE = 0.08f
 
 private fun formatEditorTime(positionMs: Long): String {
-    val totalSeconds = (positionMs.coerceAtLeast(0L) / 1_000L).toInt()
-    val hours = totalSeconds / 3_600
-    val minutes = (totalSeconds % 3_600) / 60
-    val seconds = totalSeconds % 60
-    val base = String.format(Locale.US, "%02d:%02d", minutes, seconds)
-    return if (hours > 0) String.format(Locale.US, "%d:%s", hours, base) else base
+    val ms = positionMs.coerceAtLeast(0L) % 1000L
+    val hours = (positionMs / 3_600_000L).toInt()
+    val minutes = ((positionMs / 60_000L) % 60).toInt()
+    val seconds = ((positionMs / 1000L) % 60).toInt()
+    val tenths = (ms / 100).toInt()
+    return if (hours > 0) {
+        String.format(Locale.US, "%d:%02d:%02d.%d", hours, minutes, seconds, tenths)
+    } else {
+        String.format(Locale.US, "%02d:%02d.%d", minutes, seconds, tenths)
+    }
 }

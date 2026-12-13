@@ -89,6 +89,13 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
 @Serializable
+data class Editor2Route(
+    val uri: String,
+    val width: Int = 1080,
+    val height: Int = 1920,
+)
+
+@Serializable
 data object MediaRoute
 
 @Serializable
@@ -113,7 +120,7 @@ data class PlayerRoute(
 @Composable
 fun MediaScreen(
     onPlay: (PlayerRoute) -> Unit,
-    onEdit: (uri: String, title: String, kind: String) -> Unit,
+    onEdit: (String, String, String) -> Unit,
     modifier: Modifier = Modifier,
     embedded: Boolean = false,
     nowPlayingUri: String? = null,

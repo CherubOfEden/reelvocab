@@ -82,7 +82,6 @@ import app.reelvocab.feature.library.LibraryRoute
 import app.reelvocab.feature.library.LibraryScreen
 import app.reelvocab.feature.media.EditorRoute
 import app.reelvocab.feature.media.MediaEditorScreen
-import app.reelvocab.feature.media.MediaMiniPlayer
 import app.reelvocab.feature.media.MediaRoute
 import app.reelvocab.feature.media.MediaScreen
 import app.reelvocab.feature.media.PlayerRoute
@@ -276,10 +275,10 @@ fun MainScaffold(
         bottomBar = {
             Column {
                 if (showMiniPlayer) {
-                    MediaMiniPlayer(
-                        controller = playbackController,
-                        onOpen = { route -> navController.navigate(route) },
-                    )
+                    // MediaMiniPlayer(
+                    //     controller = playbackController,
+                    //     onOpen = { route -> navController.navigate(route) },
+                    // )
                 }
                 if (showBottomBar) {
                     ReelBottomBar(
@@ -381,6 +380,18 @@ fun MainScaffold(
                     onSaved = { navController.popBackStack() },
                 )
             }
+
+            /*
+            composable<Editor2Route> { entry ->
+                val route = entry.toRoute<Editor2Route>()
+                Editor2Screen(
+                    onBack = { navController.popBackStack() },
+                    uri = route.uri,
+                    contentW = route.width,
+                    contentH = route.height,
+                )
+            }
+            */
 
             composable<NotesRoute> {
                 NotesScreen()

@@ -365,6 +365,35 @@ object ReelIcons {
             "M3 17a9 9 0 0 1 9-9 9 9 0 0 1 9 9",
         )
     }
+    val Scissors: ImageVector by lazy {
+        lucide("Scissors", autoMirror = false,
+            "M18 6l-6.7 6.7",
+            "M12.7 12.7L18 18",
+            "M6 6l12 12",
+            "M12 9a3 3 0 1 0-6 0 3 3 0 0 0 6 0z",
+            "M12 15a3 3 0 1 0-6 0 3 3 0 0 0 6 0z",
+        )
+    }
+    val Type: ImageVector by lazy {
+        lucide("Type", autoMirror = false,
+            "M4 7V4h16v3",
+            "M9 20h6",
+            "M12 4v16",
+        )
+    }
+    val Crop: ImageVector by lazy {
+        lucide("Crop", autoMirror = false,
+            "M6 2v14a2 2 0 0 0 2 2h14",
+            "M18 22V8a2 2 0 0 0-2-2H2",
+        )
+    }
+    val Save: ImageVector by lazy {
+        lucide("Save", autoMirror = false,
+            "M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z",
+            "M17 21v-8a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v8",
+            "M12 3v4a1 1 0 0 0 1 1h4",
+        )
+    }
 }
 
 @Composable

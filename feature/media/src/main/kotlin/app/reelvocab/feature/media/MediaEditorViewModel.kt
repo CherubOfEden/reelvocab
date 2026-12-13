@@ -14,6 +14,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Crop
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
@@ -186,7 +187,7 @@ class MediaEditorViewModel @Inject constructor(
         _state.update { current ->
             val rect = when (crop) {
                 EditorCrop.Original -> CropRect.Full
-                EditorCrop.Free -> current.cropRect
+                EditorCrop.Free -> CropRect.Full
                 else -> centeredCropRect(
                     width = current.sourceWidth,
                     height = current.sourceHeight,
@@ -214,25 +215,36 @@ class MediaEditorViewModel @Inject constructor(
     }
 
     private fun startTransformer(current: MediaEditorUiState) {
+        val clips = current.editState.clips
+        if (clips.isEmpty()) {
+            _state.update { it.copy(exporting = false, error = true) }
+            return
+        }
         val vaultDir = File(context.filesDir, "vault").apply { mkdirs() }
-        val extension = "mp4"
+        val extension = if (current.kind == VaultKind.Audio) "m4a" else "mp4"
         val startedAt = System.currentTimeMillis()
         val output = File(vaultDir, "edit_$startedAt.$extension")
-        val end = current.endMs.coerceAtLeast(current.startMs + MIN_CLIP_MS)
-        val mediaItem = MediaItem.Builder()
-            .setUri(current.uri)
-            .setClippingConfiguration(
-                MediaItem.ClippingConfiguration.Builder()
-                    .setStartPositionMs(current.startMs)
-                    .setEndPositionMs(end)
-                    .build(),
-            )
-            .build()
-        val edited = EditedMediaItem.Builder(mediaItem).apply {
-            cropEffect(current)?.let { effect ->
-                setEffects(Effects(listOf(), listOf(effect)))
-            }
-        }.build()
+
+        // One edited item per surviving segment, stitched into a single seamless composition.
+        val editedItems = clips.map { clip ->
+            val mediaItem = MediaItem.Builder()
+                .setUri(current.uri)
+                .setClippingConfiguration(
+                    MediaItem.ClippingConfiguration.Builder()
+                        .setStartPositionMs(clip.srcStartMs)
+                        .setEndPositionMs(clip.srcEndMs)
+                        .build(),
+                )
+                .build()
+            EditedMediaItem.Builder(mediaItem).apply {
+                cropEffect(current)?.let { effect ->
+                    setEffects(Effects(listOf(), listOf(effect)))
+                }
+            }.build()
+        }
+        val composition = Composition.Builder(
+            listOf(EditedMediaItemSequence(editedItems)),
+        ).build()
 
         val listener = object : Transformer.Listener {
             override fun onCompleted(composition: Composition, exportResult: ExportResult) {
@@ -274,7 +286,7 @@ class MediaEditorViewModel @Inject constructor(
             .build()
         transformer = instance
         runCatching {
-            instance.start(edited, output.absolutePath)
+            instance.start(composition, output.absolutePath)
             monitorProgress(instance)
         }.onFailure {
             runCatching { output.delete() }

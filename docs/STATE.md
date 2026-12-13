@@ -25,18 +25,18 @@
 ## Queue
 Plan: docs/work/editor-v2-plan.md
 Protocol: one slice per message; the owner types next
-Order: N0, N1, N2, ..., N11.
+Order: N0, N1, N2, then P4, P5.
 
 Feature Editor v2:
-- [ ] N0 recon and api probe
-- [ ] N1 pure model and tests
-- [ ] N2 skeleton
-- [ ] N3 player in the box
-- [ ] N4 ruler and frame timeline
-- [ ] N5 split, delete, undo
-- [ ] N6 text
-- [ ] N7 canvas with drag handles
-- [ ] N8 canvas with swipe
+- [x] N0 recon and api probe
+- [x] N1 pure model and tests
+- [x] N2 skeleton
+- [x] N3 player in the box
+- [x] N4 ruler and frame timeline
+- [x] N5 split, delete, undo
+- [x] N6 text
+- [x] N7 canvas with drag handles
+- [x] N8 canvas with swipe
 - [ ] N9 save
 - [ ] N10 polish
 - [ ] N11 make it default
