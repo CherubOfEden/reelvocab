@@ -73,4 +73,15 @@
     <string name="settings_capture_permission_every">Ask every time</string>
     <string name="settings_capture_permission_help">Once per session asks the Android screen-capture permission one time while the bubble is on. Ask every time asks before each capture.</string>
     <string name="settings_diag_title">Diagnostics</string>
+    <string name="settings_section_bubble">Bubble</string>
+    <string name="settings_bubble_sleep_opacity_label">Sleep mode opacity</string>
+    <string name="settings_bubble_auto_sleep_label">Auto-sleep after inactivity</string>
+    <string name="settings_bubble_auto_sleep_off">Off</string>
+    <string name="settings_bubble_recording_opacity_label">Recording opacity</string>
+    <string name="settings_bubble_watermark_label">Bubble watermark</string>
+    <string name="settings_bubble_watermark_icon">Bubble icon</string>
+    <string name="settings_bubble_tap_label">Bubble tap behavior</string>
+    <string name="settings_bubble_tap_menu">Open menu</string>
+    <string name="settings_bubble_tap_default">Start default mode</string>
+    <string name="settings_bubble_default_mode_label">Default bubble mode</string>
 </resources>

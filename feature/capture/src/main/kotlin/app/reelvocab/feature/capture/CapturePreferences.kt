@@ -1,6 +1,7 @@
 package app.reelvocab.feature.capture
 
 import android.content.Context
+import app.reelvocab.core.data.bubble.BubbleSettings
 
 enum class PipCaptureMode(val storage: String) {
     WordsOnly("words"),
@@ -165,6 +166,38 @@ object CapturePreferences {
             .edit()
             .putInt(KEY_BUBBLE_X, x)
             .putInt(KEY_BUBBLE_Y, y)
+            .apply()
+    }
+
+    private const val KEY_BUBBLE_SLEEP_OPACITY = "bubble_sleep_opacity"
+    private const val KEY_BUBBLE_AUTO_SLEEP = "bubble_auto_sleep"
+    private const val KEY_BUBBLE_RECORDING_OPACITY = "bubble_recording_opacity"
+    private const val KEY_BUBBLE_WATERMARK = "bubble_watermark"
+    private const val KEY_BUBBLE_TAP = "bubble_tap"
+    private const val KEY_BUBBLE_DEFAULT_MODE = "bubble_default_mode"
+
+    fun bubbleSettings(context: Context): BubbleSettings {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return BubbleSettings(
+            sleepOpacity = prefs.getFloat(KEY_BUBBLE_SLEEP_OPACITY, 0.08f),
+            autoSleepSeconds = prefs.getInt(KEY_BUBBLE_AUTO_SLEEP, 0),
+            recordingOpacity = prefs.getFloat(KEY_BUBBLE_RECORDING_OPACITY, 0.1f),
+            watermark = prefs.getString(KEY_BUBBLE_WATERMARK, "icon") ?: "icon",
+            bubbleTap = prefs.getString(KEY_BUBBLE_TAP, "menu") ?: "menu",
+            defaultMode = prefs.getString(KEY_BUBBLE_DEFAULT_MODE, "smart_copy") ?: "smart_copy",
+        ).validated()
+    }
+
+    fun setBubbleSettings(context: Context, settings: BubbleSettings) {
+        val valid = settings.validated()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putFloat(KEY_BUBBLE_SLEEP_OPACITY, valid.sleepOpacity)
+            .putInt(KEY_BUBBLE_AUTO_SLEEP, valid.autoSleepSeconds)
+            .putFloat(KEY_BUBBLE_RECORDING_OPACITY, valid.recordingOpacity)
+            .putString(KEY_BUBBLE_WATERMARK, valid.watermark)
+            .putString(KEY_BUBBLE_TAP, valid.bubbleTap)
+            .putString(KEY_BUBBLE_DEFAULT_MODE, valid.defaultMode)
             .apply()
     }
 

@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import app.reelvocab.core.data.bubble.BubbleSettings
 import app.reelvocab.core.designsystem.component.CardSurface
 import app.reelvocab.core.designsystem.component.ReelListRow
 import app.reelvocab.core.designsystem.component.ReelScreenHeader
@@ -107,6 +108,8 @@ fun SettingsScreen(
     cloud: CloudSettingsUi = CloudSettingsUi(),
 onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
     onOpenDiag: (() -> Unit)? = null,
+    bubbleSettings: BubbleSettings = BubbleSettings(),
+    onBubbleSettingsChange: ((BubbleSettings) -> Unit)? = null,
     ) {
     val colors = ReelTheme.colors
     var showTimePicker by remember { mutableStateOf(false) }
@@ -276,7 +279,7 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                 onClick = onToggleCropMask,
             )
         }
-        if (cropMaskEnabled) {
+                if (cropMaskEnabled) {
             item {
                 CardSurface {
                     Text(
@@ -286,6 +289,108 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                     )
                 }
             }
+        }
+
+        item {
+            SettingsSectionHeader(text = stringResource(R.string.settings_section_bubble))
+        }
+        item {
+            SettingsRow(
+                label = stringResource(R.string.settings_bubble_sleep_opacity_label),
+                value = "${(bubbleSettings.sleepOpacity * 100).toInt()}%",
+                onClick = {
+                    onBubbleSettingsChange?.let { change ->
+                        change(bubbleSettings.copy(sleepOpacity = (bubbleSettings.sleepOpacity + 0.05f).coerceIn(0f, 0.3f)))
+                    }
+                },
+            )
+        }
+        item {
+            SettingsRow(
+                label = stringResource(R.string.settings_bubble_auto_sleep_label),
+                value = when (bubbleSettings.autoSleepSeconds) {
+                    0 -> stringResource(R.string.settings_bubble_auto_sleep_off)
+                    5 -> "5s"
+                    10 -> "10s"
+                    30 -> "30s"
+                    else -> "Off"
+                },
+                onClick = {
+                    val next = when (bubbleSettings.autoSleepSeconds) {
+                        0 -> 5
+                        5 -> 10
+                        10 -> 30
+                        30 -> 0
+                        else -> 0
+                    }
+                    onBubbleSettingsChange?.let { change ->
+                        change(bubbleSettings.copy(autoSleepSeconds = next))
+                    }
+                },
+            )
+        }
+        item {
+            SettingsRow(
+                label = stringResource(R.string.settings_bubble_recording_opacity_label),
+                value = "${(bubbleSettings.recordingOpacity * 100).toInt()}%",
+                onClick = {
+                    onBubbleSettingsChange?.let { change ->
+                        change(bubbleSettings.copy(recordingOpacity = (bubbleSettings.recordingOpacity + 0.05f).coerceIn(0f, 1f)))
+                    }
+                },
+            )
+        }
+        item {
+            SettingsRow(
+                label = stringResource(R.string.settings_bubble_watermark_label),
+                value = if (bubbleSettings.watermark == "icon") {
+                    stringResource(R.string.settings_bubble_watermark_icon)
+                } else {
+                    bubbleSettings.watermark
+                },
+                onClick = {
+                    onBubbleSettingsChange?.let { change ->
+                        change(bubbleSettings.copy(watermark = if (bubbleSettings.watermark == "icon") "custom" else "icon"))
+                    }
+                },
+            )
+        }
+        item {
+            SettingsRow(
+                label = stringResource(R.string.settings_bubble_tap_label),
+                value = if (bubbleSettings.bubbleTap == "menu") {
+                    stringResource(R.string.settings_bubble_tap_menu)
+                } else {
+                    stringResource(R.string.settings_bubble_tap_default)
+                },
+                onClick = {
+                    onBubbleSettingsChange?.let { change ->
+                        change(bubbleSettings.copy(bubbleTap = if (bubbleSettings.bubbleTap == "menu") "default" else "menu"))
+                    }
+                },
+            )
+        }
+        item {
+            SettingsRow(
+                label = stringResource(R.string.settings_bubble_default_mode_label),
+                value = when (bubbleSettings.defaultMode) {
+                    "smart_copy" -> stringResource(R.string.settings_word_mode_smart_copy)
+                    "smart_ok" -> stringResource(R.string.settings_word_mode_smart_ok)
+                    "guided_lines" -> stringResource(R.string.settings_word_mode_guided)
+                    "quick_words" -> stringResource(R.string.settings_word_mode_quick)
+                    "video" -> stringResource(R.string.settings_pip_video)
+                    "audio" -> stringResource(R.string.settings_pip_audio)
+                    else -> "Unknown"
+                },
+                onClick = {
+                    val modes = listOf("smart_copy", "smart_ok", "guided_lines", "quick_words", "video", "audio")
+                    val current = modes.indexOf(bubbleSettings.defaultMode).coerceAtLeast(0)
+                    val next = modes[(current + 1) % modes.size]
+                    onBubbleSettingsChange?.let { change ->
+                        change(bubbleSettings.copy(defaultMode = next))
+                    }
+                },
+            )
         }
 
         item {

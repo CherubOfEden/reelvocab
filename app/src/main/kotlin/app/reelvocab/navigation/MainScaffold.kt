@@ -70,6 +70,7 @@ import app.reelvocab.R
 import app.reelvocab.core.designsystem.component.ReelRule
 import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
+import app.reelvocab.core.data.bubble.BubbleSettings
 import app.reelvocab.feature.capture.CapturePreferences
 import app.reelvocab.feature.capture.CaptureSessionService
 import app.reelvocab.feature.capture.PipCaptureMode
@@ -175,6 +176,7 @@ fun MainScaffold(
     var cropMaskEnabled by remember {
         mutableStateOf(CapturePreferences.cropMaskEnabled(context))
     }
+    var bubbleSettings by remember { mutableStateOf(CapturePreferences.bubbleSettings(context)) }
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { }
@@ -573,6 +575,11 @@ fun MainScaffold(
                     cloud = CloudSettingsUi(enabled = cloudState.enabled),
                     onCloudChange = { ui ->
                         cloudViewModel.save(CloudSettingsState(enabled = ui.enabled))
+                    },
+                    bubbleSettings = bubbleSettings,
+                    onBubbleSettingsChange = { settings ->
+                        CapturePreferences.setBubbleSettings(context, settings)
+                        bubbleSettings = settings
                     },
                 )
             }
