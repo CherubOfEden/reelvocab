@@ -59,6 +59,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
@@ -181,6 +182,24 @@ fun MediaEditorScreen(
             else -> {
                 val isLandscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
                     android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                
+                val context = LocalContext.current
+                val player = remember(route.uri) { ExoPlayer.Builder(context).build() }
+                
+                DisposableEffect(player, route.uri) {
+                    if (state.kind == VaultKind.Video || state.kind == VaultKind.Audio) {
+                        val parsedUri = when {
+                            route.uri.startsWith("content://") || route.uri.startsWith("file://") -> android.net.Uri.parse(route.uri)
+                            else -> android.net.Uri.parse("file://${route.uri}")
+                        }
+                        player.setMediaItem(MediaItem.fromUri(parsedUri))
+                        player.prepare()
+                        player.playWhenReady = false
+                        player.repeatMode = Player.REPEAT_MODE_OFF
+                    }
+                    onDispose { player.release() }
+                }
+
                 if (isLandscape) {
                     Row(
                         modifier = Modifier
@@ -198,6 +217,7 @@ fun MediaEditorScreen(
                                 sourceWidth = state.sourceWidth,
                                 sourceHeight = state.sourceHeight,
                                 onCropRectChange = viewModel::setCropRect,
+                                player = player,
                             )
                         }
                         Column(
@@ -207,7 +227,7 @@ fun MediaEditorScreen(
                                 .verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
                         ) {
-                            EditorControlsContent(state, viewModel, route)
+                            EditorControlsContent(state, viewModel, route, player)
                         }
                     }
                 } else {
@@ -231,6 +251,7 @@ fun MediaEditorScreen(
                                 sourceWidth = state.sourceWidth,
                                 sourceHeight = state.sourceHeight,
                                 onCropRectChange = viewModel::setCropRect,
+                                player = player,
                             )
                         }
                         Column(
@@ -240,7 +261,7 @@ fun MediaEditorScreen(
                                 .verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
                         ) {
-                            EditorControlsContent(state, viewModel, route)
+                            EditorControlsContent(state, viewModel, route, player)
                         }
                     }
                 }
@@ -254,6 +275,7 @@ private fun EditorControlsContent(
     state: MediaEditorUiState,
     viewModel: MediaEditorViewModel,
     route: EditorRoute,
+    player: ExoPlayer?,
 ) {
     var selectedClipIndex by remember { mutableStateOf(state.selectedClipIndex) }
     val scrollState = rememberScrollState()
@@ -273,9 +295,8 @@ private fun EditorControlsContent(
                 onSelectClip = { viewModel.selectClip(it) },
                 onUndo = { viewModel.undo() },
                 onRedo = { viewModel.redo() },
+                player = player,
             )
-            
-
         }
 
         if (state.kind != VaultKind.Audio) {
@@ -374,6 +395,7 @@ private fun EditorPreview(
     sourceWidth: Int,
     sourceHeight: Int,
     onCropRectChange: (CropRect) -> Unit,
+    player: ExoPlayer?,
 ) {
     val colors = ReelTheme.colors
     val shape = RoundedCornerShape(ReelTheme.radius.card)
@@ -384,9 +406,10 @@ private fun EditorPreview(
             cropRect = cropRect,
             cropEnabled = cropEnabled,
             onCropRectChange = onCropRectChange,
+            player = player,
         )
 
-        VaultKind.Audio -> AudioPreview(uri = uri, title = title, shape = shape)
+        VaultKind.Audio -> AudioPreview(uri = uri, title = title, shape = shape, player = player)
 
         VaultKind.Image -> {
             val context = LocalContext.current
@@ -431,31 +454,30 @@ private fun VideoPreview(
     cropRect: CropRect,
     cropEnabled: Boolean,
     onCropRectChange: (CropRect) -> Unit,
+    player: ExoPlayer?,
 ) {
     val colors = ReelTheme.colors
     val context = LocalContext.current
-    val player = remember(uri) { ExoPlayer.Builder(context).build() }
-    var positionMs by remember(player) { mutableStateOf(0L) }
-    var durationMs by remember(player) { mutableStateOf(0L) }
-    var playing by remember(player) { mutableStateOf(false) }
-
-    DisposableEffect(player, uri) {
+    val activePlayer = player ?: remember(uri) { ExoPlayer.Builder(context).build().apply {
         val parsedUri = when {
             uri.startsWith("content://") || uri.startsWith("file://") -> android.net.Uri.parse(uri)
             else -> android.net.Uri.parse("file://$uri")
         }
-        player.setMediaItem(MediaItem.fromUri(parsedUri))
-        player.prepare()
-        player.playWhenReady = false
-        player.repeatMode = Player.REPEAT_MODE_OFF
-        onDispose { player.release() }
-    }
+        setMediaItem(MediaItem.fromUri(parsedUri))
+        prepare()
+        playWhenReady = false
+        repeatMode = Player.REPEAT_MODE_OFF
+    } }
+    
+    var positionMs by remember(activePlayer) { mutableStateOf(0L) }
+    var durationMs by remember(activePlayer) { mutableStateOf(0L) }
+    var playing by remember(activePlayer) { mutableStateOf(false) }
 
-    LaunchedEffect(player) {
+    LaunchedEffect(activePlayer) {
         while (true) {
-            positionMs = player.currentPosition.coerceAtLeast(0L)
-            durationMs = player.duration.coerceAtLeast(0L)
-            playing = player.isPlaying
+            positionMs = activePlayer.currentPosition.coerceAtLeast(0L)
+            durationMs = activePlayer.duration.coerceAtLeast(0L)
+            playing = activePlayer.isPlaying
             delay(250L)
         }
     }
@@ -473,11 +495,11 @@ private fun VideoPreview(
                     val view = LayoutInflater.from(viewContext)
                         .inflate(R.layout.media_player_view, null) as PlayerView
                     view.apply {
-                        this.player = player
+                        this.player = activePlayer
                         keepScreenOn = true
                     }
                 },
-                update = { view -> view.player = player },
+                update = { view -> view.player = activePlayer },
                 modifier = Modifier.fillMaxSize(),
             )
             if (cropEnabled) {
@@ -492,16 +514,16 @@ private fun VideoPreview(
             durationMs = durationMs,
             playing = playing,
             onPlayPause = {
-                if (player.isPlaying) {
-                    player.pause()
+                if (activePlayer.isPlaying) {
+                    activePlayer.pause()
                 } else {
-                    if (durationMs > 0L && player.currentPosition >= durationMs - 250L) {
-                        player.seekTo(0L)
+                    if (durationMs > 0L && activePlayer.currentPosition >= durationMs - 250L) {
+                        activePlayer.seekTo(0L)
                     }
-                    player.play()
+                    activePlayer.play()
                 }
             },
-            onSeek = { player.seekTo(it) },
+            onSeek = { activePlayer.seekTo(it) },
         )
     }
 }
@@ -512,30 +534,29 @@ private fun AudioPreview(
     uri: String,
     title: String,
     shape: RoundedCornerShape,
+    player: ExoPlayer?,
 ) {
     val colors = ReelTheme.colors
     val context = LocalContext.current
-    val player = remember(uri) { ExoPlayer.Builder(context).build() }
-    var positionMs by remember(player) { mutableStateOf(0L) }
-    var durationMs by remember(player) { mutableStateOf(0L) }
-    var playing by remember(player) { mutableStateOf(false) }
-
-    DisposableEffect(player, uri) {
+    val activePlayer = player ?: remember(uri) { ExoPlayer.Builder(context).build().apply {
         val parsedUri = when {
             uri.startsWith("content://") || uri.startsWith("file://") -> android.net.Uri.parse(uri)
             else -> android.net.Uri.parse("file://$uri")
         }
-        player.setMediaItem(MediaItem.fromUri(parsedUri))
-        player.prepare()
-        player.playWhenReady = false
-        onDispose { player.release() }
-    }
+        setMediaItem(MediaItem.fromUri(parsedUri))
+        prepare()
+        playWhenReady = false
+    } }
+    
+    var positionMs by remember(activePlayer) { mutableStateOf(0L) }
+    var durationMs by remember(activePlayer) { mutableStateOf(0L) }
+    var playing by remember(activePlayer) { mutableStateOf(false) }
 
-    LaunchedEffect(player) {
+    LaunchedEffect(activePlayer) {
         while (true) {
-            positionMs = player.currentPosition.coerceAtLeast(0L)
-            durationMs = player.duration.coerceAtLeast(0L)
-            playing = player.isPlaying
+            positionMs = activePlayer.currentPosition.coerceAtLeast(0L)
+            durationMs = activePlayer.duration.coerceAtLeast(0L)
+            playing = activePlayer.isPlaying
             delay(250L)
         }
     }
@@ -569,9 +590,9 @@ private fun AudioPreview(
             durationMs = durationMs,
             playing = playing,
             onPlayPause = {
-                if (player.isPlaying) player.pause() else player.play()
+                if (activePlayer.isPlaying) activePlayer.pause() else activePlayer.play()
             },
-            onSeek = { player.seekTo(it) },
+            onSeek = { activePlayer.seekTo(it) },
         )
     }
 }
@@ -864,6 +885,7 @@ private fun TimelineView(
     onSelectClip: (Int) -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
+    player: ExoPlayer?,
 ) {
     val colors = ReelTheme.colors
     val density = LocalDensity.current
@@ -872,13 +894,49 @@ private fun TimelineView(
     val itemWidth = 60.dp
     val itemWidthPx = with(density) { itemWidth.toPx() }
 
+    // Sync scroll state with player position when playing
+    LaunchedEffect(player) {
+        if (player == null) return@LaunchedEffect
+        while (true) {
+            if (player.isPlaying) {
+                val currentPosMs = player.currentPosition.coerceAtLeast(0L)
+                val targetScrollPx = (currentPosMs / 1000f * itemWidthPx).toInt()
+                if (scrollState.value != targetScrollPx) {
+                    scrollState.scrollTo(targetScrollPx)
+                }
+            }
+            delay(50L)
+        }
+    }
+
+    // When user drags the timeline (not playing), update player position instantly
+    LaunchedEffect(scrollState.value) {
+        if (player != null && !player.isPlaying) {
+            val targetMs = (scrollState.value / itemWidthPx * 1000f).toLong().coerceAtLeast(0L)
+            if (kotlin.math.abs(player.currentPosition - targetMs) > 100L) {
+                player.seekTo(targetMs)
+            }
+        }
+    }
+
     // Calculate time at current scroll position
-        // Each item width represents 1 second
     val scrollPixels = scrollState.value.toFloat()
     val displayTimeMs = (scrollPixels / itemWidthPx * 1000f).toLong().coerceAtLeast(0L)
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .pointerInput(player) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    // Touch timeline while playing -> pause video immediately
+                    player?.let {
+                        if (it.isPlaying) {
+                            it.pause()
+                        }
+                    }
+                }
+            },
         verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s),
     ) {
         // Counter with undo/redo buttons
@@ -912,10 +970,10 @@ private fun TimelineView(
                 .height(containerHeight)
                 .clip(RoundedCornerShape(ReelTheme.radius.card))
                 .background(colors.elevated)
-                .onSizeChanged { rulerHeight = it.height },
+                .onSizeChanged { containerWidth = it.width },
             contentAlignment = Alignment.Center,
         ) {
-            // Ruler marks above thumbnails
+            // Ruler marks above thumbnails: Even numbers (0, 2, 4...) and dots (.) for odd seconds
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -923,29 +981,17 @@ private fun TimelineView(
             ) {
                 val durationMs = editState.durationMs
                 val numSeconds = (durationMs / 1000L).toInt()
-
-                // Dynamic step: show labels more sparsely for long videos
-                // Under 60s: every 1s (even numbers only)
-                // 60s-300s: every 2s
-                // Over 300s: every 5s, 10s, or 30s depending on range
-                val labelStep = when {
-                    numSeconds <= 60 -> 2 // even seconds: 0, 2, 4...
-                    numSeconds <= 300 -> 10
-                    numSeconds <= 600 -> 30
-                    else -> 60
-                }
-
                 val centerX = size.width / 2
 
                 for (i in 0..numSeconds) {
                     val x = (i * itemWidthPx) - scrollPixels + centerX - (containerWidth / 2)
                     if (x >= -50f && x <= size.width + 50f) {
-                        if (i % labelStep == 0) {
-                            // Label position: show number
+                        if (i % 2 == 0) {
+                            // Even second: show number
                             drawContext.canvas.nativeCanvas.drawText(
                                 i.toString(),
                                 x,
-                                18.dp.toPx(),
+                                16.dp.toPx(),
                                 android.graphics.Paint().apply {
                                     color = android.graphics.Color.WHITE
                                     textSize = 10.dp.toPx()
@@ -954,28 +1000,12 @@ private fun TimelineView(
                                 }
                             )
                         } else {
-                            // Mark position: show number or dot based on even/odd
-                            if (i % 2 == 0) {
-                                // Even second: show number
-                                drawContext.canvas.nativeCanvas.drawText(
-                                    i.toString(),
-                                    x,
-                                    18.dp.toPx(),
-                                    android.graphics.Paint().apply {
-                                        color = android.graphics.Color.WHITE
-                                        textSize = 10.dp.toPx()
-                                        textAlign = android.graphics.Paint.Align.CENTER
-                                        isAntiAlias = true
-                                    }
-                                )
-                            } else {
-                                // Odd second: show dot
-                                drawCircle(
-                                    color = androidx.compose.ui.graphics.Color.Gray,
-                                    radius = 2.dp.toPx(),
-                                    center = Offset(x, 12.dp.toPx())
-                                )
-                            }
+                            // Odd second: show dot
+                            drawCircle(
+                                color = Color.Gray,
+                                radius = 2.dp.toPx(),
+                                center = Offset(x, 10.dp.toPx())
+                            )
                         }
                     }
                 }
@@ -998,8 +1028,6 @@ private fun TimelineView(
                         colors = colors,
                     )
                 }
-
-                Spacer(modifier = Modifier.width(with(density) { (containerWidth / 2f).toDp() }))
             }
 
             // Split line at center
