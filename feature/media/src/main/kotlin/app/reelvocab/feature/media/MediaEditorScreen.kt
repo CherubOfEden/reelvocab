@@ -410,6 +410,7 @@ private fun EditorControlsContent(
         if (state.kind != VaultKind.Image) {
             TimelineView(
                 uri = state.uri,
+                kind = state.kind,
                 editState = state.editState,
                 selectedClipIndex = state.selectedClipIndex,
                 onSelectClip = { viewModel.selectClip(it) },
@@ -1037,6 +1038,7 @@ private fun CropRect.dragHandle(
 @Composable
 private fun TimelineView(
     uri: String,
+    kind: VaultKind,
     editState: EditState,
     selectedClipIndex: Int,
     onSelectClip: (Int) -> Unit,
@@ -1228,6 +1230,20 @@ private fun TimelineView(
                     )
                 } else {
                     drawRect(color = colors.elevated, topLeft = Offset(left, 0f), size = Size(cellW, cellH))
+                    if (kind == VaultKind.Audio) {
+                        // Placeholder for audio waveform
+                        val waveLines = 8
+                        val waveW = cellW / waveLines
+                        for (w in 0 until waveLines) {
+                            val h = (cellH * (0.3f + 0.4f * kotlin.random.Random(i * waveLines + w).nextFloat()))
+                            drawLine(
+                                color = colors.strokeSubtle,
+                                start = Offset(left + w * waveW + waveW/2, (cellH - h) / 2),
+                                end = Offset(left + w * waveW + waveW/2, (cellH + h) / 2),
+                                strokeWidth = 2.dp.toPx(),
+                            )
+                        }
+                    }
                 }
                 // Thin separator between seconds.
                 drawRect(color = colors.strokeSubtle, topLeft = Offset(left, 0f), size = Size(1f, cellH))
