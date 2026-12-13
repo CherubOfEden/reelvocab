@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -48,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -58,9 +58,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.input.pointer.pointerInput
@@ -71,6 +71,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -91,6 +92,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlin.math.roundToInt
 
 @Serializable
 data class EditorRoute(
@@ -966,22 +968,34 @@ private fun TimelineView(
 ) {
     val colors = ReelTheme.colors
     val density = LocalDensity.current
-    var containerWidth by remember { mutableStateOf(0) }
     val itemWidth = 60.dp
     val itemWidthPx = with(density) { itemWidth.toPx() }
 
     val effectiveDuration = durationMs.coerceAtLeast(editState.durationMs).coerceAtLeast(1L)
     val totalFrames = ((effectiveDuration + 999L) / 1000L).toInt().coerceAtLeast(1)
     val contentWidthPx = totalFrames * itemWidthPx
-    val contentWidth = itemWidth * totalFrames
 
     val clampedPlayhead = playheadMs.coerceIn(0L, effectiveDuration)
     val fraction = clampedPlayhead.toFloat() / effectiveDuration.toFloat()
 
-    // translationX places the content relative to the fixed center split line.
-    // At fraction 0 the first frame's left edge sits exactly on the split line.
-    // At fraction 1 the last frame's right edge sits exactly on the split line.
-    val translationX = containerWidth / 2f - fraction * contentWidthPx
+    // One source timestamp per whole second across the (possibly edited) timeline.
+    val frameTimes = remember(totalFrames, editState.clips) {
+        LongArray(totalFrames) { i ->
+            editState.timelineToSource(i * 1000L)?.second
+                ?: editState.clips.firstOrNull()?.srcStartMs
+                ?: 0L
+        }
+    }
+
+    // Observable bitmap store so the Canvas repaints as frames finish loading.
+    val bitmaps = remember(uri) { mutableStateMapOf<Long, ImageBitmap>() }
+    LaunchedEffect(uri, totalFrames, editState.clips) {
+        for (t in frameTimes.distinct()) {
+            if (!bitmaps.containsKey(t)) {
+                ThumbnailCache.getThumbnail(uri, t)?.let { bitmaps[t] = it.asImageBitmap() }
+            }
+        }
+    }
 
     val currentPlayhead by rememberUpdatedState(clampedPlayhead)
     val currentTotal by rememberUpdatedState(effectiveDuration)
@@ -989,9 +1003,7 @@ private fun TimelineView(
     val currentOnPause by rememberUpdatedState(onPause)
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .onSizeChanged { containerWidth = it.width },
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.xs),
     ) {
         // Counter + undo/redo
@@ -1016,7 +1028,7 @@ private fun TimelineView(
             }
         }
 
-        // Ruler numbers/dots, positioned strictly ABOVE the timeline box and scrolling with the content.
+        // Ruler numbers/dots, strictly ABOVE the timeline box, scrolling with the strip.
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1028,10 +1040,12 @@ private fun TimelineView(
                 textAlign = android.graphics.Paint.Align.CENTER
                 isAntiAlias = true
             }
+            // Absolute left edge of the strip: at fraction 0 it equals width/2 (the split line).
+            val stripLeft = size.width / 2f - fraction * contentWidthPx
             val baselineY = 13.dp.toPx()
             val dotY = baselineY - 5.dp.toPx()
             for (i in 0..totalFrames) {
-                val x = i * itemWidthPx + translationX
+                val x = stripLeft + i * itemWidthPx
                 if (x >= -40f && x <= size.width + 40f) {
                     if (i % 2 == 0) {
                         drawContext.canvas.nativeCanvas.drawText(i.toString(), x, baselineY, paint)
@@ -1046,14 +1060,14 @@ private fun TimelineView(
             }
         }
 
-        // Thumbnail filmstrip box with fixed center split line
-        Box(
+        // Filmstrip drawn directly in absolute coordinates: x=0 is the true left edge.
+        // At fraction 0 the first frame's left edge lands exactly on the center split line.
+        Canvas(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp)
                 .clip(RoundedCornerShape(ReelTheme.radius.card))
                 .background(colors.elevated)
-                .clipToBounds()
                 .pointerInput(contentWidthPx) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
@@ -1077,73 +1091,40 @@ private fun TimelineView(
                         }
                     }
                 },
-            contentAlignment = Alignment.Center,
         ) {
-            // Filmstrip anchored to the box's left edge so translationX is measured from x=0.
-            // (A Centered alignment would shift the oversized strip by half its width and clip the tail.)
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                Row(
-                    modifier = Modifier
-                        .requiredWidth(contentWidth)
-                        .fillMaxHeight()
-                        .graphicsLayer(translationX = translationX),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    for (i in 0 until totalFrames) {
-                        val timelineMs = i * 1000L
-                        val srcMs = editState.timelineToSource(timelineMs)?.second
-                            ?: editState.clips.firstOrNull()?.srcStartMs
-                            ?: 0L
-                        TimelineFrame(
-                            uri = uri,
-                            timeMs = srcMs,
-                            width = itemWidth,
-                            colors = colors,
-                        )
-                    }
+            val cellH = size.height
+            val cellW = itemWidthPx
+            val splitX = size.width / 2f
+            val stripLeft = splitX - fraction * contentWidthPx
+
+            for (i in 0 until totalFrames) {
+                val left = stripLeft + i * cellW
+                if (left + cellW < 0f || left > size.width) continue
+                val bmp = bitmaps[frameTimes[i]]
+                if (bmp != null) {
+                    // Center-crop the thumbnail to fill the cell.
+                    val scale = maxOf(cellW / bmp.width, cellH / bmp.height)
+                    val srcW = (cellW / scale).roundToInt().coerceIn(1, bmp.width)
+                    val srcH = (cellH / scale).roundToInt().coerceIn(1, bmp.height)
+                    drawImage(
+                        image = bmp,
+                        srcOffset = IntOffset((bmp.width - srcW) / 2, (bmp.height - srcH) / 2),
+                        srcSize = IntSize(srcW, srcH),
+                        dstOffset = IntOffset(left.roundToInt(), 0),
+                        dstSize = IntSize(cellW.roundToInt(), cellH.roundToInt()),
+                    )
+                } else {
+                    drawRect(color = colors.elevated, topLeft = Offset(left, 0f), size = Size(cellW, cellH))
                 }
+                // Thin separator between seconds.
+                drawRect(color = colors.strokeSubtle, topLeft = Offset(left, 0f), size = Size(1f, cellH))
             }
 
-            // Fixed split line at center
-            Box(
-                modifier = Modifier
-                    .width(2.dp)
-                    .fillMaxHeight()
-                    .background(colors.gold),
-            )
-        }
-    }
-}
-
-@Composable
-private fun TimelineFrame(
-    uri: String,
-    timeMs: Long,
-    width: androidx.compose.ui.unit.Dp,
-    colors: app.reelvocab.core.designsystem.theme.ReelColors,
-) {
-    var bitmap by remember(uri, timeMs) { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(uri, timeMs) {
-        bitmap = ThumbnailCache.getThumbnail(uri, timeMs)
-    }
-
-    Box(
-        modifier = Modifier
-            .width(width)
-            .height(48.dp)
-            .clip(RoundedCornerShape(2.dp))
-            .background(colors.elevated),
-        contentAlignment = Alignment.Center,
-    ) {
-        bitmap?.let { bmp ->
-            Image(
-                bitmap = bmp.asImageBitmap(),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
+            // Fixed split line at the center of the container.
+            drawRect(
+                color = colors.gold,
+                topLeft = Offset(splitX - 1.dp.toPx(), 0f),
+                size = Size(2.dp.toPx(), cellH),
             )
         }
     }
