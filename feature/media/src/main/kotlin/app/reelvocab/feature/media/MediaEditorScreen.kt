@@ -15,10 +15,14 @@ import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -30,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -70,7 +75,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
@@ -429,23 +436,25 @@ private fun EditorControlsContent(
                     modifier = Modifier.padding(end = ReelTheme.spacing.m),
                 )
                 
-                // Split/Delete icons
+                // Split/Delete tool cells
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(
+                    EditorToolButton(
+                        iconRes = R.drawable.ic_editor_split,
+                        label = stringResource(R.string.editor_split),
+                        contentDescription = "Split at the line",
+                        enabled = true,
                         onClick = { viewModel.splitAtPlayhead(playheadMs) },
-                        modifier = Modifier.size(28.dp)
-                    ) {
-                        Icon(ReelIcons.Scissors, null, tint = ReelTheme.colors.accent)
-                    }
-                    IconButton(
+                    )
+                    EditorToolButton(
+                        iconRes = R.drawable.ic_editor_delete,
+                        label = stringResource(R.string.editor_delete),
+                        contentDescription = "Delete selected",
+                        enabled = state.editState.clips.size > 1,
                         onClick = { viewModel.deleteSelected() },
-                        modifier = Modifier.size(28.dp)
-                    ) {
-                        Icon(ReelIcons.Trash2, null, tint = ReelTheme.colors.error)
-                    }
+                    )
                 }
             }
             Row(
@@ -455,11 +464,21 @@ private fun EditorControlsContent(
                 horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s),
             ) {
                 EditorCrop.entries.forEach { crop ->
-                    ReelChip(
-                        text = stringResource(crop.labelRes()),
-                        selected = state.crop == crop,
-                        onClick = { viewModel.setCrop(crop) },
-                    )
+                    if (crop == EditorCrop.Free) {
+                        ReelChip(
+                            text = stringResource(R.string.editor_crop),
+                            selected = state.crop == crop,
+                            onClick = { viewModel.setCrop(crop) },
+                            leadingPainter = painterResource(R.drawable.ic_editor_crop),
+                            leadingIconSize = 20.dp,
+                        )
+                    } else {
+                        ReelChip(
+                            text = stringResource(crop.labelRes()),
+                            selected = state.crop == crop,
+                            onClick = { viewModel.setCrop(crop) },
+                        )
+                    }
                 }
             }
         }
@@ -1081,7 +1100,12 @@ private fun TimelineView(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onUndo, enabled = editState.history.isNotEmpty()) {
-                Icon(ReelIcons.Undo, null, tint = if (editState.history.isNotEmpty()) colors.accent else colors.textTertiary)
+                Icon(
+                    painter = painterResource(R.drawable.ic_editor_undo),
+                    contentDescription = "Undo",
+                    modifier = Modifier.size(24.dp),
+                    tint = if (editState.history.isNotEmpty()) colors.textPrimary else colors.textPrimary.copy(alpha = 0.38f),
+                )
             }
             Text(
                 text = formatEditorTime(clampedPlayhead),
@@ -1092,7 +1116,12 @@ private fun TimelineView(
                     .padding(horizontal = 8.dp, vertical = 2.dp),
             )
             IconButton(onClick = onRedo, enabled = editState.redoStack.isNotEmpty()) {
-                Icon(ReelIcons.Redo, null, tint = if (editState.redoStack.isNotEmpty()) colors.accent else colors.textTertiary)
+                Icon(
+                    painter = painterResource(R.drawable.ic_editor_redo),
+                    contentDescription = "Redo",
+                    modifier = Modifier.size(24.dp),
+                    tint = if (editState.redoStack.isNotEmpty()) colors.textPrimary else colors.textPrimary.copy(alpha = 0.38f),
+                )
             }
         }
 
@@ -1298,6 +1327,64 @@ private fun EditorCrop.labelRes(): Int = when (this) {
     EditorCrop.Square -> R.string.media_editor_crop_square
     EditorCrop.Portrait -> R.string.media_editor_crop_portrait
 }
+
+@Composable
+private fun EditorToolButton(
+    iconRes: Int,
+    label: String,
+    contentDescription: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val colors = ReelTheme.colors
+
+    val containerColor = when {
+        !enabled -> colors.elevated.copy(alpha = 0.38f)
+        isPressed -> colors.accent.copy(alpha = 0.2f)
+        else -> colors.elevated
+    }
+
+    val contentColor = if (enabled) colors.textPrimary else colors.textPrimary.copy(alpha = 0.38f)
+
+    Box(
+        modifier = Modifier
+            .heightIn(min = 40.dp)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                enabled = enabled,
+                onClick = onClick,
+            )
+            .background(containerColor, RoundedCornerShape(8.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = contentDescription,
+                modifier = Modifier.size(20.dp),
+                tint = contentColor,
+            )
+            Text(
+                text = label,
+                style = ReelTheme.type.label.copy(
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
 
 private const val PREVIEW_MAX_DIMENSION = 2_048
 private const val MIN_CROP_SIZE = 0.08f
