@@ -120,8 +120,7 @@ data class PlayerRoute(
 @Composable
 fun MediaScreen(
     onPlay: (PlayerRoute) -> Unit,
-    onEdit: (uri: String, title: String, kind: String) -> Unit,
-    onEdit2: (uri: String, width: Int, height: Int) -> Unit = { _, _, _ -> },
+    onEdit: (String, String, String) -> Unit,
     modifier: Modifier = Modifier,
     embedded: Boolean = false,
     nowPlayingUri: String? = null,
@@ -415,9 +414,6 @@ fun MediaScreen(
                     onEdit = {
                         onEdit(item.uri, item.title, item.kind.toPlayerKind())
                     },
-                    onEdit2 = {
-                        onEdit2(item.uri, 1080, 1920)
-                    },
                     onShare = { share(item) },
                     onDelete = { deleteFor = item },
                 )
@@ -655,14 +651,6 @@ private fun MediaRow(
                         onClick = {
                             menuOpen = false
                             onEdit()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.media_menu_edit2)) },
-                        leadingIcon = { Icon(ReelIcons.Pencil, contentDescription = null) },
-                        onClick = {
-                            menuOpen = false
-                            onEdit2()
                         },
                     )
                     DropdownMenuItem(
