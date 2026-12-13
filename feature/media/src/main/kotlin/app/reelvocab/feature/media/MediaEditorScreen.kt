@@ -1077,23 +1077,30 @@ private fun TimelineView(
                 },
             contentAlignment = Alignment.Center,
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .graphicsLayer(translationX = translationX),
-                verticalAlignment = Alignment.CenterVertically,
+            // Filmstrip anchored to the box's left edge so translationX is measured from x=0.
+            // (A Centered alignment would shift the oversized strip by half its width and clip the tail.)
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.CenterStart,
             ) {
-                for (i in 0 until totalFrames) {
-                    val timelineMs = i * 1000L
-                    val srcMs = editState.timelineToSource(timelineMs)?.second
-                        ?: editState.clips.firstOrNull()?.srcStartMs
-                        ?: 0L
-                    TimelineFrame(
-                        uri = uri,
-                        timeMs = srcMs,
-                        width = itemWidth,
-                        colors = colors,
-                    )
+                Row(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .graphicsLayer(translationX = translationX),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    for (i in 0 until totalFrames) {
+                        val timelineMs = i * 1000L
+                        val srcMs = editState.timelineToSource(timelineMs)?.second
+                            ?: editState.clips.firstOrNull()?.srcStartMs
+                            ?: 0L
+                        TimelineFrame(
+                            uri = uri,
+                            timeMs = srcMs,
+                            width = itemWidth,
+                            colors = colors,
+                        )
+                    }
                 }
             }
 
