@@ -275,10 +275,10 @@ fun MainScaffold(
         bottomBar = {
             Column {
                 if (showMiniPlayer) {
-                    // MediaMiniPlayer(
-                    //     controller = playbackController,
-                    //     onOpen = { route -> navController.navigate(route) },
-                    // )
+                    MediaMiniPlayer(
+                        controller = playbackController,
+                        onOpen = { route -> navController.navigate(route) },
+                    )
                 }
                 if (showBottomBar) {
                     ReelBottomBar(
