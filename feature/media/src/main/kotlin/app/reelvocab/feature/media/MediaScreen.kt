@@ -552,7 +552,6 @@ private fun MediaRow(
     onPlay: (PlayerRoute) -> Unit,
     onDetails: () -> Unit,
     onEdit: () -> Unit,
-    onEdit2: () -> Unit,
     onShare: () -> Unit,
     onDelete: () -> Unit,
 ) {
