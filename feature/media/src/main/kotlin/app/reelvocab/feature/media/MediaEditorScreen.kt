@@ -31,7 +31,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -70,6 +72,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -90,6 +93,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlin.math.roundToInt
 
 @Serializable
 data class EditorRoute(
@@ -972,6 +976,7 @@ private fun TimelineView(
     val effectiveDuration = durationMs.coerceAtLeast(editState.durationMs).coerceAtLeast(1L)
     val totalFrames = ((effectiveDuration + 999L) / 1000L).toInt().coerceAtLeast(1)
     val contentWidthPx = totalFrames * itemWidthPx
+    val contentWidth = itemWidth * totalFrames
 
     val clampedPlayhead = playheadMs.coerceIn(0L, effectiveDuration)
     val fraction = clampedPlayhead.toFloat() / effectiveDuration.toFloat()
@@ -1085,8 +1090,9 @@ private fun TimelineView(
             ) {
                 Row(
                     modifier = Modifier
+                        .requiredWidth(contentWidth)
                         .fillMaxHeight()
-                        .graphicsLayer(translationX = translationX),
+                        .offset { IntOffset(translationX.roundToInt(), 0) },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     for (i in 0 until totalFrames) {
