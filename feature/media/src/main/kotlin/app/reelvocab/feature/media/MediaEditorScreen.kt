@@ -59,7 +59,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
@@ -699,7 +699,7 @@ private fun CropOverlay(
             size = Size(size.width - right, bottom - top),
         )
         drawRect(
-            color = androidx.compose.ui.graphics.Color.White,
+            color = ComposeColor.White,
             topLeft = Offset(left, top),
             size = Size((right - left).coerceAtLeast(0f), (bottom - top).coerceAtLeast(0f)),
             style = Stroke(width = 2.dp.toPx()),
@@ -708,13 +708,13 @@ private fun CropOverlay(
             val x = left + (right - left) * step / 3f
             val y = top + (bottom - top) * step / 3f
             drawLine(
-                color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.45f),
+                color = ComposeColor.White.copy(alpha = 0.45f),
                 start = Offset(x, top),
                 end = Offset(x, bottom),
                 strokeWidth = 1.dp.toPx(),
             )
             drawLine(
-                color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.45f),
+                color = ComposeColor.White.copy(alpha = 0.45f),
                 start = Offset(left, y),
                 end = Offset(right, y),
                 strokeWidth = 1.dp.toPx(),
@@ -723,7 +723,7 @@ private fun CropOverlay(
         cropHandleCenters(rect, size).forEach { (handle, point) ->
             val radius = if (handle.isCorner) handleVisualRadius else handleVisualRadius * 0.72f
             drawCircle(
-                color = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f),
+                color = ComposeColor.Black.copy(alpha = 0.55f),
                 radius = radius + 1.5.dp.toPx(),
                 center = point,
             )
@@ -1002,7 +1002,7 @@ private fun TimelineView(
                         } else {
                             // Odd second: show dot
                             drawCircle(
-                                color = Color.Gray,
+                                color = ComposeColor.Gray,
                                 radius = 2.dp.toPx(),
                                 center = Offset(x, 10.dp.toPx())
                             )
