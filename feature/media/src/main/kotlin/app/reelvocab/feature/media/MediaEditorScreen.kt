@@ -13,10 +13,14 @@ import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -62,10 +67,13 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -277,11 +285,21 @@ private fun EditorControlsContent(
                 horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s),
             ) {
                 EditorCrop.entries.forEach { crop ->
-                    ReelChip(
-                        text = stringResource(crop.labelRes()),
-                        selected = state.crop == crop,
-                        onClick = { viewModel.setCrop(crop) },
-                    )
+                    if (crop == EditorCrop.Free) {
+                        ReelChip(
+                            text = stringResource(R.string.editor_crop),
+                            selected = state.crop == crop,
+                            onClick = { viewModel.setCrop(crop) },
+                            leadingPainter = painterResource(R.drawable.ic_editor_crop),
+                            leadingIconSize = 20.dp,
+                        )
+                    } else {
+                        ReelChip(
+                            text = stringResource(crop.labelRes()),
+                            selected = state.crop == crop,
+                            onClick = { viewModel.setCrop(crop) },
+                        )
+                    }
                 }
             }
         }
@@ -837,16 +855,40 @@ private fun TimelineView(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s)) {
-                ReelButton(text = "Split", onClick = { onSplit(scrollState.value.toLong() * 1000L / 60L) })
-                ReelButton(text = "Delete", onClick = onDelete, enabled = editState.clips.size > 1)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                EditorToolButton(
+                    iconRes = R.drawable.ic_editor_split,
+                    label = stringResource(R.string.editor_split),
+                    contentDescription = "Split at the line",
+                    enabled = true,
+                    onClick = { onSplit(scrollState.value.toLong() * 1000L / 60L) },
+                )
+                EditorToolButton(
+                    iconRes = R.drawable.ic_editor_delete,
+                    label = stringResource(R.string.editor_delete),
+                    contentDescription = "Delete selected",
+                    enabled = editState.clips.size > 1,
+                    onClick = onDelete,
+                )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s)) {
-                IconButton(onClick = onUndo) {
-                    Icon(imageVector = ReelIcons.Undo, contentDescription = "Undo", tint = colors.textPrimary)
+                val canUndo = editState.history.isNotEmpty()
+                val canRedo = editState.redoStack.isNotEmpty()
+                IconButton(onClick = onUndo, enabled = canUndo) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_editor_undo),
+                        contentDescription = "Undo",
+                        modifier = Modifier.size(24.dp),
+                        tint = if (canUndo) colors.textPrimary else colors.textPrimary.copy(alpha = 0.38f),
+                    )
                 }
-                IconButton(onClick = onRedo) {
-                    Icon(imageVector = ReelIcons.Redo, contentDescription = "Redo", tint = colors.textPrimary)
+                IconButton(onClick = onRedo, enabled = canRedo) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_editor_redo),
+                        contentDescription = "Redo",
+                        modifier = Modifier.size(24.dp),
+                        tint = if (canRedo) colors.textPrimary else colors.textPrimary.copy(alpha = 0.38f),
+                    )
                 }
             }
         }
@@ -886,6 +928,50 @@ private fun TimelineView(
                     .background(colors.gold),
             )
         }
+    }
+}
+
+@Composable
+private fun EditorToolButton(
+    iconRes: Int,
+    label: String,
+    contentDescription: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = ReelTheme.colors
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val baseColor = if (enabled) colors.textPrimary else colors.textPrimary.copy(alpha = 0.38f)
+    val contentColor = if (enabled && pressed) colors.accent else baseColor
+
+    Column(
+        modifier = Modifier
+            .width(64.dp)
+            .heightIn(min = 56.dp)
+            .clip(RoundedCornerShape(ReelTheme.radius.card))
+            .clickable(
+                interactionSource = interaction,
+                indication = LocalIndication.current,
+                enabled = enabled,
+                onClick = onClick,
+            )
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = contentDescription,
+            modifier = Modifier.size(24.dp),
+            tint = contentColor,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = label,
+            style = ReelTheme.type.label.copy(fontSize = 11.sp, fontWeight = FontWeight.Medium),
+            color = contentColor,
+        )
     }
 }
 
