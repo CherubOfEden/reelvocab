@@ -191,42 +191,75 @@ fun MediaEditorScreen(
                 val context = LocalContext.current
                 val player = remember(route.uri) { ExoPlayer.Builder(context).build() }
 
+                val clips = state.editState.clips
+                val totalDurationMs = state.editState.durationMs
+
                 // Single shared playhead state for both the top progress bar and the bottom frame timeline.
                 var playheadMs by remember(route.uri) { mutableStateOf(0L) }
-                var durationMs by remember(route.uri) { mutableStateOf(0L) }
                 var playing by remember(route.uri) { mutableStateOf(false) }
 
-                DisposableEffect(player, route.uri) {
-                    if (state.kind == VaultKind.Video || state.kind == VaultKind.Audio) {
-                        val parsedUri = when {
-                            route.uri.startsWith("content://") || route.uri.startsWith("file://") -> android.net.Uri.parse(route.uri)
-                            else -> android.net.Uri.parse("file://${route.uri}")
-                        }
-                        player.setMediaItem(MediaItem.fromUri(parsedUri))
-                        player.prepare()
-                        player.playWhenReady = false
-                        player.repeatMode = Player.REPEAT_MODE_OFF
+                val currentClips by rememberUpdatedState(clips)
+
+                // The player follows the edited timeline: one clipped media item per segment, so
+                // deleted gaps are skipped and cuts play back-to-back.
+                LaunchedEffect(player, clips, state.kind) {
+                    if (state.kind != VaultKind.Video && state.kind != VaultKind.Audio) return@LaunchedEffect
+                    if (clips.isEmpty()) return@LaunchedEffect
+                    val mediaUri = when {
+                        route.uri.startsWith("content://") || route.uri.startsWith("file://") -> android.net.Uri.parse(route.uri)
+                        else -> android.net.Uri.parse("file://${route.uri}")
                     }
+                    val items = clips.map { clip ->
+                        MediaItem.Builder()
+                            .setUri(mediaUri)
+                            .setClippingConfiguration(
+                                MediaItem.ClippingConfiguration.Builder()
+                                    .setStartPositionMs(clip.srcStartMs)
+                                    .setEndPositionMs(clip.srcEndMs)
+                                    .build(),
+                            )
+                            .build()
+                    }
+                    val total = clips.sumOf { it.durationMs }
+                    val target = playheadMs.coerceIn(0L, total)
+                    val (index, offset) = clipOffsetAt(clips, target)
+                    val wasPlaying = player.isPlaying
+                    player.setMediaItems(items, index, offset)
+                    player.prepare()
+                    player.playWhenReady = wasPlaying
+                    playheadMs = target
+                }
+
+                DisposableEffect(player) {
                     onDispose { player.release() }
                 }
 
-                LaunchedEffect(player) {
+                // Poll the timeline position from the segment playlist.
+                LaunchedEffect(player, state.kind) {
+                    if (state.kind != VaultKind.Video && state.kind != VaultKind.Audio) return@LaunchedEffect
                     while (true) {
-                        durationMs = player.duration.coerceAtLeast(0L)
+                        val cs = currentClips
                         playing = player.isPlaying
-                        if (player.isPlaying) {
-                            playheadMs = player.currentPosition.coerceAtLeast(0L)
+                        if (cs.isNotEmpty()) {
+                            val idx = player.currentMediaItemIndex.coerceIn(0, cs.lastIndex)
+                            val prefix = cs.take(idx).sumOf { it.durationMs }
+                            val total = cs.sumOf { it.durationMs }
+                            if (player.isPlaying) {
+                                playheadMs = (prefix + player.currentPosition).coerceIn(0L, total)
+                            }
                         }
                         delay(33L)
                     }
                 }
 
                 val onSeek: (Long) -> Unit = { ms ->
-                    val total = if (durationMs > 0L) durationMs else (state.editState.durationMs)
+                    val cs = clips
+                    val total = cs.sumOf { it.durationMs }
                     val clamped = ms.coerceIn(0L, total.coerceAtLeast(0L))
                     playheadMs = clamped
-                    if (state.kind == VaultKind.Video || state.kind == VaultKind.Audio) {
-                        player.seekTo(clamped)
+                    if ((state.kind == VaultKind.Video || state.kind == VaultKind.Audio) && cs.isNotEmpty()) {
+                        val (index, offset) = clipOffsetAt(cs, clamped)
+                        player.seekTo(index, offset)
                     }
                 }
                 val onPause: () -> Unit = {
@@ -236,12 +269,10 @@ fun MediaEditorScreen(
                     if (player.isPlaying) {
                         player.pause()
                     } else {
-                        val total = durationMs
-                        if (total > 0L && player.currentPosition >= total - 50L) {
-                            player.seekTo(0L)
-                            playheadMs = 0L
+                        if (totalDurationMs > 0L && playheadMs >= totalDurationMs - 50L) {
+                            onSeek(0L)
                         } else {
-                            player.seekTo(playheadMs)
+                            onSeek(playheadMs)
                         }
                         player.play()
                     }
@@ -266,7 +297,7 @@ fun MediaEditorScreen(
                                 onCropRectChange = viewModel::setCropRect,
                                 player = player,
                                 playheadMs = playheadMs,
-                                durationMs = durationMs,
+                                durationMs = totalDurationMs,
                                 playing = playing,
                                 onPlayPause = onPlayPause,
                                 onSeek = onSeek,
@@ -285,7 +316,7 @@ fun MediaEditorScreen(
                                 route = route,
                                 player = player,
                                 playheadMs = playheadMs,
-                                durationMs = durationMs,
+                                durationMs = totalDurationMs,
                                 playing = playing,
                                 onSeek = onSeek,
                                 onPause = onPause,
@@ -316,7 +347,7 @@ fun MediaEditorScreen(
                                 onCropRectChange = viewModel::setCropRect,
                                 player = player,
                                 playheadMs = playheadMs,
-                                durationMs = durationMs,
+                                durationMs = totalDurationMs,
                                 playing = playing,
                                 onPlayPause = onPlayPause,
                                 onSeek = onSeek,
@@ -335,7 +366,7 @@ fun MediaEditorScreen(
                                 route = route,
                                 player = player,
                                 playheadMs = playheadMs,
-                                durationMs = durationMs,
+                                durationMs = totalDurationMs,
                                 playing = playing,
                                 onSeek = onSeek,
                                 onPause = onPause,
@@ -1001,6 +1032,17 @@ private fun TimelineView(
     val currentTotal by rememberUpdatedState(effectiveDuration)
     val currentOnSeek by rememberUpdatedState(onSeek)
     val currentOnPause by rememberUpdatedState(onPause)
+    val currentFraction by rememberUpdatedState(fraction)
+    val currentContentWidthPx by rememberUpdatedState(contentWidthPx)
+    val currentClips by rememberUpdatedState(editState.clips)
+    val currentOnSelect by rememberUpdatedState(onSelectClip)
+
+    // Timeline prefix per clip, used to draw the selection highlight.
+    val clipPrefix = remember(editState.clips) {
+        LongArray(editState.clips.size + 1).also { arr ->
+            for (i in editState.clips.indices) arr[i + 1] = arr[i] + editState.clips[i].durationMs
+        }
+    }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -1075,6 +1117,7 @@ private fun TimelineView(
                         currentOnPause()
                         val startPlayhead = currentPlayhead
                         var accumulated = 0f
+                        var moved = false
                         while (true) {
                             val event = awaitPointerEvent()
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
@@ -1082,12 +1125,21 @@ private fun TimelineView(
                             val dx = change.positionChange().x
                             if (dx != 0f) {
                                 accumulated += dx
+                                if (kotlin.math.abs(accumulated) > viewConfiguration.touchSlop) moved = true
                                 // Dragging right moves earlier; dragging left moves later.
                                 val deltaMs = (accumulated / contentWidthPx * currentTotal.toFloat()).toLong()
                                 val newMs = (startPlayhead - deltaMs).coerceIn(0L, currentTotal)
                                 currentOnSeek(newMs)
                                 change.consume()
                             }
+                        }
+                        if (!moved) {
+                            // A tap (not a drag) selects the segment under the finger.
+                            val stripLeft = size.width / 2f - currentFraction * currentContentWidthPx
+                            val tappedMs = ((down.position.x - stripLeft) / currentContentWidthPx * currentTotal)
+                                .toLong()
+                                .coerceIn(0L, currentTotal)
+                            currentOnSelect(clipIndexAt(currentClips, tappedMs))
                         }
                     }
                 },
@@ -1120,6 +1172,38 @@ private fun TimelineView(
                 drawRect(color = colors.strokeSubtle, topLeft = Offset(left, 0f), size = Size(1f, cellH))
             }
 
+            // Highlight the currently selected segment.
+            val timelineTotal = editState.durationMs
+            if (timelineTotal > 0L && selectedClipIndex in editState.clips.indices) {
+                val startTl = clipPrefix[selectedClipIndex].toFloat() / timelineTotal
+                val endTl = clipPrefix[selectedClipIndex + 1].toFloat() / timelineTotal
+                val hlStart = stripLeft + startTl * contentWidthPx
+                val hlWidth = (endTl - startTl) * contentWidthPx
+                drawRect(
+                    color = colors.accent.copy(alpha = 0.22f),
+                    topLeft = Offset(hlStart, 0f),
+                    size = Size(hlWidth, cellH),
+                )
+                drawRect(
+                    color = colors.accent,
+                    topLeft = Offset(hlStart, 0f),
+                    size = Size(hlWidth, cellH),
+                    style = Stroke(width = 2.dp.toPx()),
+                )
+            }
+
+            // Cut marks at segment boundaries.
+            if (timelineTotal > 0L && editState.clips.size > 1) {
+                for (b in 1 until editState.clips.size) {
+                    val boundaryX = stripLeft + clipPrefix[b].toFloat() / timelineTotal * contentWidthPx
+                    drawRect(
+                        color = colors.textPrimary,
+                        topLeft = Offset(boundaryX - 1f, 0f),
+                        size = Size(2f, cellH),
+                    )
+                }
+            }
+
             // Fixed split line at the center of the container.
             drawRect(
                 color = colors.gold,
@@ -1129,6 +1213,22 @@ private fun TimelineView(
         }
     }
 }
+
+private fun clipOffsetAt(clips: List<Clip>, timelineMs: Long): Pair<Int, Long> {
+    if (clips.isEmpty()) return 0 to 0L
+    var accumulated = 0L
+    for ((index, clip) in clips.withIndex()) {
+        val end = accumulated + clip.durationMs
+        if (timelineMs < end || index == clips.lastIndex) {
+            return index to (timelineMs - accumulated).coerceIn(0L, clip.durationMs)
+        }
+        accumulated = end
+    }
+    return 0 to 0L
+}
+
+private fun clipIndexAt(clips: List<Clip>, timelineMs: Long): Int =
+    clipOffsetAt(clips, timelineMs).first
 
 private suspend fun decodePreview(context: Context, uri: String): Bitmap? =
     withContext(Dispatchers.IO) {
