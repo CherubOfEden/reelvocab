@@ -187,7 +187,7 @@ class MediaEditorViewModel @Inject constructor(
         _state.update { current ->
             val rect = when (crop) {
                 EditorCrop.Original -> CropRect.Full
-                EditorCrop.Free -> current.cropRect
+                EditorCrop.Free -> CropRect.Full
                 else -> centeredCropRect(
                     width = current.sourceWidth,
                     height = current.sourceHeight,

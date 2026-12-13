@@ -21,6 +21,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -71,6 +72,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -524,6 +527,8 @@ private fun EditorPreview(
             shape = shape,
             cropRect = cropRect,
             cropEnabled = cropEnabled,
+            sourceWidth = sourceWidth,
+            sourceHeight = sourceHeight,
             onCropRectChange = onCropRectChange,
             player = player,
             playheadMs = playheadMs,
@@ -570,10 +575,19 @@ private fun EditorPreview(
                     modifier = Modifier.size(40.dp),
                 )
                 if (cropEnabled) {
-                    CropOverlay(
-                        rect = cropRect,
-                        onRectChange = onCropRectChange,
-                    )
+                    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                        val contentSize = fitContentSize(sourceWidth, sourceHeight, maxWidth, maxHeight)
+                        Box(
+                            modifier = Modifier
+                                .size(contentSize.width, contentSize.height)
+                                .align(Alignment.Center),
+                        ) {
+                            CropOverlay(
+                                rect = cropRect,
+                                onRectChange = onCropRectChange,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -587,6 +601,8 @@ private fun VideoPreview(
     shape: RoundedCornerShape,
     cropRect: CropRect,
     cropEnabled: Boolean,
+    sourceWidth: Int,
+    sourceHeight: Int,
     onCropRectChange: (CropRect) -> Unit,
     player: ExoPlayer?,
     playheadMs: Long,
@@ -629,10 +645,20 @@ private fun VideoPreview(
                 modifier = Modifier.fillMaxSize(),
             )
             if (cropEnabled) {
-                CropOverlay(
-                    rect = cropRect,
-                    onRectChange = onCropRectChange,
-                )
+                // Constrain the crop overlay to the actual video content rect (ignore letterbox bars).
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val contentSize = fitContentSize(sourceWidth, sourceHeight, maxWidth, maxHeight)
+                    Box(
+                        modifier = Modifier
+                            .size(contentSize.width, contentSize.height)
+                            .align(Alignment.Center),
+                    ) {
+                        CropOverlay(
+                            rect = cropRect,
+                            onRectChange = onCropRectChange,
+                        )
+                    }
+                }
             }
         }
         PlaybackControls(
@@ -1229,6 +1255,18 @@ private fun clipOffsetAt(clips: List<Clip>, timelineMs: Long): Pair<Int, Long> {
 
 private fun clipIndexAt(clips: List<Clip>, timelineMs: Long): Int =
     clipOffsetAt(clips, timelineMs).first
+
+// Largest rect of the source's aspect ratio that fits inside the container (letterbox/pillarbox fit).
+private fun fitContentSize(srcW: Int, srcH: Int, maxW: Dp, maxH: Dp): DpSize {
+    if (srcW <= 0 || srcH <= 0 || maxW.value <= 0f || maxH.value <= 0f) return DpSize(maxW, maxH)
+    val srcAspect = srcW.toFloat() / srcH.toFloat()
+    val boxAspect = maxW.value / maxH.value
+    return if (srcAspect > boxAspect) {
+        DpSize(maxW, (maxW.value / srcAspect).dp)
+    } else {
+        DpSize((maxH.value * srcAspect).dp, maxH)
+    }
+}
 
 private suspend fun decodePreview(context: Context, uri: String): Bitmap? =
     withContext(Dispatchers.IO) {
