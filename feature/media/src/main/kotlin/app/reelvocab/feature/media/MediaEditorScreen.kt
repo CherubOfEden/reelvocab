@@ -421,21 +421,12 @@ private fun EditorControlsContent(
                 onSeek = onSeek,
                 onPause = onPause,
             )
-        }
 
-        if (state.kind != VaultKind.Audio) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
             ) {
-                Text(
-                    text = stringResource(R.string.media_editor_crop),
-                    style = ReelTheme.type.label,
-                    color = ReelTheme.colors.textSecondary,
-                    modifier = Modifier.padding(end = ReelTheme.spacing.m),
-                )
-                
                 // Split/Delete tool cells
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -456,6 +447,21 @@ private fun EditorControlsContent(
                         onClick = { viewModel.deleteSelected() },
                     )
                 }
+            }
+        }
+
+        if (state.kind != VaultKind.Audio) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
+            ) {
+                Text(
+                    text = stringResource(R.string.media_editor_crop),
+                    style = ReelTheme.type.label,
+                    color = ReelTheme.colors.textSecondary,
+                    modifier = Modifier.padding(end = ReelTheme.spacing.m),
+                )
             }
             Row(
                 modifier = Modifier
