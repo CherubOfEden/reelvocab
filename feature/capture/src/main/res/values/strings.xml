@@ -44,6 +44,7 @@
     <string name="capture_mode_quick_words">Quick Words</string>
     <string name="capture_mode_video">Video</string>
     <string name="capture_mode_audio">Audio</string>
+    <string name="capture_sleep">Sleep</string>
     <string name="capture_settings">⚙ Capture settings</string>
     <string name="capture_smart_hint">Drag across words to select a phrase, then release.</string>
     <string name="capture_smart_ok">OK</string>

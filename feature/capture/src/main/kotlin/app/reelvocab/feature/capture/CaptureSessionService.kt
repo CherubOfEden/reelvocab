@@ -39,6 +39,9 @@ import app.reelvocab.core.domain.model.MediaVaultRepository
 import app.reelvocab.core.domain.model.VaultItem
 import app.reelvocab.core.domain.model.VaultKind
 import app.reelvocab.core.common.DiagLog
+import app.reelvocab.core.data.bubble.BubbleState
+import app.reelvocab.core.data.bubble.BubbleStateManager
+import app.reelvocab.core.data.bubble.BubbleSettings
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
 import java.io.FileOutputStream
@@ -86,6 +89,9 @@ class CaptureSessionService : Service() {
 
     @Inject lateinit var vault: MediaVaultRepository
 
+    private val stateManager = BubbleStateManager()
+    private var idleTimerJob: kotlinx.coroutines.Job? = null
+    
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var windowManager: WindowManager
     private var pill: View? = null
@@ -104,8 +110,32 @@ class CaptureSessionService : Service() {
         wakeLock?.acquire(10 * 60 * 1000L /* 10 minutes */)
     }
 
-    private fun releaseWakeLock() {
-        wakeLock?.takeIf { it.isHeld }?.release()
+    private fun startIdleTimer() {
+        idleTimerJob?.cancel()
+        val settings = CapturePreferences.bubbleSettings(this)
+        if (settings.autoSleepSeconds > 0) {
+            idleTimerJob = scope.launch {
+                delay(settings.autoSleepSeconds * 1000L)
+                transitionToSleeping()
+            }
+        }
+    }
+
+    private fun transitionToSleeping() {
+        if (stateManager.state == BubbleState.Awake) {
+            stateManager.transitionToSleeping()
+            val settings = CapturePreferences.bubbleSettings(this)
+            pill?.animate()?.alpha(settings.sleepOpacity)?.setDuration(200)?.start()
+            removeModeMenu()
+        }
+    }
+
+    private fun transitionToAwake() {
+        if (stateManager.state == BubbleState.Sleeping) {
+            stateManager.transitionToAwake()
+            pill?.animate()?.alpha(1.0f)?.setDuration(200)?.start()
+            startIdleTimer()
+        }
     }
 
     private fun setGhostMode(enabled: Boolean) {
@@ -365,15 +395,17 @@ class CaptureSessionService : Service() {
             object : GestureDetector.SimpleOnGestureListener() {
                 override fun onDown(e: MotionEvent): Boolean = true
                 override fun onSingleTapUp(e: MotionEvent): Boolean {
-                    if (ghosting) {
-                        // Single tap does nothing while recording per requirements
-                        return true
-                    }
+                    if (stateManager.state == BubbleState.Sleeping) return true
+                    if (ghosting) return true
                     onPillTapped()
                     return true
                 }
 
                 override fun onDoubleTap(e: MotionEvent): Boolean {
+                    if (stateManager.state == BubbleState.Sleeping) {
+                        transitionToAwake()
+                        return true
+                    }
                     if (ghosting) {
                         // Double tap pauses recording
                         val viber = getSystemService(android.os.Vibrator::class.java)
@@ -404,12 +436,16 @@ class CaptureSessionService : Service() {
 
         view.setOnTouchListener { v, event ->
             gestures.onTouchEvent(event)
-            if (ghosting && event.actionMasked == MotionEvent.ACTION_DOWN) {
-                // Return false or let through if outside active interaction or non-focusable
+            if (ghosting || stateManager.state == BubbleState.Sleeping) {
+                if (stateManager.state == BubbleState.Sleeping && event.actionMasked == MotionEvent.ACTION_DOWN) {
+                    // Let gestures (double tap) process
+                } else if (stateManager.state == BubbleState.Sleeping) {
+                    return@setOnTouchListener false
+                }
             }
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    if (ghosting) return@setOnTouchListener false // Touch-through dead zone
+                    if (ghosting || stateManager.state == BubbleState.Sleeping) return@setOnTouchListener false
                     startX = params.x
                     startY = params.y
                     downX = event.rawX
@@ -419,7 +455,7 @@ class CaptureSessionService : Service() {
                 }
 
                 MotionEvent.ACTION_MOVE -> {
-                    if (ghosting) return@setOnTouchListener false
+                    if (ghosting || stateManager.state == BubbleState.Sleeping) return@setOnTouchListener false
                     val dx = event.rawX - downX
                     val dy = event.rawY - downY
                     if (!dragging && (abs(dx) > slop || abs(dy) > slop)) dragging = true
@@ -746,6 +782,7 @@ class CaptureSessionService : Service() {
         }
         item(getString(R.string.capture_mode_video)) { openRecorder(CaptureActivity.MODE_VIDEO) }
         item(getString(R.string.capture_mode_audio)) { openRecorder(CaptureActivity.MODE_AUDIO) }
+        item(getString(R.string.capture_sleep)) { transitionToSleeping() }
         item(getString(R.string.capture_settings)) { openCaptureSettings() }
 
         val bounds = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
