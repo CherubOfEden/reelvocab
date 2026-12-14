@@ -13,12 +13,14 @@ data class BubbleSettings(
     val watermarkLines: Int = 1,
     val watermarkLayoutMode: String = "stacked", // "stacked" or "linear"
     val watermarkTextAlign: String = "center", // "left", "center", "right"
+    val watermarkImageUri: String = "",
+    val watermarkImageSize: Float = 48f,
 ) {
     fun validated(): BubbleSettings = copy(
         sleepOpacity = sleepOpacity.coerceIn(0f, 0.3f),
         autoSleepSeconds = if (autoSleepSeconds in listOf(0, 5, 10, 30)) autoSleepSeconds else 0,
         recordingOpacity = recordingOpacity.coerceIn(0f, 1f),
-        watermarkMode = if (watermarkMode in listOf("icon", "text")) watermarkMode else "icon",
+        watermarkMode = if (watermarkMode in listOf("icon", "text", "image")) watermarkMode else "icon",
         watermarkText = if (watermarkText.length <= 100) watermarkText else watermarkText.take(100),
         bubbleTap = if (bubbleTap in listOf("menu", "default")) bubbleTap else "menu",
         defaultMode = if (defaultMode in listOf("smart_copy", "smart_ok", "guided_lines", "quick_words", "video", "audio")) defaultMode else "smart_copy",
@@ -26,6 +28,7 @@ data class BubbleSettings(
         bubbleBorderSize = bubbleBorderSize.coerceIn(0f, 5f),
         watermarkLines = watermarkLines.coerceIn(1, 5),
         watermarkLayoutMode = if (watermarkLayoutMode in listOf("stacked", "linear")) watermarkLayoutMode else "stacked",
-        watermarkTextAlign = if (watermarkTextAlign in listOf("left", "center", "right")) watermarkTextAlign else "center"
+        watermarkTextAlign = if (watermarkTextAlign in listOf("left", "center", "right")) watermarkTextAlign else "center",
+        watermarkImageSize = watermarkImageSize.coerceIn(24f, 96f)
     )
 }
