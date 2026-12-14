@@ -178,6 +178,7 @@ object CapturePreferences {
     private const val KEY_BUBBLE_BORDER_SIZE = "bubble_border_size"
     private const val KEY_BUBBLE_WATERMARK_LINES = "bubble_watermark_lines"
     private const val KEY_BUBBLE_WATERMARK_LAYOUT_MODE = "bubble_watermark_layout_mode"
+    private const val KEY_BUBBLE_WATERMARK_ALIGN = "bubble_watermark_align"
     private const val KEY_BUBBLE_TAP = "bubble_tap"
     private const val KEY_BUBBLE_DEFAULT_MODE = "bubble_default_mode"
 
@@ -195,6 +196,7 @@ object CapturePreferences {
             bubbleBorderSize = prefs.getFloat(KEY_BUBBLE_BORDER_SIZE, 1.5f),
             watermarkLines = prefs.getInt(KEY_BUBBLE_WATERMARK_LINES, 1),
             watermarkLayoutMode = prefs.getString(KEY_BUBBLE_WATERMARK_LAYOUT_MODE, "stacked") ?: "stacked",
+            watermarkTextAlign = prefs.getString(KEY_BUBBLE_WATERMARK_ALIGN, "center") ?: "center",
         ).validated()
     }
 
@@ -213,6 +215,7 @@ object CapturePreferences {
             .putFloat(KEY_BUBBLE_BORDER_SIZE, valid.bubbleBorderSize)
             .putInt(KEY_BUBBLE_WATERMARK_LINES, valid.watermarkLines)
             .putString(KEY_BUBBLE_WATERMARK_LAYOUT_MODE, valid.watermarkLayoutMode)
+            .putString(KEY_BUBBLE_WATERMARK_ALIGN, valid.watermarkTextAlign)
             .apply()
     }
 

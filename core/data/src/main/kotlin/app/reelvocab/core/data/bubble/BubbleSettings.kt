@@ -12,6 +12,7 @@ data class BubbleSettings(
     val bubbleBorderSize: Float = 1.5f,
     val watermarkLines: Int = 1,
     val watermarkLayoutMode: String = "stacked", // "stacked" or "linear"
+    val watermarkTextAlign: String = "center", // "left", "center", "right"
 ) {
     fun validated(): BubbleSettings = copy(
         sleepOpacity = sleepOpacity.coerceIn(0f, 0.3f),
@@ -24,6 +25,7 @@ data class BubbleSettings(
         watermarkFontSize = watermarkFontSize.coerceIn(8f, 24f),
         bubbleBorderSize = bubbleBorderSize.coerceIn(0f, 5f),
         watermarkLines = watermarkLines.coerceIn(1, 5),
-        watermarkLayoutMode = if (watermarkLayoutMode in listOf("stacked", "linear")) watermarkLayoutMode else "stacked"
+        watermarkLayoutMode = if (watermarkLayoutMode in listOf("stacked", "linear")) watermarkLayoutMode else "stacked",
+        watermarkTextAlign = if (watermarkTextAlign in listOf("left", "center", "right")) watermarkTextAlign else "center"
     )
 }

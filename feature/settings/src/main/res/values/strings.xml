@@ -87,6 +87,10 @@
     <string name="settings_bubble_border_size_label">Circle border size</string>
     <string name="settings_bubble_layout_mode_label">Watermark layout</string>
     <string name="settings_bubble_lines_label">Max lines (linear mode)</string>
+    <string name="settings_bubble_text_align_label">Text alignment</string>
+    <string name="settings_bubble_text_align_left">Left</string>
+    <string name="settings_bubble_text_align_center">Center</string>
+    <string name="settings_bubble_text_align_right">Right</string>
     <string name="settings_bubble_tap_label">Bubble tap behavior</string>
     <string name="settings_bubble_tap_menu">Open menu</string>
     <string name="settings_bubble_tap_default">Start default mode</string>

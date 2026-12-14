@@ -230,6 +230,13 @@ class CaptureSessionService : Service() {
             textView.visibility = View.VISIBLE
             textView.textSize = settings.watermarkFontSize
             
+            // Set text alignment
+            textView.gravity = when (settings.watermarkTextAlign) {
+                "left" -> Gravity.START
+                "right" -> Gravity.END
+                else -> Gravity.CENTER
+            }
+            
             val rawText = settings.watermarkText
             val displayText = balanceTextIntoLines(rawText, settings.watermarkLines)
             textView.text = displayText

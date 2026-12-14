@@ -131,6 +131,7 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
     var showBorderSizeDialog by remember { mutableStateOf(false) }
     var showLayoutModeDialog by remember { mutableStateOf(false) }
     var showLinesDialog by remember { mutableStateOf(false) }
+    var showTextAlignDialog by remember { mutableStateOf(false) }
     var showBubbleTapDialog by remember { mutableStateOf(false) }
     var showDefaultModeDialog by remember { mutableStateOf(false) }
 
@@ -394,6 +395,19 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                 )
             }
         }
+        if (bubbleSettings.watermarkMode == "text") {
+            item {
+                SettingsRow(
+                    label = stringResource(R.string.settings_bubble_text_align_label),
+                    value = when (bubbleSettings.watermarkTextAlign) {
+                        "left" -> stringResource(R.string.settings_bubble_text_align_left)
+                        "right" -> stringResource(R.string.settings_bubble_text_align_right)
+                        else -> stringResource(R.string.settings_bubble_text_align_center)
+                    },
+                    onClick = { onBubbleSettingsChange?.let { showTextAlignDialog = true } },
+                )
+            }
+        }
         item {
             SettingsRow(
                 label = stringResource(R.string.settings_bubble_tap_label),
@@ -642,6 +656,28 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
         )
     }
 
+    if (showFontSizeDialog && onBubbleSettingsChange != null) {
+        FontSizeDialog(
+            selected = bubbleSettings.watermarkFontSize,
+            onSelect = { value ->
+                onBubbleSettingsChange(bubbleSettings.copy(watermarkFontSize = value))
+                showFontSizeDialog = false
+            },
+            onDismiss = { showFontSizeDialog = false },
+        )
+    }
+
+    if (showBorderSizeDialog && onBubbleSettingsChange != null) {
+        BorderSizeDialog(
+            selected = bubbleSettings.bubbleBorderSize,
+            onSelect = { value ->
+                onBubbleSettingsChange(bubbleSettings.copy(bubbleBorderSize = value))
+                showBorderSizeDialog = false
+            },
+            onDismiss = { showBorderSizeDialog = false },
+        )
+    }
+
     if (showWatermarkDialog && onBubbleSettingsChange != null) {
         WatermarkDialog(
             mode = bubbleSettings.watermarkMode,
@@ -673,6 +709,17 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                 showLinesDialog = false
             },
             onDismiss = { showLinesDialog = false },
+        )
+    }
+
+    if (showTextAlignDialog && onBubbleSettingsChange != null) {
+        TextAlignDialog(
+            selected = bubbleSettings.watermarkTextAlign,
+            onSelect = { value ->
+                onBubbleSettingsChange(bubbleSettings.copy(watermarkTextAlign = value))
+                showTextAlignDialog = false
+            },
+            onDismiss = { showTextAlignDialog = false },
         )
     }
 
@@ -1473,6 +1520,54 @@ private fun LinesDialog(
                         )
                         Text(
                             text = "$value ${if (value == 1) "line" else "lines"}",
+                            style = ReelTheme.type.bodyL,
+                            color = colors.textPrimary,
+                            modifier = Modifier.padding(start = ReelTheme.spacing.s),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.settings_close), color = colors.textSecondary)
+            }
+        },
+    )
+}
+
+@Composable
+private fun TextAlignDialog(
+    selected: String,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = ReelTheme.colors
+    val options = listOf("left" to stringResource(R.string.settings_bubble_text_align_left), "center" to stringResource(R.string.settings_bubble_text_align_center), "right" to stringResource(R.string.settings_bubble_text_align_right))
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.elevated,
+        titleContentColor = colors.textPrimary,
+        textContentColor = colors.textSecondary,
+        title = { Text(text = stringResource(R.string.settings_bubble_text_align_label), style = ReelTheme.type.titleM) },
+        text = {
+            Column {
+                options.forEach { (value, label) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelect(value) }
+                            .padding(vertical = ReelTheme.spacing.s),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = value == selected,
+                            onClick = null,
+                            colors = RadioButtonDefaults.colors(selectedColor = colors.accent),
+                        )
+                        Text(
+                            text = label,
                             style = ReelTheme.type.bodyL,
                             color = colors.textPrimary,
                             modifier = Modifier.padding(start = ReelTheme.spacing.s),
