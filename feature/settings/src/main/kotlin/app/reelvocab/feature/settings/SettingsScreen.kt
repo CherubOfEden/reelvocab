@@ -1303,7 +1303,26 @@ private fun WatermarkDialog(
                         color = colors.textPrimary,
                         modifier = Modifier.padding(start = ReelTheme.spacing.s),
                     )
-                 }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { currentMode = "image" }
+                        .padding(vertical = ReelTheme.spacing.s),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(
+                        selected = currentMode == "image",
+                        onClick = null,
+                        colors = RadioButtonDefaults.colors(selectedColor = colors.accent),
+                    )
+                    Text(
+                        text = "Custom image",
+                        style = ReelTheme.type.bodyL,
+                        color = colors.textPrimary,
+                        modifier = Modifier.padding(start = ReelTheme.spacing.s),
+                    )
+                }
                 if (currentMode == "text") {
                     OutlinedTextField(
                         value = currentText,

@@ -80,6 +80,7 @@
     <string name="settings_bubble_recording_opacity_label">Recording opacity</string>
     <string name="settings_bubble_watermark_label">Bubble watermark</string>
     <string name="settings_bubble_watermark_icon">Bubble icon</string>
+    <string name="settings_bubble_watermark_image">Custom image</string>
     <string name="settings_bubble_watermark_stacked">Stacked (circle)</string>
     <string name="settings_bubble_watermark_linear">Linear (lines)</string>
     <string name="settings_bubble_watermark_help">In full-screen recording the watermark appears faintly in the video.</string>
