@@ -1130,7 +1130,7 @@ private fun BorderSizeDialog(
         text = {
             Column {
                 Text(
-                    text = if (currentSize == 0f) "Off" else "${String.format("%.1f", currentSize)}dp",
+                    text = if (currentSize == 0f) "Off" else "${String.format(Locale.US, "%.1f", currentSize)}dp",
                     style = ReelTheme.type.bodyL,
                     color = colors.textPrimary,
                     modifier = Modifier.align(Alignment.CenterHorizontally)
