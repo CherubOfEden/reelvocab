@@ -1,5 +1,10 @@
 package app.reelvocab.feature.capture
 
+import android.app.PendingIntent
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 
@@ -17,6 +22,23 @@ class BubbleTileService : TileService() {
         updateTileState()
     }
 
+    override fun onClick() {
+        super.onClick()
+        try {
+            if (CaptureSessionService.isRunning) {
+                // Same "Bubble off" action as the B3 drag-to-cancel drop.
+                CaptureSessionService.turnOff(this)
+            } else if (Settings.canDrawOverlays(this)) {
+                CaptureSessionService.startPill(this)
+            } else {
+                openAppForOverlayPermission()
+            }
+        } catch (_: Throwable) {
+            // Never let the tile crash.
+        }
+        updateTileState()
+    }
+
     private fun updateTileState() {
         val tile = qsTile ?: return
         try {
@@ -29,6 +51,35 @@ class BubbleTileService : TileService() {
             tile.updateTile()
         } catch (_: Throwable) {
             // Tile can be updating while the process restarts; ignore.
+        }
+    }
+
+    private fun openAppForOverlayPermission() {
+        val launch = packageManager.getLaunchIntentForPackage(packageName)
+        if (launch == null) {
+            // Fallback: open the overlay-permission page for this app.
+            runCatching {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName"),
+                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+            return
+        }
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val pending = PendingIntent.getActivity(
+                this,
+                0,
+                launch,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            startActivityAndCollapse(pending)
+        } else {
+            @Suppress("DEPRECATION")
+            startActivityAndCollapse(launch)
         }
     }
 }

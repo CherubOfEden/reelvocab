@@ -1579,6 +1579,25 @@ class CaptureSessionService : Service() {
             )
         }
 
+        /**
+         * Turns the bubble off exactly like the B3 drag-to-cancel drop: releases the
+         * session with [app.reelvocab.feature.capture.session.ReleaseReason.BubbleOff]
+         * and stops the service. Used by the Quick Settings tile.
+         */
+        fun turnOff(context: Context) {
+            val instance = activeInstance
+            if (instance != null) {
+                instance.handler.post { instance.turnBubbleOff() }
+                return
+            }
+            runCatching {
+                context.startService(
+                    Intent(context, CaptureSessionService::class.java)
+                        .setAction(ACTION_STOP),
+                )
+            }
+        }
+
         fun wordConsentFinished(context: Context) {
             activeInstance?.handler?.post {
                 activeInstance?.wordConsentInFlight = false
