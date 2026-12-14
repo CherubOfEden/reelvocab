@@ -72,6 +72,17 @@
             android:excludeFromRecents="true"
             android:theme="@style/Theme.ReelVocab.Capture"
             android:windowSoftInputMode="adjustResize" />
+
+        <!-- Transparent activity launched from the QS tile to toggle the bubble.
+             The empty taskAffinity avoids bringing the user's foreground app (YouTube, Netflix)
+             to the front, which would otherwise trigger PiP mode. -->
+        <activity
+            android:name=".TileToggleActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
     </application>
 
 </manifest>
