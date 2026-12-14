@@ -82,6 +82,15 @@
             android:taskAffinity=""
             android:launchMode="singleInstance"
             android:exported="true" />
+
+        <activity
+            android:name=".QuickDictionaryActivity"
+            android:theme="@style/Theme.Transparent"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity="app.reelvocab.dictionary"
+            android:launchMode="singleInstance"
+            android:exported="true" />
     </application>
 
 </manifest>

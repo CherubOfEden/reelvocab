@@ -936,6 +936,14 @@ class CaptureSessionService : Service() {
             ?.let { intent -> runCatching { startActivity(intent) } }
     }
 
+    private fun openQuickDictionary() {
+        val intent = Intent(this, QuickDictionaryActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+        }
+        CaptureLaunch.logLaunch("QuickDictionaryActivity", this)
+        startActivity(intent)
+    }
+
     private fun showModeMenu() {
         removeModeMenu(animate = false)
         if (!Settings.canDrawOverlays(this)) return
@@ -992,6 +1000,7 @@ class CaptureSessionService : Service() {
         item(getString(R.string.capture_mode_video)) { openRecorder(CaptureActivity.MODE_VIDEO) }
         item(getString(R.string.capture_mode_audio)) { openRecorder(CaptureActivity.MODE_AUDIO) }
         item(getString(R.string.capture_sleep)) { transitionToSleeping() }
+        item(getString(R.string.capture_dictionary)) { openQuickDictionary() }
         item(getString(R.string.capture_settings)) { openCaptureSettings() }
 
         val bounds = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
