@@ -8,6 +8,8 @@ data class BubbleSettings(
     val watermarkText: String = "",
     val bubbleTap: String = "menu",
     val defaultMode: String = "smart_copy",
+    val watermarkFontSize: Float = 12f,
+    val bubbleBorderSize: Float = 1.5f,
 ) {
     fun validated(): BubbleSettings = copy(
         sleepOpacity = sleepOpacity.coerceIn(0f, 0.3f),
@@ -16,6 +18,8 @@ data class BubbleSettings(
         watermarkMode = if (watermarkMode in listOf("icon", "text")) watermarkMode else "icon",
         watermarkText = if (watermarkText.length <= 12) watermarkText else watermarkText.take(12),
         bubbleTap = if (bubbleTap in listOf("menu", "default")) bubbleTap else "menu",
-        defaultMode = if (defaultMode in listOf("smart_copy", "smart_ok", "guided_lines", "quick_words", "video", "audio")) defaultMode else "smart_copy"
+        defaultMode = if (defaultMode in listOf("smart_copy", "smart_ok", "guided_lines", "quick_words", "video", "audio")) defaultMode else "smart_copy",
+        watermarkFontSize = watermarkFontSize.coerceIn(8f, 24f),
+        bubbleBorderSize = bubbleBorderSize.coerceIn(0f, 5f)
     )
 }

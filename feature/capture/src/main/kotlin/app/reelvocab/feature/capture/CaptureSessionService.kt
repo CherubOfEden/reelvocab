@@ -204,17 +204,51 @@ class CaptureSessionService : Service() {
         
         val iconView = view.findViewById<android.widget.ImageView>(R.id.bubble_icon)
         val textView = view.findViewById<android.widget.TextView>(R.id.bubble_text)
+        val density = resources.displayMetrics.density
+        val defaultSize = (PILL_SIZE_DP * density).toInt()
+        val params = view.layoutParams as WindowManager.LayoutParams
         
         if (enabled && settings.watermarkMode == "text") {
             iconView.visibility = View.GONE
             textView.visibility = View.VISIBLE
             textView.text = settings.watermarkText
+            textView.textSize = settings.watermarkFontSize
+            
+            // Measure text and size dynamically to avoid touching edges
+            val paint = textView.paint
+            paint.textSize = settings.watermarkFontSize * density
+            val textWidth = paint.measureText(settings.watermarkText)
+            val desiredWidth = (textWidth + 28 * density).toInt().coerceAtLeast(defaultSize)
+            
+            params.width = desiredWidth
+            params.height = defaultSize
+            
+            (view.background as? GradientDrawable)?.apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = defaultSize / 2f
+                if (settings.bubbleBorderSize > 0f) {
+                    setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), ReelDarkColors.accent.toArgb())
+                } else {
+                    setStroke(0, android.graphics.Color.TRANSPARENT)
+                }
+            }
         } else {
             iconView.visibility = View.VISIBLE
             textView.visibility = View.GONE
+            
+            params.width = defaultSize
+            params.height = defaultSize
+            
+            (view.background as? GradientDrawable)?.apply {
+                shape = GradientDrawable.OVAL
+                if (settings.bubbleBorderSize > 0f) {
+                    setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), ReelDarkColors.accent.toArgb())
+                } else {
+                    setStroke(0, android.graphics.Color.TRANSPARENT)
+                }
+            }
         }
         
-        val params = view.layoutParams as WindowManager.LayoutParams
         if (enabled) {
             params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
         } else {
@@ -417,11 +451,16 @@ class CaptureSessionService : Service() {
         val size = (PILL_SIZE_DP * density).roundToInt()
         val margin = (PILL_MARGIN_DP * density).roundToInt()
 
+        val settings = CapturePreferences.bubbleSettings(this)
         val pillFrame = FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(ReelDarkColors.base.toArgb())
-                setStroke((1.5f * density).roundToInt().coerceAtLeast(1), ReelDarkColors.accent.toArgb())
+                if (settings.bubbleBorderSize > 0f) {
+                    setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), ReelDarkColors.accent.toArgb())
+                } else {
+                    setStroke(0, android.graphics.Color.TRANSPARENT)
+                }
             }
             elevation = 10f * density
             contentDescription = getString(R.string.capture_pill_description)

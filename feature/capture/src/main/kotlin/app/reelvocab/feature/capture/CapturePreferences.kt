@@ -174,6 +174,8 @@ object CapturePreferences {
     private const val KEY_BUBBLE_RECORDING_OPACITY = "bubble_recording_opacity"
     private const val KEY_BUBBLE_WATERMARK_MODE = "bubble_watermark_mode"
     private const val KEY_BUBBLE_WATERMARK_TEXT = "bubble_watermark_text"
+    private const val KEY_BUBBLE_WATERMARK_FONT_SIZE = "bubble_watermark_font_size"
+    private const val KEY_BUBBLE_BORDER_SIZE = "bubble_border_size"
     private const val KEY_BUBBLE_TAP = "bubble_tap"
     private const val KEY_BUBBLE_DEFAULT_MODE = "bubble_default_mode"
 
@@ -187,6 +189,8 @@ object CapturePreferences {
             watermarkText = prefs.getString(KEY_BUBBLE_WATERMARK_TEXT, "") ?: "",
             bubbleTap = prefs.getString(KEY_BUBBLE_TAP, "menu") ?: "menu",
             defaultMode = prefs.getString(KEY_BUBBLE_DEFAULT_MODE, "smart_copy") ?: "smart_copy",
+            watermarkFontSize = prefs.getFloat(KEY_BUBBLE_WATERMARK_FONT_SIZE, 12f),
+            bubbleBorderSize = prefs.getFloat(KEY_BUBBLE_BORDER_SIZE, 1.5f),
         ).validated()
     }
 
@@ -201,6 +205,8 @@ object CapturePreferences {
             .putString(KEY_BUBBLE_WATERMARK_TEXT, valid.watermarkText)
             .putString(KEY_BUBBLE_TAP, valid.bubbleTap)
             .putString(KEY_BUBBLE_DEFAULT_MODE, valid.defaultMode)
+            .putFloat(KEY_BUBBLE_WATERMARK_FONT_SIZE, valid.watermarkFontSize)
+            .putFloat(KEY_BUBBLE_BORDER_SIZE, valid.bubbleBorderSize)
             .apply()
     }
 

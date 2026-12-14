@@ -127,6 +127,8 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
     var showAutoSleepDialog by remember { mutableStateOf(false) }
     var showRecordingOpacityDialog by remember { mutableStateOf(false) }
     var showWatermarkDialog by remember { mutableStateOf(false) }
+    var showFontSizeDialog by remember { mutableStateOf(false) }
+    var showBorderSizeDialog by remember { mutableStateOf(false) }
     var showBubbleTapDialog by remember { mutableStateOf(false) }
     var showDefaultModeDialog by remember { mutableStateOf(false) }
 
@@ -353,6 +355,22 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                     color = ReelTheme.colors.textSecondary,
                 )
             }
+        }
+        if (bubbleSettings.watermarkMode == "text") {
+            item {
+                SettingsRow(
+                    label = stringResource(R.string.settings_bubble_font_size_label),
+                    value = "${bubbleSettings.watermarkFontSize.toInt()}sp",
+                    onClick = { onBubbleSettingsChange?.let { showFontSizeDialog = true } },
+                )
+            }
+        }
+        item {
+            SettingsRow(
+                label = stringResource(R.string.settings_bubble_border_size_label),
+                value = if (bubbleSettings.bubbleBorderSize == 0f) "Off" else "${bubbleSettings.bubbleBorderSize}dp",
+                onClick = { onBubbleSettingsChange?.let { showBorderSizeDialog = true } },
+            )
         }
         item {
             SettingsRow(
@@ -1041,6 +1059,92 @@ private fun RecordingOpacityDialog(
         },
         confirmButton = {
             TextButton(onClick = { onSelect(currentPercent / 100f) }) {
+                Text(text = stringResource(R.string.settings_time_save), color = colors.accent)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.settings_time_cancel), color = colors.textSecondary)
+            }
+        },
+    )
+}
+
+@Composable
+private fun FontSizeDialog(
+    selected: Float,
+    onSelect: (Float) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = ReelTheme.colors
+    var currentSize by remember { mutableFloatStateOf(selected) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.elevated,
+        titleContentColor = colors.textPrimary,
+        textContentColor = colors.textSecondary,
+        title = { Text(text = stringResource(R.string.settings_bubble_font_size_label), style = ReelTheme.type.titleM) },
+        text = {
+            Column {
+                Text(
+                    text = "${currentSize.roundToInt()}sp",
+                    style = ReelTheme.type.bodyL,
+                    color = colors.textPrimary,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                )
+                Slider(
+                    value = currentSize,
+                    onValueChange = { currentSize = it.roundToInt().toFloat() },
+                    valueRange = 8f..24f,
+                    steps = 15,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSelect(currentSize) }) {
+                Text(text = stringResource(R.string.settings_time_save), color = colors.accent)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.settings_time_cancel), color = colors.textSecondary)
+            }
+        },
+    )
+}
+
+@Composable
+private fun BorderSizeDialog(
+    selected: Float,
+    onSelect: (Float) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = ReelTheme.colors
+    var currentSize by remember { mutableFloatStateOf(selected) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.elevated,
+        titleContentColor = colors.textPrimary,
+        textContentColor = colors.textSecondary,
+        title = { Text(text = stringResource(R.string.settings_bubble_border_size_label), style = ReelTheme.type.titleM) },
+        text = {
+            Column {
+                Text(
+                    text = if (currentSize == 0f) "Off" else "${String.format("%.1f", currentSize)}dp",
+                    style = ReelTheme.type.bodyL,
+                    color = colors.textPrimary,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                )
+                Slider(
+                    value = currentSize,
+                    onValueChange = { currentSize = (it * 2).roundToInt() / 2f },
+                    valueRange = 0f..5f,
+                    steps = 9,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSelect(currentSize) }) {
                 Text(text = stringResource(R.string.settings_time_save), color = colors.accent)
             }
         },
