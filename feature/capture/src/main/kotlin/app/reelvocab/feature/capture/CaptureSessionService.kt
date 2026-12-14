@@ -235,6 +235,7 @@ class CaptureSessionService : Service() {
         activeInstance = this
         windowManager = getSystemService(WindowManager::class.java)
         setRunning(true)
+        BubbleTileService.refreshTile(this)
         createChannel()
         CapturePreferences.registerBubbleListener(this, bubblePrefsListener)
     }
@@ -341,6 +342,7 @@ class CaptureSessionService : Service() {
         removeModeMenu(animate = false)
         scope.cancel()
         setRunning(false)
+        BubbleTileService.refreshTile(this)
         super.onDestroy()
     }
 
@@ -1445,6 +1447,7 @@ class CaptureSessionService : Service() {
         removePill()
         removeModeMenu(animate = false)
         setRunning(false)
+        BubbleTileService.refreshTile(this)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }

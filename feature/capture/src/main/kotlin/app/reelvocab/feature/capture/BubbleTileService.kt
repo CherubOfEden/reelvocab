@@ -1,6 +1,8 @@
 package app.reelvocab.feature.capture
 
 import android.app.PendingIntent
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -80,6 +82,21 @@ class BubbleTileService : TileService() {
         } else {
             @Suppress("DEPRECATION")
             startActivityAndCollapse(launch)
+        }
+    }
+
+    companion object {
+        /**
+         * Forces the system to re-read this tile's state immediately. Safe to call from
+         * anywhere in the app; failures (e.g. tile not installed yet) are ignored.
+         */
+        fun refreshTile(context: Context) {
+            runCatching {
+                requestListeningState(
+                    context,
+                    ComponentName(context, BubbleTileService::class.java),
+                )
+            }
         }
     }
 }
