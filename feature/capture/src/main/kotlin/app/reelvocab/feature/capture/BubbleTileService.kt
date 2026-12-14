@@ -30,9 +30,14 @@ class BubbleTileService : TileService() {
 
     override fun onClick() {
         // Launch the ghost activity via startActivityAndCollapse to collapse the QS panel.
-        // The transparent, zero-dimension ghost activity ensures no PiP is triggered.
+        // FLAG_ACTIVITY_NO_USER_ACTION prevents foreground video apps (like YouTube/Netflix)
+        // from entering PiP mode when the QS tile is tapped.
         val intent = Intent(this, TileGhostActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_NO_ANIMATION or
+                    Intent.FLAG_ACTIVITY_NO_USER_ACTION,
+            )
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             val pendingIntent = PendingIntent.getActivity(
