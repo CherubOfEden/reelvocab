@@ -42,6 +42,7 @@ import app.reelvocab.core.designsystem.component.ReelScreenHeader
 import app.reelvocab.core.designsystem.component.ReelSectionLabel
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -902,7 +903,7 @@ private fun SleepOpacityDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = ReelTheme.colors
-    var current by remember { mutableFloatStateOf(selected) }
+    var currentPercent by remember { mutableFloatStateOf((selected * 100f).roundToInt().toFloat()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.elevated,
@@ -912,21 +913,21 @@ private fun SleepOpacityDialog(
         text = {
             Column {
                 Text(
-                    text = "${(current * 100).toInt()}%",
+                    text = "${currentPercent.roundToInt()}%",
                     style = ReelTheme.type.bodyL,
                     color = colors.textPrimary,
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 )
                 Slider(
-                    value = current,
-                    onValueChange = { current = it },
-                    valueRange = 0f..0.3f,
-                    steps = 5,
+                    value = currentPercent,
+                    onValueChange = { currentPercent = it.roundToInt().toFloat() },
+                    valueRange = 0f..30f,
+                    steps = 29,
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSelect(current) }) {
+            TextButton(onClick = { onSelect(currentPercent / 100f) }) {
                 Text(text = stringResource(R.string.settings_time_save), color = colors.accent)
             }
         },
@@ -993,7 +994,7 @@ private fun RecordingOpacityDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = ReelTheme.colors
-    var current by remember { mutableFloatStateOf(selected) }
+    var currentPercent by remember { mutableFloatStateOf((selected * 100f).roundToInt().toFloat()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.elevated,
@@ -1003,20 +1004,21 @@ private fun RecordingOpacityDialog(
         text = {
             Column {
                 Text(
-                    text = "${(current * 100).toInt()}%",
+                    text = "${currentPercent.roundToInt()}%",
                     style = ReelTheme.type.bodyL,
                     color = colors.textPrimary,
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 )
                 Slider(
-                    value = current,
-                    onValueChange = { current = it },
-                    valueRange = 0f..1.0f,
+                    value = currentPercent,
+                    onValueChange = { currentPercent = it.roundToInt().toFloat() },
+                    valueRange = 0f..100f,
+                    steps = 99,
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSelect(current) }) {
+            TextButton(onClick = { onSelect(currentPercent / 100f) }) {
                 Text(text = stringResource(R.string.settings_time_save), color = colors.accent)
             }
         },

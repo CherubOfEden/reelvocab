@@ -126,15 +126,21 @@ class CaptureSessionService : Service() {
         if (stateManager.state == BubbleState.Awake) {
             stateManager.transitionToSleeping()
             val settings = CapturePreferences.bubbleSettings(this)
-            pill?.animate()?.alpha(settings.sleepOpacity)?.setDuration(200)?.start()
-            removeModeMenu()
+            // ViewPropertyAnimator must run on the main looper.
+            handler.post {
+                pill?.animate()?.alpha(settings.sleepOpacity)?.setDuration(200)?.start()
+                removeModeMenu()
+            }
         }
     }
 
     private fun transitionToAwake() {
         if (stateManager.state == BubbleState.Sleeping) {
             stateManager.transitionToAwake()
-            pill?.animate()?.alpha(1.0f)?.setDuration(200)?.start()
+            // ViewPropertyAnimator must run on the main looper.
+            handler.post {
+                pill?.animate()?.alpha(1.0f)?.setDuration(200)?.start()
+            }
             startIdleTimer()
         }
     }
@@ -254,6 +260,8 @@ class CaptureSessionService : Service() {
                 removePauseBar()
                 setGhostMode(false)
                 if (isRunning && pill == null) ensurePill()
+                // Bubble is awake again after recording; restart the idle timer.
+                startIdleTimer()
             }
 
             ACTION_RELEASE_CAPTURE -> releaseCaptureSession()
@@ -382,6 +390,8 @@ class CaptureSessionService : Service() {
         runCatching { windowManager.addView(pillFrame, params) }.onSuccess { 
             pill = pillFrame
             Log.e("BUBBLE_DEBUG", "ADDING bubble view", Throwable())
+            // Start the idle timer for the freshly shown (awake) bubble.
+            startIdleTimer()
         }
         return pill != null
     }
@@ -447,6 +457,8 @@ class CaptureSessionService : Service() {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     if (ghosting || stateManager.state == BubbleState.Sleeping) return@setOnTouchListener false
+                    // Any touch on an awake bubble restarts the idle timer.
+                    startIdleTimer()
                     startX = params.x
                     startY = params.y
                     downX = event.rawX
@@ -480,6 +492,8 @@ class CaptureSessionService : Service() {
                         params.y = params.y.coerceIn(0, metrics.heightPixels - v.height)
                         windowManager.updateViewLayout(v, params)
                         CapturePreferences.setBubblePosition(this, params.x, params.y)
+                        // Dragging counts as interaction; restart the idle timer.
+                        startIdleTimer()
                     }
                     dragging
                 }
@@ -490,6 +504,8 @@ class CaptureSessionService : Service() {
     }
 
     private fun onPillTapped() {
+        // Opening the bubble counts as interaction; restart the idle timer.
+        startIdleTimer()
         val now = System.currentTimeMillis()
         val sid = session?.hashCode() ?: 0
         DiagLog.log("BUBBLE_TAP time=$now session=$sid")
