@@ -26,6 +26,23 @@
             android:exported="false"
             android:foregroundServiceType="mediaProjection|microphone" />
 
+        <!-- Quick Settings tile (API 24+; app minSdk is 29). Requires the
+             signature-level BIND_QUICK_SETTINGS_TILE permission so only the
+             system can bind to it. -->
+        <service
+            android:name=".BubbleTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_capture_scan"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
+
         <activity
             android:name="app.reelvocab.feature.capture.session.CapturePermissionActivity"
             android:excludeFromRecents="true"

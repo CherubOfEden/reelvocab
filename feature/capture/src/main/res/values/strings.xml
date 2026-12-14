@@ -114,4 +114,5 @@
     <!-- Additional strings for Part 2B -->
     <string name="capture_translation_unavailable">Translation unavailable</string>
     <string name="bubble_off_toast">Bubble off. Turn it on in the app or the tile.</string>
+    <string name="tile_label">ReelVocab bubble</string>
 </resources>
