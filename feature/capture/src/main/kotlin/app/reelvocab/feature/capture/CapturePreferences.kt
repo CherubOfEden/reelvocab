@@ -173,6 +173,7 @@ object CapturePreferences {
     private const val KEY_BUBBLE_AUTO_SLEEP = "bubble_auto_sleep"
     private const val KEY_BUBBLE_RECORDING_OPACITY = "bubble_recording_opacity"
     private const val KEY_BUBBLE_WATERMARK = "bubble_watermark"
+    private const val KEY_BUBBLE_WATERMARK_TEXT = "bubble_watermark_text"
     private const val KEY_BUBBLE_TAP = "bubble_tap"
     private const val KEY_BUBBLE_DEFAULT_MODE = "bubble_default_mode"
 
@@ -183,6 +184,7 @@ object CapturePreferences {
             autoSleepSeconds = prefs.getInt(KEY_BUBBLE_AUTO_SLEEP, 0),
             recordingOpacity = prefs.getFloat(KEY_BUBBLE_RECORDING_OPACITY, 0.1f),
             watermark = prefs.getString(KEY_BUBBLE_WATERMARK, "icon") ?: "icon",
+            watermarkText = prefs.getString(KEY_BUBBLE_WATERMARK_TEXT, "") ?: "",
             bubbleTap = prefs.getString(KEY_BUBBLE_TAP, "menu") ?: "menu",
             defaultMode = prefs.getString(KEY_BUBBLE_DEFAULT_MODE, "smart_copy") ?: "smart_copy",
         ).validated()
@@ -196,6 +198,7 @@ object CapturePreferences {
             .putInt(KEY_BUBBLE_AUTO_SLEEP, valid.autoSleepSeconds)
             .putFloat(KEY_BUBBLE_RECORDING_OPACITY, valid.recordingOpacity)
             .putString(KEY_BUBBLE_WATERMARK, valid.watermark)
+            .putString(KEY_BUBBLE_WATERMARK_TEXT, valid.watermarkText)
             .putString(KEY_BUBBLE_TAP, valid.bubbleTap)
             .putString(KEY_BUBBLE_DEFAULT_MODE, valid.defaultMode)
             .apply()

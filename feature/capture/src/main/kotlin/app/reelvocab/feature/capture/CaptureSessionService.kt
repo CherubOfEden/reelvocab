@@ -191,6 +191,11 @@ class CaptureSessionService : Service() {
             // video/audio recording is now active. Kill the idle/sleep timer now.
             recordingActive = true
             setActiveUse(true)
+            val settings = CapturePreferences.bubbleSettings(this)
+            val recOpacity = settings.recordingOpacity
+            val watermark = settings.watermark
+            val text = settings.watermarkText
+            Log.e("BUBBLE_DEBUG", "Recording appearance: opacity=$recOpacity, watermark=$watermark, text=$text")
         }
         val view = pill ?: return
         val opacity = if (enabled) CapturePreferences.ghostOpacity(this) else 1.0f
