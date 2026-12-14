@@ -182,6 +182,23 @@ class CaptureSessionService : Service() {
         }
     }
 
+    private fun balanceTextIntoLines(text: String, numLines: Int): String {
+        val words = text.split("\\s+".toRegex()).filter { it.isNotBlank() }
+        if (numLines <= 1 || words.size <= 1) return text
+        val lines = mutableListOf<MutableList<String>>()
+        for (i in 0 until numLines) lines.add(mutableListOf())
+        
+        val wordsPerLine = kotlin.math.ceil(words.size.toFloat() / numLines).toInt()
+        var currentLine = 0
+        for ((index, word) in words.withIndex()) {
+            if (index > 0 && index % wordsPerLine == 0 && currentLine < numLines - 1) {
+                currentLine++
+            }
+            lines[currentLine].add(word)
+        }
+        return lines.filter { it.isNotEmpty() }.joinToString("\n") { it.joinToString(" ") }
+    }
+
     private fun setGhostMode(enabled: Boolean) {
         // Update state flags before touching the view so the sleep-timer state can
         // never drift out of sync with the recording state (e.g. if pill is null).
@@ -211,25 +228,59 @@ class CaptureSessionService : Service() {
         if (enabled && settings.watermarkMode == "text") {
             iconView.visibility = View.GONE
             textView.visibility = View.VISIBLE
-            textView.text = settings.watermarkText
             textView.textSize = settings.watermarkFontSize
             
-            // Measure text and size dynamically to avoid touching edges
+            val rawText = settings.watermarkText
+            val displayText = if (settings.watermarkLayoutMode == "linear") {
+                balanceTextIntoLines(rawText, settings.watermarkLines)
+            } else {
+                rawText
+            }
+            textView.text = displayText
+            
             val paint = textView.paint
             paint.textSize = settings.watermarkFontSize * density
-            val textWidth = paint.measureText(settings.watermarkText)
-            val desiredWidth = (textWidth + 28 * density).toInt().coerceAtLeast(defaultSize)
             
-            params.width = desiredWidth
-            params.height = defaultSize
+            val lines = displayText.split("\n")
+            val maxLineWidth = lines.maxOf { paint.measureText(it) }
+            val lineHeight = paint.textSize * 1.2f
+            val totalHeight = lineHeight * lines.size
             
-            (view.background as? GradientDrawable)?.apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = defaultSize / 2f
-                if (settings.bubbleBorderSize > 0f) {
-                    setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), ReelDarkColors.accent.toArgb())
-                } else {
-                    setStroke(0, android.graphics.Color.TRANSPARENT)
+            val horizontalPadding = (20 * density).toInt()
+            val verticalPadding = (16 * density).toInt()
+            
+            if (settings.watermarkLayoutMode == "stacked") {
+                // Perfect circle with 1:1 aspect ratio, increasing size to fit text
+                val contentDimension = kotlin.math.max(maxLineWidth, totalHeight)
+                val circleSize = (contentDimension + horizontalPadding * 2).toInt().coerceAtLeast(defaultSize)
+                
+                params.width = circleSize
+                params.height = circleSize
+                
+                (view.background as? GradientDrawable)?.apply {
+                    shape = GradientDrawable.OVAL
+                    if (settings.bubbleBorderSize > 0f) {
+                        setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), ReelDarkColors.accent.toArgb())
+                    } else {
+                        setStroke(0, android.graphics.Color.TRANSPARENT)
+                    }
+                }
+            } else {
+                // Linear / multi-line capsule/rectangle matching wrapped text exactly
+                val rectWidth = (maxLineWidth + horizontalPadding * 2).toInt().coerceAtLeast(defaultSize)
+                val rectHeight = (totalHeight + verticalPadding * 2).toInt().coerceAtLeast(defaultSize)
+                
+                params.width = rectWidth
+                params.height = rectHeight
+                
+                (view.background as? GradientDrawable)?.apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = rectHeight / 2f
+                    if (settings.bubbleBorderSize > 0f) {
+                        setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), ReelDarkColors.accent.toArgb())
+                    } else {
+                        setStroke(0, android.graphics.Color.TRANSPARENT)
+                    }
                 }
             }
         } else {

@@ -10,16 +10,20 @@ data class BubbleSettings(
     val defaultMode: String = "smart_copy",
     val watermarkFontSize: Float = 12f,
     val bubbleBorderSize: Float = 1.5f,
+    val watermarkLines: Int = 1,
+    val watermarkLayoutMode: String = "stacked", // "stacked" or "linear"
 ) {
     fun validated(): BubbleSettings = copy(
         sleepOpacity = sleepOpacity.coerceIn(0f, 0.3f),
         autoSleepSeconds = if (autoSleepSeconds in listOf(0, 5, 10, 30)) autoSleepSeconds else 0,
         recordingOpacity = recordingOpacity.coerceIn(0f, 1f),
         watermarkMode = if (watermarkMode in listOf("icon", "text")) watermarkMode else "icon",
-        watermarkText = if (watermarkText.length <= 12) watermarkText else watermarkText.take(12),
+        watermarkText = if (watermarkText.length <= 100) watermarkText else watermarkText.take(100),
         bubbleTap = if (bubbleTap in listOf("menu", "default")) bubbleTap else "menu",
         defaultMode = if (defaultMode in listOf("smart_copy", "smart_ok", "guided_lines", "quick_words", "video", "audio")) defaultMode else "smart_copy",
         watermarkFontSize = watermarkFontSize.coerceIn(8f, 24f),
-        bubbleBorderSize = bubbleBorderSize.coerceIn(0f, 5f)
+        bubbleBorderSize = bubbleBorderSize.coerceIn(0f, 5f),
+        watermarkLines = watermarkLines.coerceIn(1, 5),
+        watermarkLayoutMode = if (watermarkLayoutMode in listOf("stacked", "linear")) watermarkLayoutMode else "stacked"
     )
 }

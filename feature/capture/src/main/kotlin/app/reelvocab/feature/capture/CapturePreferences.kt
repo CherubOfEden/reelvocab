@@ -176,6 +176,8 @@ object CapturePreferences {
     private const val KEY_BUBBLE_WATERMARK_TEXT = "bubble_watermark_text"
     private const val KEY_BUBBLE_WATERMARK_FONT_SIZE = "bubble_watermark_font_size"
     private const val KEY_BUBBLE_BORDER_SIZE = "bubble_border_size"
+    private const val KEY_BUBBLE_WATERMARK_LINES = "bubble_watermark_lines"
+    private const val KEY_BUBBLE_WATERMARK_LAYOUT_MODE = "bubble_watermark_layout_mode"
     private const val KEY_BUBBLE_TAP = "bubble_tap"
     private const val KEY_BUBBLE_DEFAULT_MODE = "bubble_default_mode"
 
@@ -191,6 +193,8 @@ object CapturePreferences {
             defaultMode = prefs.getString(KEY_BUBBLE_DEFAULT_MODE, "smart_copy") ?: "smart_copy",
             watermarkFontSize = prefs.getFloat(KEY_BUBBLE_WATERMARK_FONT_SIZE, 12f),
             bubbleBorderSize = prefs.getFloat(KEY_BUBBLE_BORDER_SIZE, 1.5f),
+            watermarkLines = prefs.getInt(KEY_BUBBLE_WATERMARK_LINES, 1),
+            watermarkLayoutMode = prefs.getString(KEY_BUBBLE_WATERMARK_LAYOUT_MODE, "stacked") ?: "stacked",
         ).validated()
     }
 
@@ -207,6 +211,8 @@ object CapturePreferences {
             .putString(KEY_BUBBLE_DEFAULT_MODE, valid.defaultMode)
             .putFloat(KEY_BUBBLE_WATERMARK_FONT_SIZE, valid.watermarkFontSize)
             .putFloat(KEY_BUBBLE_BORDER_SIZE, valid.bubbleBorderSize)
+            .putInt(KEY_BUBBLE_WATERMARK_LINES, valid.watermarkLines)
+            .putString(KEY_BUBBLE_WATERMARK_LAYOUT_MODE, valid.watermarkLayoutMode)
             .apply()
     }
 
