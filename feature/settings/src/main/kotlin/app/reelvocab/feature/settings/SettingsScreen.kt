@@ -1212,18 +1212,18 @@ private fun WatermarkDialog(
                         color = colors.textPrimary,
                         modifier = Modifier.padding(start = ReelTheme.spacing.s),
                     )
-                }
+                 }
                 if (currentMode == "text") {
                     OutlinedTextField(
                         value = currentText,
-                        onValueChange = { if (it.length <= 12) currentText = it },
+                        onValueChange = { if (it.length <= 100) currentText = it },
                         label = { Text("Watermark text") },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         maxLines = 1,
                     )
                     Text(
-                        text = "${currentText.length}/12",
+                        text = "${currentText.length}/100",
                         style = ReelTheme.type.label,
                         color = colors.textSecondary,
                         modifier = Modifier.align(Alignment.End).padding(top = 4.dp)
