@@ -80,9 +80,13 @@
     <string name="settings_bubble_recording_opacity_label">Recording opacity</string>
     <string name="settings_bubble_watermark_label">Bubble watermark</string>
     <string name="settings_bubble_watermark_icon">Bubble icon</string>
+    <string name="settings_bubble_watermark_stacked">Stacked (circle)</string>
+    <string name="settings_bubble_watermark_linear">Linear (lines)</string>
     <string name="settings_bubble_watermark_help">In full-screen recording the watermark appears faintly in the video.</string>
     <string name="settings_bubble_font_size_label">Watermark font size</string>
     <string name="settings_bubble_border_size_label">Circle border size</string>
+    <string name="settings_bubble_layout_mode_label">Watermark layout</string>
+    <string name="settings_bubble_lines_label">Max lines (linear mode)</string>
     <string name="settings_bubble_tap_label">Bubble tap behavior</string>
     <string name="settings_bubble_tap_menu">Open menu</string>
     <string name="settings_bubble_tap_default">Start default mode</string>
