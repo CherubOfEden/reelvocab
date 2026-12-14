@@ -9,7 +9,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
-import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
@@ -1398,8 +1397,9 @@ class CaptureSessionService : Service() {
         val view = FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(ReelDarkColors.rose.toArgb())
-                setStroke((2f * density).roundToInt().coerceAtLeast(1), Color.WHITE)
+                // Quiet-luxury palette: dark charcoal fill, muted bronze ring.
+                setColor(ReelDarkColors.elevated.toArgb())
+                setStroke((2f * density).roundToInt().coerceAtLeast(1), ReelDarkColors.gold.toArgb())
             }
             elevation = 12f * density
             // Purely visual until Cancel Mode is entered.
@@ -1409,7 +1409,8 @@ class CaptureSessionService : Service() {
         view.addView(
             ImageView(this).apply {
                 setImageResource(android.R.drawable.ic_menu_close_clear_cancel)
-                setColorFilter(Color.WHITE)
+                // Muted bronze "X" to match the accent.
+                setColorFilter(ReelDarkColors.gold.toArgb())
                 val icon = (size * 0.45f).roundToInt()
                 layoutParams = FrameLayout.LayoutParams(icon, icon, Gravity.CENTER)
             },

@@ -33,29 +33,56 @@ class BubbleTileService : TileService() {
             if (CaptureSessionService.isRunning) {
                 // Same "Bubble off" action as the B3 drag-to-cancel drop.
                 CaptureSessionService.turnOff(this)
+                // Instant visual feedback; the service re-syncs on stop too.
+                setTileState(Tile.STATE_INACTIVE)
             } else if (Settings.canDrawOverlays(this)) {
                 CaptureSessionService.startPill(this)
+                setTileState(Tile.STATE_ACTIVE)
             } else {
                 openAppForOverlayPermission()
             }
         } catch (_: Throwable) {
             // Never let the tile crash.
         }
-        updateTileState()
+        // Force the system to re-read the tile immediately after toggling.
+        refreshTile(this)
+        // Slide the Quick Settings panel shut (no Activity involved).
+        collapsePanel()
     }
 
     private fun updateTileState() {
+        setTileState(
+            if (CaptureSessionService.isRunning) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE,
+        )
+    }
+
+    private fun setTileState(state: Int) {
         val tile = qsTile ?: return
         try {
-            tile.state = if (CaptureSessionService.isRunning) {
-                Tile.STATE_ACTIVE
-            } else {
-                Tile.STATE_INACTIVE
-            }
+            tile.state = state
             tile.label = getString(R.string.tile_label)
             tile.updateTile()
         } catch (_: Throwable) {
             // Tile can be updating while the process restarts; ignore.
+        }
+    }
+
+    /**
+     * Collapses the Quick Settings panel without launching any Activity.
+     *
+     * The public SDK exposes no collapse API for tiles, so we call the platform's
+     * [StatusBarManager.collapsePanels] reflectively. It only requires the normal
+     * EXPAND_STATUS_BAR permission; if the OS restricts it we simply leave the
+     * panel open rather than opening an Activity (which could trigger PiP).
+     */
+    @SuppressLint("PrivateApi")
+    private fun collapsePanel() {
+        try {
+            val statusBar = getSystemService(Context.STATUS_BAR_SERVICE) ?: return
+            val method = statusBar.javaClass.getMethod("collapsePanels")
+            method.invoke(statusBar)
+        } catch (_: Throwable) {
+            // Not permitted on this OS/version; ignore.
         }
     }
 
