@@ -337,10 +337,10 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
         item {
             SettingsRow(
                 label = stringResource(R.string.settings_bubble_watermark_label),
-                value = if (bubbleSettings.watermark == "icon") {
+                value = if (bubbleSettings.watermarkMode == "icon") {
                     stringResource(R.string.settings_bubble_watermark_icon)
                 } else {
-                    bubbleSettings.watermark
+                    bubbleSettings.watermarkText.ifBlank { "Custom" }
                 },
                 onClick = { onBubbleSettingsChange?.let { showWatermarkDialog = true } },
             )
@@ -604,9 +604,10 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
 
     if (showWatermarkDialog && onBubbleSettingsChange != null) {
         WatermarkDialog(
-            selected = bubbleSettings.watermark,
-            onSelect = { value ->
-                onBubbleSettingsChange(bubbleSettings.copy(watermark = value))
+            mode = bubbleSettings.watermarkMode,
+            text = bubbleSettings.watermarkText,
+            onSelect = { mode, text ->
+                onBubbleSettingsChange(bubbleSettings.copy(watermarkMode = mode, watermarkText = text))
                 showWatermarkDialog = false
             },
             onDismiss = { showWatermarkDialog = false },
@@ -1053,13 +1054,14 @@ private fun RecordingOpacityDialog(
 
 @Composable
 private fun WatermarkDialog(
-    selected: String,
-    onSelect: (String) -> Unit,
+    mode: String,
+    text: String,
+    onSelect: (String, String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val colors = ReelTheme.colors
-    var currentText by remember { mutableStateOf(if (selected == "icon") "" else selected) }
-    var mode by remember { mutableStateOf(if (selected == "icon") "icon" else "custom") }
+    var currentText by remember { mutableStateOf(text) }
+    var currentMode by remember { mutableStateOf(mode) }
     
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1072,12 +1074,12 @@ private fun WatermarkDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { mode = "icon" }
+                        .clickable { currentMode = "icon" }
                         .padding(vertical = ReelTheme.spacing.s),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RadioButton(
-                        selected = mode == "icon",
+                        selected = currentMode == "icon",
                         onClick = null,
                         colors = RadioButtonDefaults.colors(selectedColor = colors.accent),
                     )
@@ -1091,12 +1093,12 @@ private fun WatermarkDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { mode = "custom" }
+                        .clickable { currentMode = "text" }
                         .padding(vertical = ReelTheme.spacing.s),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RadioButton(
-                        selected = mode == "custom",
+                        selected = currentMode == "text",
                         onClick = null,
                         colors = RadioButtonDefaults.colors(selectedColor = colors.accent),
                     )
@@ -1107,7 +1109,7 @@ private fun WatermarkDialog(
                         modifier = Modifier.padding(start = ReelTheme.spacing.s),
                     )
                 }
-                if (mode == "custom") {
+                if (currentMode == "text") {
                     OutlinedTextField(
                         value = currentText,
                         onValueChange = { if (it.length <= 12) currentText = it },
@@ -1126,7 +1128,7 @@ private fun WatermarkDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSelect(if (mode == "icon") "icon" else currentText.ifBlank { "icon" }) }) {
+            TextButton(onClick = { onSelect(currentMode, if (currentMode == "icon") "" else currentText) }) {
                 Text(text = stringResource(R.string.settings_time_save), color = colors.accent)
             }
         },

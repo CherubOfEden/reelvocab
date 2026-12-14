@@ -194,7 +194,7 @@ class CaptureSessionService : Service() {
             recordingActive = true
             setActiveUse(true)
             val recOpacity = settings.recordingOpacity
-            val watermark = settings.watermark
+            val watermark = settings.watermarkMode
             val text = settings.watermarkText
             Log.e("BUBBLE_DEBUG", "Recording appearance: opacity=$recOpacity, watermark=$watermark, text=$text")
         }
@@ -205,7 +205,7 @@ class CaptureSessionService : Service() {
         val iconView = view.findViewById<android.widget.ImageView>(R.id.bubble_icon)
         val textView = view.findViewById<android.widget.TextView>(R.id.bubble_text)
         
-        if (enabled && settings.watermark == "text") {
+        if (enabled && settings.watermarkMode == "text") {
             iconView.visibility = View.GONE
             textView.visibility = View.VISIBLE
             textView.text = settings.watermarkText

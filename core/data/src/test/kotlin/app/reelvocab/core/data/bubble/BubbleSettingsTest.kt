@@ -10,7 +10,7 @@ class BubbleSettingsTest {
             sleepOpacity = 0.5f,
             autoSleepSeconds = 99,
             recordingOpacity = 1.5f,
-            watermark = "this is a very long watermark text that should be truncated",
+            watermarkMode = "invalid_mode",
             bubbleTap = "invalid",
             defaultMode = "unknown"
         ).validated()
@@ -18,7 +18,7 @@ class BubbleSettingsTest {
         assertEquals(0.3f, bad.sleepOpacity)
         assertEquals(0, bad.autoSleepSeconds)
         assertEquals(1.0f, bad.recordingOpacity)
-        assertEquals("icon", bad.watermark)
+        assertEquals("icon", bad.watermarkMode)
         assertEquals("", bad.watermarkText)
         assertEquals("menu", bad.bubbleTap)
         assertEquals("smart_copy", bad.defaultMode)
@@ -30,7 +30,7 @@ class BubbleSettingsTest {
             sleepOpacity = 0.2f,
             autoSleepSeconds = 10,
             recordingOpacity = 0.5f,
-            watermark = "text",
+            watermarkMode = "text",
             watermarkText = "Custom",
             bubbleTap = "default",
             defaultMode = "video"
@@ -39,7 +39,7 @@ class BubbleSettingsTest {
         assertEquals(0.2f, good.sleepOpacity)
         assertEquals(10, good.autoSleepSeconds)
         assertEquals(0.5f, good.recordingOpacity)
-        assertEquals("text", good.watermark)
+        assertEquals("text", good.watermarkMode)
         assertEquals("Custom", good.watermarkText)
         assertEquals("default", good.bubbleTap)
         assertEquals("video", good.defaultMode)
