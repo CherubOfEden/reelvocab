@@ -29,9 +29,9 @@ class BubbleTileService : TileService() {
     }
 
     override fun onClick() {
-        // Launch the transparent toggle activity via startActivityAndCollapse.
-        // This collapses the QS panel while toggling the bubble.
-        val intent = Intent(this, TileToggleActivity::class.java).apply {
+        // Launch the ghost activity via startActivityAndCollapse to collapse the QS panel.
+        // The transparent, zero-dimension ghost activity ensures no PiP is triggered.
+        val intent = Intent(this, TileGhostActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -43,7 +43,6 @@ class BubbleTileService : TileService() {
             )
             startActivityAndCollapse(pendingIntent)
         } else {
-            // Below API 34, the Intent overload is deprecated but still required.
             @Suppress("DEPRECATION")
             startActivityAndCollapse(intent)
         }
