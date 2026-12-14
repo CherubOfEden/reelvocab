@@ -488,10 +488,6 @@ class CaptureSessionService : Service() {
                     }
                     return false
                 }
-
-                override fun onLongPress(e: MotionEvent) {
-                    if (!ghosting) showModeMenu()
-                }
             },
         )
         val slop = android.view.ViewConfiguration.get(this).scaledTouchSlop
@@ -520,6 +516,23 @@ class CaptureSessionService : Service() {
                     downX = event.rawX
                     downY = event.rawY
                     dragging = false
+                    cancelMode = false
+                    cancelMagnetized = false
+                    // Long-press -> drag-to-cancel mode.
+                    val lp = Runnable {
+                        longPressRunnable = null
+                        if (ghosting || stateManager.state != BubbleState.Awake || cancelMode) return@Runnable
+                        cancelMode = true
+                        cancelMagnetized = false
+                        dragging = false
+                        // Cancel mode is active use; keep the bubble awake.
+                        setActiveUse(true)
+                        hapticTick()
+                        removeModeMenu(animate = false)
+                        showCancelTarget()
+                    }
+                    longPressRunnable = lp
+                    handler.postDelayed(lp, LONG_PRESS_MS)
                     true
                 }
 
@@ -527,16 +540,33 @@ class CaptureSessionService : Service() {
                     if (ghosting || stateManager.state == BubbleState.Sleeping) return@setOnTouchListener false
                     val dx = event.rawX - downX
                     val dy = event.rawY - downY
-                    if (!dragging && (abs(dx) > slop || abs(dy) > slop)) dragging = true
-                    if (dragging) {
+                    if (cancelMode) {
+                        // Drag-to-cancel: bubble follows the finger continuously.
                         params.x = (startX + dx).roundToInt()
                         params.y = (startY + dy).roundToInt()
                         windowManager.updateViewLayout(v, params)
+                        updateCancelMagnet(v, params)
+                    } else {
+                        if (!dragging && (abs(dx) > slop || abs(dy) > slop)) {
+                            // Moved before the long-press fired: treat as a drag.
+                            cancelLongPress()
+                            dragging = true
+                        }
+                        if (dragging) {
+                            params.x = (startX + dx).roundToInt()
+                            params.y = (startY + dy).roundToInt()
+                            windowManager.updateViewLayout(v, params)
+                        }
                     }
                     true
                 }
 
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    cancelLongPress()
+                    if (cancelMode) {
+                        finishCancelMode(v, params)
+                        return@setOnTouchListener true
+                    }
                     if (ghosting) return@setOnTouchListener false
                     if (dragging) {
                         val metrics = resources.displayMetrics
@@ -557,6 +587,106 @@ class CaptureSessionService : Service() {
                 else -> false
             }
         }
+    }
+
+    private fun cancelLongPress() {
+        longPressRunnable?.let { handler.removeCallbacks(it) }
+        longPressRunnable = null
+    }
+
+    private fun hapticTick() {
+        val viber = getSystemService(android.os.Vibrator::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            viber?.vibrate(android.os.VibrationEffect.createOneShot(30L, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+        } else {
+            @Suppress("DEPRECATION")
+            viber?.vibrate(30L)
+        }
+    }
+
+    private fun showCancelTarget() {
+        ensureCancelTarget()
+        val target = cancelTarget ?: return
+        target.scaleX = 1f
+        target.scaleY = 1f
+        target.visibility = View.VISIBLE
+        target.animate()?.cancel()
+        target.animate()?.alpha(1f)?.setDuration(150L)?.start()
+    }
+
+    private fun hideCancelTarget() {
+        val target = cancelTarget ?: return
+        target.animate()?.cancel()
+        target.animate()?.alpha(0f)?.setDuration(150L)?.withEndAction {
+            if (!cancelMode) target.visibility = View.GONE
+        }?.start()
+    }
+
+    /** Scales the target while the bubble is magnetized over it. */
+    private fun updateCancelMagnet(view: View, params: WindowManager.LayoutParams) {
+        val target = cancelTarget ?: return
+        val targetParams = cancelTargetParams ?: return
+        val density = resources.displayMetrics.density
+        val radius = CANCEL_TARGET_RADIUS_DP * density
+        val bubbleCx = params.x + view.width / 2f
+        val bubbleCy = params.y + view.height / 2f
+        val targetCx = targetParams.x + target.width / 2f
+        val targetCy = targetParams.y + target.height / 2f
+        val over = isOverTarget(bubbleCx, bubbleCy, targetCx, targetCy, radius)
+        if (over) {
+            // Magnetize: snap the bubble center onto the target center.
+            params.x = (targetCx - view.width / 2f).roundToInt()
+            params.y = (targetCy - view.height / 2f).roundToInt()
+            windowManager.updateViewLayout(view, params)
+        }
+        if (over != cancelMagnetized) {
+            cancelMagnetized = over
+            val scale = if (over) CANCEL_TARGET_ACTIVE_SCALE else 1f
+            target.animate()?.scaleX(scale)?.scaleY(scale)?.setDuration(120L)?.start()
+        }
+    }
+
+    private fun finishCancelMode(view: View, params: WindowManager.LayoutParams) {
+        val target = cancelTarget
+        val targetParams = cancelTargetParams
+        val overTarget = if (target != null && targetParams != null) {
+            val density = resources.displayMetrics.density
+            val radius = CANCEL_TARGET_RADIUS_DP * density
+            val bubbleCx = params.x + view.width / 2f
+            val bubbleCy = params.y + view.height / 2f
+            val targetCx = targetParams.x + target.width / 2f
+            val targetCy = targetParams.y + target.height / 2f
+            isOverTarget(bubbleCx, bubbleCy, targetCx, targetCy, radius)
+        } else {
+            false
+        }
+        cancelMode = false
+        cancelMagnetized = false
+        hideCancelTarget()
+        if (overTarget) {
+            turnBubbleOff()
+            return
+        }
+        // Not over the target: drop the bubble where released; it stays awake.
+        val metrics = resources.displayMetrics
+        params.y = params.y.coerceIn(0, metrics.heightPixels - view.height)
+        windowManager.updateViewLayout(view, params)
+        CapturePreferences.setBubblePosition(this, params.x, params.y)
+        // Leaving cancel mode ends active use; restart the sleep countdown.
+        setActiveUse(false)
+    }
+
+    private fun turnBubbleOff() {
+        val message = getString(R.string.bubble_off_toast)
+        runCatching {
+            session?.release(app.reelvocab.feature.capture.session.ReleaseReason.BubbleOff)
+        }
+        session = null
+        cancelMode = false
+        cancelMagnetized = false
+        removePill()
+        stopEverything()
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
     }
 
     private fun onPillTapped() {
