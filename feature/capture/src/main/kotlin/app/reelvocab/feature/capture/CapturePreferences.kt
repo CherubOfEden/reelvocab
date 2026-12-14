@@ -188,6 +188,19 @@ object CapturePreferences {
         ).validated()
     }
 
+    fun setBubbleSettings(context: Context, settings: BubbleSettings) {
+        val valid = settings.validated()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putFloat(KEY_BUBBLE_SLEEP_OPACITY, valid.sleepOpacity)
+            .putInt(KEY_BUBBLE_AUTO_SLEEP, valid.autoSleepSeconds)
+            .putFloat(KEY_BUBBLE_RECORDING_OPACITY, valid.recordingOpacity)
+            .putString(KEY_BUBBLE_WATERMARK, valid.watermark)
+            .putString(KEY_BUBBLE_TAP, valid.bubbleTap)
+            .putString(KEY_BUBBLE_DEFAULT_MODE, valid.defaultMode)
+            .apply()
+    }
+
     private const val KEY_PERMISSION_POLICY = "permission_policy"
 
     fun permissionPolicy(context: Context): PermissionPolicy {

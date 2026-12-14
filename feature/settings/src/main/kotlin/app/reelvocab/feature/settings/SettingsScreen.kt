@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.reelvocab.core.data.bubble.BubbleSettings
+import app.reelvocab.core.designsystem.component.CardSurface
 import app.reelvocab.core.designsystem.component.ReelListRow
 import app.reelvocab.core.designsystem.component.ReelScreenHeader
 import app.reelvocab.core.designsystem.component.ReelSectionLabel

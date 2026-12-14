@@ -176,6 +176,7 @@ fun MainScaffold(
     var cropMaskEnabled by remember {
         mutableStateOf(CapturePreferences.cropMaskEnabled(context))
     }
+    var bubbleSettings by remember { mutableStateOf(CapturePreferences.bubbleSettings(context)) }
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { }
