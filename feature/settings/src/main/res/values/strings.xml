@@ -79,6 +79,7 @@
     <string name="settings_bubble_auto_sleep_off">Off</string>
     <string name="settings_bubble_recording_opacity_label">Recording opacity</string>
     <string name="settings_bubble_watermark_label">Bubble watermark</string>
+    <string name="settings_bubble_watermark_help">In full-screen recording the watermark appears faintly in the video.</string>
     <string name="settings_bubble_watermark_icon">Bubble icon</string>
     <string name="settings_bubble_tap_label">Bubble tap behavior</string>
     <string name="settings_bubble_tap_menu">Open menu</string>

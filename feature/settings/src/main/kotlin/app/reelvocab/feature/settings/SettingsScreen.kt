@@ -346,6 +346,15 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
             )
         }
         item {
+            CardSurface {
+                Text(
+                    text = stringResource(R.string.settings_bubble_watermark_help),
+                    style = ReelTheme.type.bodyM,
+                    color = ReelTheme.colors.textSecondary,
+                )
+            }
+        }
+        item {
             SettingsRow(
                 label = stringResource(R.string.settings_bubble_tap_label),
                 value = if (bubbleSettings.bubbleTap == "menu") {
