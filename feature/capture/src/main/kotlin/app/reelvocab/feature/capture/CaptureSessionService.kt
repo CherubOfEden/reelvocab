@@ -111,6 +111,7 @@ class CaptureSessionService : Service() {
     private var pill: View? = null
     private var projection: MediaProjection? = null
     private var ghosting = false
+    @Volatile private var recordingActive = false
     private var pillPosition = Pair(0, 0)
     private var session: app.reelvocab.feature.capture.session.CaptureSession? = null
     private var pauseBar: View? = null
@@ -127,8 +128,8 @@ class CaptureSessionService : Service() {
     private fun startIdleTimer() {
         idleTimerJob?.cancel()
         idleTimerJob = null
-        // Only count down while the bubble is awake and not being used.
-        if (stateManager.state != BubbleState.Awake || isActiveUse) return
+        // Only count down while the bubble is awake and not being used/recording.
+        if (stateManager.state != BubbleState.Awake || isActiveUse || recordingActive) return
         val settings = CapturePreferences.bubbleSettings(this)
         if (settings.autoSleepSeconds > 0) {
             idleTimerJob = scope.launch {
@@ -152,7 +153,7 @@ class CaptureSessionService : Service() {
 
     private fun transitionToSleeping() {
         // Never sleep while a capture or recording is in progress.
-        if (isActiveUse) return
+        if (isActiveUse || recordingActive) return
         if (stateManager.state == BubbleState.Awake) {
             stateManager.transitionToSleeping()
             val settings = CapturePreferences.bubbleSettings(this)
@@ -176,8 +177,16 @@ class CaptureSessionService : Service() {
     }
 
     private fun setGhostMode(enabled: Boolean) {
-        val view = pill ?: return
+        // Update state flags before touching the view so the sleep-timer state can
+        // never drift out of sync with the recording state (e.g. if pill is null).
         ghosting = enabled
+        if (enabled) {
+            // The bubble just became the faint "recording" ghost bubble, i.e. a
+            // video/audio recording is now active. Kill the idle/sleep timer now.
+            recordingActive = true
+            setActiveUse(true)
+        }
+        val view = pill ?: return
         val opacity = if (enabled) CapturePreferences.ghostOpacity(this) else 1.0f
         view.alpha = opacity
         
@@ -294,6 +303,8 @@ class CaptureSessionService : Service() {
                 removeModeMenu()
                 removePauseBar()
                 setGhostMode(false)
+                // Recording has ended; the bubble can sleep again.
+                recordingActive = false
                 if (isRunning && pill == null) ensurePill()
                 // Bubble is awake again after recording; resume the idle timer.
                 setActiveUse(false)
@@ -1186,7 +1197,7 @@ class CaptureSessionService : Service() {
         modeMenu?.visibility = View.VISIBLE
         // The capture flow has ended; resume the sleep countdown unless a
         // recording is still running (its ghost bubble is in use).
-        if (!ghosting) setActiveUse(false)
+        if (!ghosting && !recordingActive) setActiveUse(false)
     }
 
     private fun releaseCaptureSession() {
