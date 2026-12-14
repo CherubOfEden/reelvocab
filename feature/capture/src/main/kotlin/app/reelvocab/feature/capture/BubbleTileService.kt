@@ -1,5 +1,6 @@
 package app.reelvocab.feature.capture
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.app.StatusBarManager
 import android.content.ComponentName
@@ -58,6 +59,7 @@ class BubbleTileService : TileService() {
         }
     }
 
+    @SuppressLint("StartActivityAndCollapseDeprecated")
     private fun openAppForOverlayPermission() {
         val launch = packageManager.getLaunchIntentForPackage(packageName)
         if (launch == null) {
