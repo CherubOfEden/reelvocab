@@ -1,9 +1,11 @@
 package app.reelvocab.feature.capture
 
 import android.app.PendingIntent
+import android.app.StatusBarManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -92,10 +94,24 @@ class BubbleTileService : TileService() {
          */
         fun refreshTile(context: Context) {
             runCatching {
-                requestListeningState(
+                TileService.requestListeningState(
                     context,
                     ComponentName(context, BubbleTileService::class.java),
                 )
+            }
+        }
+
+        /** Prompts the system to add this tile to the Quick Settings panel (API 33+). */
+        fun requestAddTile(context: Context) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+            runCatching {
+                val statusBar = context.getSystemService(StatusBarManager::class.java) ?: return
+                statusBar.requestAddTileService(
+                    ComponentName(context, BubbleTileService::class.java),
+                    context.getString(R.string.tile_label),
+                    Icon.createWithResource(context, R.drawable.ic_capture_scan),
+                    context.mainExecutor,
+                ) { _ -> }
             }
         }
     }

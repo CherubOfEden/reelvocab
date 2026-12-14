@@ -72,6 +72,7 @@ import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.data.bubble.BubbleSettings
 import app.reelvocab.feature.capture.CapturePreferences
+import app.reelvocab.feature.capture.BubbleTileService
 import app.reelvocab.feature.capture.CaptureSessionService
 import app.reelvocab.feature.capture.PipCaptureMode
 import app.reelvocab.feature.capture.WordCaptureMode
@@ -580,6 +581,11 @@ fun MainScaffold(
                     onBubbleSettingsChange = { settings ->
                         CapturePreferences.setBubbleSettings(context, settings)
                         bubbleSettings = settings
+                    },
+                    onRequestAddTile = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        { BubbleTileService.requestAddTile(context) }
+                    } else {
+                        null
                     },
                 )
             }

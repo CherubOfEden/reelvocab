@@ -84,4 +84,5 @@
     <string name="settings_bubble_tap_menu">Open menu</string>
     <string name="settings_bubble_tap_default">Start default mode</string>
     <string name="settings_bubble_default_mode_label">Default bubble mode</string>
+    <string name="settings_bubble_add_tile_label">Add Quick Settings Tile</string>
 </resources>

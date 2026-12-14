@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import android.os.Build
 import app.reelvocab.core.data.bubble.BubbleSettings
 import app.reelvocab.core.designsystem.component.CardSurface
 import app.reelvocab.core.designsystem.component.ReelListRow
@@ -115,6 +116,7 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
     onOpenDiag: (() -> Unit)? = null,
     bubbleSettings: BubbleSettings = BubbleSettings(),
     onBubbleSettingsChange: ((BubbleSettings) -> Unit)? = null,
+    onRequestAddTile: (() -> Unit)? = null,
 ) {
     val colors = ReelTheme.colors
     var showTimePicker by remember { mutableStateOf(false) }
@@ -368,6 +370,16 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                 },
                 onClick = { onBubbleSettingsChange?.let { showDefaultModeDialog = true } },
             )
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && onRequestAddTile != null) {
+            item {
+                SettingsRow(
+                    label = stringResource(R.string.settings_bubble_add_tile_label),
+                    value = null,
+                    onClick = onRequestAddTile,
+                )
+            }
         }
 
         item {
