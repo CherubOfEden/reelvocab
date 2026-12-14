@@ -18,7 +18,8 @@ class BubbleSettingsTest {
         assertEquals(0.3f, bad.sleepOpacity)
         assertEquals(0, bad.autoSleepSeconds)
         assertEquals(1.0f, bad.recordingOpacity)
-        assertEquals("this is a ve", bad.watermark)
+        assertEquals("icon", bad.watermark)
+        assertEquals("", bad.watermarkText)
         assertEquals("menu", bad.bubbleTap)
         assertEquals("smart_copy", bad.defaultMode)
     }
@@ -29,7 +30,8 @@ class BubbleSettingsTest {
             sleepOpacity = 0.2f,
             autoSleepSeconds = 10,
             recordingOpacity = 0.5f,
-            watermark = "ReelVocab",
+            watermark = "text",
+            watermarkText = "Custom",
             bubbleTap = "default",
             defaultMode = "video"
         ).validated()
@@ -37,7 +39,8 @@ class BubbleSettingsTest {
         assertEquals(0.2f, good.sleepOpacity)
         assertEquals(10, good.autoSleepSeconds)
         assertEquals(0.5f, good.recordingOpacity)
-        assertEquals("ReelVocab", good.watermark)
+        assertEquals("text", good.watermark)
+        assertEquals("Custom", good.watermarkText)
         assertEquals("default", good.bubbleTap)
         assertEquals("video", good.defaultMode)
     }
