@@ -78,7 +78,7 @@ class BubbleTileService : TileService() {
     @SuppressLint("PrivateApi")
     private fun collapsePanel() {
         try {
-            val statusBar = getSystemService(Context.STATUS_BAR_SERVICE) ?: return
+            val statusBar = getSystemService(StatusBarManager::class.java) ?: return
             val method = statusBar.javaClass.getMethod("collapsePanels")
             method.invoke(statusBar)
         } catch (_: Throwable) {
