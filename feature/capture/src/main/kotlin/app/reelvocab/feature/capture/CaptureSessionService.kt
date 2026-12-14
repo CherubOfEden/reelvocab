@@ -445,7 +445,7 @@ class CaptureSessionService : Service() {
                 id = R.id.bubble_text
                 visibility = View.GONE
                 textSize = 12f
-                setTextColor(ReelDarkColors.textIvory.toArgb())
+                setTextColor(ReelDarkColors.textPrimary.toArgb())
                 typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
                 setShadowLayer(4f, 0f, 1f, android.graphics.Color.BLACK)
                 layoutParams = FrameLayout.LayoutParams(
