@@ -20,6 +20,7 @@ import android.service.quicksettings.TileService
  * is always read fresh whenever the tile is shown. All work is wrapped defensively so a
  * process kill/restart can never crash the tile.
  */
+@SuppressLint("StartActivityAndCollapseDeprecated")
 class BubbleTileService : TileService() {
 
     override fun onStartListening() {
@@ -42,6 +43,7 @@ class BubbleTileService : TileService() {
             )
             startActivityAndCollapse(pendingIntent)
         } else {
+            // Below API 34, the Intent overload is deprecated but still required.
             @Suppress("DEPRECATION")
             startActivityAndCollapse(intent)
         }
@@ -64,7 +66,6 @@ class BubbleTileService : TileService() {
         }
     }
 
-    @SuppressLint("StartActivityAndCollapseDeprecated")
     private fun openAppForOverlayPermission() {
         val launch = packageManager.getLaunchIntentForPackage(packageName)
         if (launch == null) {
