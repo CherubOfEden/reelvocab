@@ -186,20 +186,33 @@ class CaptureSessionService : Service() {
         // Update state flags before touching the view so the sleep-timer state can
         // never drift out of sync with the recording state (e.g. if pill is null).
         ghosting = enabled
+        val settings = CapturePreferences.bubbleSettings(this)
+        
         if (enabled) {
             // The bubble just became the faint "recording" ghost bubble, i.e. a
             // video/audio recording is now active. Kill the idle/sleep timer now.
             recordingActive = true
             setActiveUse(true)
-            val settings = CapturePreferences.bubbleSettings(this)
             val recOpacity = settings.recordingOpacity
             val watermark = settings.watermark
             val text = settings.watermarkText
             Log.e("BUBBLE_DEBUG", "Recording appearance: opacity=$recOpacity, watermark=$watermark, text=$text")
         }
         val view = pill ?: return
-        val opacity = if (enabled) CapturePreferences.ghostOpacity(this) else 1.0f
+        val opacity = if (enabled) settings.recordingOpacity else 1.0f
         view.alpha = opacity
+        
+        val iconView = view.findViewById<android.widget.ImageView>(R.id.bubble_icon)
+        val textView = view.findViewById<android.widget.TextView>(R.id.bubble_text)
+        
+        if (enabled && settings.watermark == "text") {
+            iconView.visibility = View.GONE
+            textView.visibility = View.VISIBLE
+            textView.text = settings.watermarkText
+        } else {
+            iconView.visibility = View.VISIBLE
+            textView.visibility = View.GONE
+        }
         
         val params = view.layoutParams as WindowManager.LayoutParams
         if (enabled) {
@@ -417,11 +430,27 @@ class CaptureSessionService : Service() {
         val iconSize = (PILL_ICON_DP * density).roundToInt()
         pillFrame.addView(
             ImageView(this).apply {
+                id = R.id.bubble_icon
                 setImageResource(R.drawable.ic_capture_scan)
                 setColorFilter(ReelDarkColors.accent.toArgb(), android.graphics.PorterDuff.Mode.SRC_IN)
                 layoutParams = FrameLayout.LayoutParams(
                     iconSize,
                     iconSize,
+                    Gravity.CENTER,
+                )
+            },
+        )
+        pillFrame.addView(
+            TextView(this).apply {
+                id = R.id.bubble_text
+                visibility = View.GONE
+                textSize = 12f
+                setTextColor(ReelDarkColors.textIvory.toArgb())
+                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                setShadowLayer(4f, 0f, 1f, android.graphics.Color.BLACK)
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
                     Gravity.CENTER,
                 )
             },
