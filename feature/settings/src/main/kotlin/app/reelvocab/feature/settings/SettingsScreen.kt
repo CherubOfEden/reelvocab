@@ -129,6 +129,8 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
     var showWatermarkDialog by remember { mutableStateOf(false) }
     var showFontSizeDialog by remember { mutableStateOf(false) }
     var showBorderSizeDialog by remember { mutableStateOf(false) }
+    var showLayoutModeDialog by remember { mutableStateOf(false) }
+    var showLinesDialog by remember { mutableStateOf(false) }
     var showBubbleTapDialog by remember { mutableStateOf(false) }
     var showDefaultModeDialog by remember { mutableStateOf(false) }
 
@@ -371,6 +373,26 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                 value = if (bubbleSettings.bubbleBorderSize == 0f) "Off" else "${bubbleSettings.bubbleBorderSize}dp",
                 onClick = { onBubbleSettingsChange?.let { showBorderSizeDialog = true } },
             )
+        }
+        item {
+            SettingsRow(
+                label = stringResource(R.string.settings_bubble_layout_mode_label),
+                value = if (bubbleSettings.watermarkLayoutMode == "stacked") {
+                    stringResource(R.string.settings_bubble_watermark_stacked)
+                } else {
+                    stringResource(R.string.settings_bubble_watermark_linear)
+                },
+                onClick = { onBubbleSettingsChange?.let { showLayoutModeDialog = true } },
+            )
+        }
+        if (bubbleSettings.watermarkMode == "text" && bubbleSettings.watermarkLayoutMode == "linear") {
+            item {
+                SettingsRow(
+                    label = stringResource(R.string.settings_bubble_lines_label),
+                    value = "${bubbleSettings.watermarkLines}",
+                    onClick = { onBubbleSettingsChange?.let { showLinesDialog = true } },
+                )
+            }
         }
         item {
             SettingsRow(
@@ -629,6 +651,28 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                 showWatermarkDialog = false
             },
             onDismiss = { showWatermarkDialog = false },
+        )
+    }
+
+    if (showLayoutModeDialog && onBubbleSettingsChange != null) {
+        LayoutModeDialog(
+            selected = bubbleSettings.watermarkLayoutMode,
+            onSelect = { value ->
+                onBubbleSettingsChange(bubbleSettings.copy(watermarkLayoutMode = value, watermarkLines = 1))
+                showLayoutModeDialog = false
+            },
+            onDismiss = { showLayoutModeDialog = false },
+        )
+    }
+
+    if (showLinesDialog && onBubbleSettingsChange != null) {
+        LinesDialog(
+            selected = bubbleSettings.watermarkLines,
+            onSelect = { value ->
+                onBubbleSettingsChange(bubbleSettings.copy(watermarkLines = value))
+                showLinesDialog = false
+            },
+            onDismiss = { showLinesDialog = false },
         )
     }
 
@@ -1330,6 +1374,105 @@ private fun DefaultModeDialog(
                         )
                         Text(
                             text = label,
+                            style = ReelTheme.type.bodyL,
+                            color = colors.textPrimary,
+                            modifier = Modifier.padding(start = ReelTheme.spacing.s),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.settings_close), color = colors.textSecondary)
+            }
+        },
+    )
+}
+
+@Composable
+private fun LayoutModeDialog(
+    selected: String,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = ReelTheme.colors
+    val options = listOf(
+        "stacked" to stringResource(R.string.settings_bubble_watermark_stacked),
+        "linear" to stringResource(R.string.settings_bubble_watermark_linear),
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.elevated,
+        titleContentColor = colors.textPrimary,
+        textContentColor = colors.textSecondary,
+        title = { Text(text = stringResource(R.string.settings_bubble_layout_mode_label), style = ReelTheme.type.titleM) },
+        text = {
+            Column {
+                options.forEach { (value, label) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelect(value) }
+                            .padding(vertical = ReelTheme.spacing.s),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = value == selected,
+                            onClick = null,
+                            colors = RadioButtonDefaults.colors(selectedColor = colors.accent),
+                        )
+                        Text(
+                            text = label,
+                            style = ReelTheme.type.bodyL,
+                            color = colors.textPrimary,
+                            modifier = Modifier.padding(start = ReelTheme.spacing.s),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.settings_close), color = colors.textSecondary)
+            }
+        },
+    )
+}
+
+@Composable
+private fun LinesDialog(
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = ReelTheme.colors
+    val options = listOf(1, 2, 3, 4, 5)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.elevated,
+        titleContentColor = colors.textPrimary,
+        textContentColor = colors.textSecondary,
+        title = { Text(text = stringResource(R.string.settings_bubble_lines_label), style = ReelTheme.type.titleM) },
+        text = {
+            Column {
+                options.forEach { value ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelect(value) }
+                            .padding(vertical = ReelTheme.spacing.s),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = value == selected,
+                            onClick = null,
+                            colors = RadioButtonDefaults.colors(selectedColor = colors.accent),
+                        )
+                        Text(
+                            text = "$value ${if (value == 1) "line" else "lines"}",
                             style = ReelTheme.type.bodyL,
                             color = colors.textPrimary,
                             modifier = Modifier.padding(start = ReelTheme.spacing.s),
