@@ -201,6 +201,24 @@ object CapturePreferences {
             .apply()
     }
 
+    fun registerBubbleListener(
+        context: Context,
+        listener: android.content.SharedPreferences.OnSharedPreferenceChangeListener,
+    ) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .registerOnSharedPreferenceChangeListener(listener)
+    }
+
+    fun unregisterBubbleListener(
+        context: Context,
+        listener: android.content.SharedPreferences.OnSharedPreferenceChangeListener,
+    ) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .unregisterOnSharedPreferenceChangeListener(listener)
+    }
+
+    fun isSleepTimerKey(key: String?): Boolean = key == KEY_BUBBLE_AUTO_SLEEP
+
     private const val KEY_PERMISSION_POLICY = "permission_policy"
 
     fun permissionPolicy(context: Context): PermissionPolicy {

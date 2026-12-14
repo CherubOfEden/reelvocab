@@ -92,6 +92,19 @@ class CaptureSessionService : Service() {
 
     private val stateManager = BubbleStateManager()
     private var idleTimerJob: kotlinx.coroutines.Job? = null
+    @Volatile private var isActiveUse = false
+
+    private val bubblePrefsListener =
+        android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (CapturePreferences.isSleepTimerKey(key)) {
+                handler.post {
+                    if (stateManager.state == BubbleState.Awake && !isActiveUse) {
+                        // Cancel the old timer and restart with the new value.
+                        startIdleTimer()
+                    }
+                }
+            }
+        }
     
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var windowManager: WindowManager
@@ -113,6 +126,9 @@ class CaptureSessionService : Service() {
 
     private fun startIdleTimer() {
         idleTimerJob?.cancel()
+        idleTimerJob = null
+        // Only count down while the bubble is awake and not being used.
+        if (stateManager.state != BubbleState.Awake || isActiveUse) return
         val settings = CapturePreferences.bubbleSettings(this)
         if (settings.autoSleepSeconds > 0) {
             idleTimerJob = scope.launch {
@@ -122,7 +138,21 @@ class CaptureSessionService : Service() {
         }
     }
 
+    private fun setActiveUse(active: Boolean) {
+        isActiveUse = active
+        handler.post {
+            if (active) {
+                idleTimerJob?.cancel()
+                idleTimerJob = null
+            } else {
+                startIdleTimer()
+            }
+        }
+    }
+
     private fun transitionToSleeping() {
+        // Never sleep while a capture or recording is in progress.
+        if (isActiveUse) return
         if (stateManager.state == BubbleState.Awake) {
             stateManager.transitionToSleeping()
             val settings = CapturePreferences.bubbleSettings(this)
@@ -190,6 +220,7 @@ class CaptureSessionService : Service() {
         windowManager = getSystemService(WindowManager::class.java)
         setRunning(true)
         createChannel()
+        CapturePreferences.registerBubbleListener(this, bubblePrefsListener)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -238,6 +269,8 @@ class CaptureSessionService : Service() {
             ACTION_CAPTURE -> startWordCapture()
 
             ACTION_CROP_STARTED -> {
+                // A capture/crop flow is active; pause the sleep countdown.
+                setActiveUse(true)
                 // Don't hide pill in recording mode - it will show ghost bubble later
                 if (!isRecordingModeCrop) {
                     Log.e("BUBBLE_DEBUG", "bubble visibility -> ${View.GONE}", Throwable())
@@ -253,6 +286,8 @@ class CaptureSessionService : Service() {
                 releaseProjection()
                 removeModeMenu(animate = false)
                 setGhostMode(true)
+                // Recording is now in progress; pause the sleep countdown.
+                setActiveUse(true)
             }
 
             ACTION_RECORDING_STOPPED -> {
@@ -260,8 +295,8 @@ class CaptureSessionService : Service() {
                 removePauseBar()
                 setGhostMode(false)
                 if (isRunning && pill == null) ensurePill()
-                // Bubble is awake again after recording; restart the idle timer.
-                startIdleTimer()
+                // Bubble is awake again after recording; resume the idle timer.
+                setActiveUse(false)
             }
 
             ACTION_RELEASE_CAPTURE -> releaseCaptureSession()
@@ -279,6 +314,7 @@ class CaptureSessionService : Service() {
         Log.e("BUBBLE_DEBUG", "SERVICE onDestroy", Throwable())
         Log.e("CAPTURE_DEBUG", "SERVICE DESTROYED")
         if (activeInstance === this) activeInstance = null
+        CapturePreferences.unregisterBubbleListener(this, bubblePrefsListener)
         cancelCapture()
         session?.release(app.reelvocab.feature.capture.session.ReleaseReason.ServiceDestroyed)
         session = null
@@ -688,15 +724,18 @@ class CaptureSessionService : Service() {
         
         when (decision) {
             is CaptureEntryAction.Capture -> {
+                setActiveUse(true)
                 pendingWordMode = captureMode
                 DiagLog.log("CAPTURE_FRAME_ENTRY time=$now")
                 captureFrame()
             }
             CaptureEntryAction.AskPermissionThenCapture -> {
+                setActiveUse(true)
                 pendingWordMode = captureMode
                 askForPermission()
             }
             CaptureEntryAction.WaitForPermission -> {
+                setActiveUse(true)
                 pendingWordMode = captureMode
                 askForPermission()
             }
@@ -724,6 +763,8 @@ class CaptureSessionService : Service() {
 
     private fun openRecorder(mode: String) {
         removeModeMenu()
+        // A recorder is being launched; pause the sleep countdown.
+        setActiveUse(true)
         // Drop the word-capture projection before the recorder obtains its own fresh
         // consent, so the two flows never hold a MediaProjection at the same time.
         releaseProjection()
@@ -1009,6 +1050,8 @@ class CaptureSessionService : Service() {
             return
         }
         capturing = true
+        // A capture is now in progress; pause the sleep countdown.
+        setActiveUse(true)
         val generation = captureGeneration
         val hideOverlays = pill != null || modeMenu != null
         if (hideOverlays) {
@@ -1141,6 +1184,9 @@ class CaptureSessionService : Service() {
         pill?.visibility = View.VISIBLE
         val newMenuVisibility = View.VISIBLE
         modeMenu?.visibility = View.VISIBLE
+        // The capture flow has ended; resume the sleep countdown unless a
+        // recording is still running (its ghost bubble is in use).
+        if (!ghosting) setActiveUse(false)
     }
 
     private fun releaseCaptureSession() {
