@@ -385,7 +385,7 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                 onClick = { onBubbleSettingsChange?.let { showLayoutModeDialog = true } },
             )
         }
-        if (bubbleSettings.watermarkMode == "text" && bubbleSettings.watermarkLayoutMode == "linear") {
+        if (bubbleSettings.watermarkMode == "text") {
             item {
                 SettingsRow(
                     label = stringResource(R.string.settings_bubble_lines_label),

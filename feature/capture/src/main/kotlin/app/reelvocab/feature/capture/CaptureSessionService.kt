@@ -231,11 +231,7 @@ class CaptureSessionService : Service() {
             textView.textSize = settings.watermarkFontSize
             
             val rawText = settings.watermarkText
-            val displayText = if (settings.watermarkLayoutMode == "linear") {
-                balanceTextIntoLines(rawText, settings.watermarkLines)
-            } else {
-                rawText
-            }
+            val displayText = balanceTextIntoLines(rawText, settings.watermarkLines)
             textView.text = displayText
             
             val paint = textView.paint
