@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
@@ -42,6 +43,7 @@ import app.reelvocab.core.common.DiagLog
 import app.reelvocab.core.data.bubble.BubbleState
 import app.reelvocab.core.data.bubble.BubbleStateManager
 import app.reelvocab.core.data.bubble.BubbleSettings
+import app.reelvocab.core.data.bubble.isOverTarget
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
 import java.io.FileOutputStream
@@ -116,6 +118,11 @@ class CaptureSessionService : Service() {
     private var session: app.reelvocab.feature.capture.session.CaptureSession? = null
     private var pauseBar: View? = null
     private var wakeLock: android.os.PowerManager.WakeLock? = null
+    private var cancelTarget: View? = null
+    private var cancelTargetParams: WindowManager.LayoutParams? = null
+    private var cancelMode = false
+    private var cancelMagnetized = false
+    private var longPressRunnable: Runnable? = null
 
     private fun acquireWakeLock() {
         if (wakeLock == null) {
@@ -437,6 +444,8 @@ class CaptureSessionService : Service() {
         runCatching { windowManager.addView(pillFrame, params) }.onSuccess { 
             pill = pillFrame
             Log.e("BUBBLE_DEBUG", "ADDING bubble view", Throwable())
+            // Prepare the (hidden) drag-to-cancel target alongside the bubble.
+            ensureCancelTarget()
             // Start the idle timer for the freshly shown (awake) bubble.
             startIdleTimer()
         }
@@ -1242,9 +1251,60 @@ class CaptureSessionService : Service() {
     }
 
     private fun removePill() {
+        removeCancelTarget()
         val current = pill ?: return
         Log.e("BUBBLE_DEBUG", "REMOVING bubble view", Throwable())
         pill = null
+        runCatching { windowManager.removeView(current) }
+    }
+
+    private fun ensureCancelTarget() {
+        if (cancelTarget != null) return
+        val density = resources.displayMetrics.density
+        val size = (CANCEL_TARGET_SIZE_DP * density).roundToInt()
+        val metrics = resources.displayMetrics
+        val view = FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(ReelDarkColors.rose.toArgb())
+                setStroke((2f * density).roundToInt().coerceAtLeast(1), Color.WHITE)
+            }
+            elevation = 12f * density
+            // Purely visual until Cancel Mode is entered.
+            alpha = 0f
+            visibility = View.GONE
+        }
+        view.addView(
+            ImageView(this).apply {
+                setImageResource(android.R.drawable.ic_menu_close_clear_cancel)
+                setColorFilter(Color.WHITE)
+                val icon = (size * 0.45f).roundToInt()
+                layoutParams = FrameLayout.LayoutParams(icon, icon, Gravity.CENTER)
+            },
+        )
+        val params = WindowManager.LayoutParams(
+            size,
+            size,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                // Never intercept touches; hit-testing is done in the bubble itself.
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = (metrics.widthPixels - size) / 2
+            y = metrics.heightPixels - size - (CANCEL_TARGET_BOTTOM_MARGIN_DP * density).roundToInt()
+        }
+        runCatching { windowManager.addView(view, params) }
+        cancelTarget = view
+        cancelTargetParams = params
+    }
+
+    private fun removeCancelTarget() {
+        val current = cancelTarget ?: return
+        cancelTarget = null
+        cancelTargetParams = null
         runCatching { windowManager.removeView(current) }
     }
 
@@ -1298,6 +1358,11 @@ class CaptureSessionService : Service() {
         private const val OVERLAY_HIDE_DELAY_MS = 120L
         private const val MAX_CAPTURE_RETRIES = 16
         private const val CONSENT_TIMEOUT_MS = 12_000L
+        private const val LONG_PRESS_MS = 500L
+        private const val CANCEL_TARGET_SIZE_DP = 96
+        private const val CANCEL_TARGET_RADIUS_DP = 72f
+        private const val CANCEL_TARGET_BOTTOM_MARGIN_DP = 96
+        private const val CANCEL_TARGET_ACTIVE_SCALE = 1.15f
 
         private val _running = MutableStateFlow(false)
         val runningFlow: StateFlow<Boolean> = _running.asStateFlow()
