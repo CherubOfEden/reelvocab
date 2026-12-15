@@ -121,6 +121,7 @@ import app.reelvocab.ui.LicensesRoute
 import app.reelvocab.ui.LicensesScreen
 import kotlin.reflect.KClass
 import kotlin.reflect.typeOf
+import kotlinx.coroutines.delay
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -206,10 +207,8 @@ fun MainScaffold(
         tab.routeClass.qualifiedName?.let { name -> currentRoute?.contains(name) } == true
     } ?: ReelTab.Home
 
-    val showBottomBar =
-        currentRoute?.contains(PlayerRoute::class.qualifiedName ?: "") != true &&
-            currentRoute?.contains(EditorRoute::class.qualifiedName ?: "") != true
     val isPlayerRoute = currentRoute?.contains(PlayerRoute::class.qualifiedName ?: "") == true
+    val isEditorRoute = currentRoute?.contains(EditorRoute::class.qualifiedName ?: "") == true
     val showMiniPlayer = currentRoute?.contains(PlayerRoute::class.qualifiedName ?: "") != true
     val pipActive by CaptureSessionService.runningFlow.collectAsStateWithLifecycle()
     val playbackController = rememberPlaybackController()
@@ -233,6 +232,17 @@ fun MainScaffold(
         }
     }
     val motion = ReelTheme.motion
+    var keepPlayerChromeHidden by remember { mutableStateOf(false) }
+    LaunchedEffect(isPlayerRoute) {
+        if (isPlayerRoute) {
+            keepPlayerChromeHidden = true
+        } else if (keepPlayerChromeHidden) {
+            delay(motion.fastMs.toLong())
+            keepPlayerChromeHidden = false
+        }
+    }
+    val showBottomBar = !isPlayerRoute && !isEditorRoute && !keepPlayerChromeHidden
+    val immersivePlayer = isPlayerRoute || keepPlayerChromeHidden
     val navEnter = if (motion.standardMs == 0) {
         EnterTransition.None
     } else {
@@ -278,7 +288,7 @@ fun MainScaffold(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = ReelTheme.colors.base,
-        contentWindowInsets = if (isPlayerRoute) {
+        contentWindowInsets = if (immersivePlayer) {
             WindowInsets(0, 0, 0, 0)
         } else {
             ScaffoldDefaults.contentWindowInsets
