@@ -71,7 +71,7 @@ fun DebugStatsScreen(
                     stats?.let { "Longest: ${it.longest}" },
                     stats?.let { "Goal %: ${it.goalProgress}" },
                     stats?.let { "Last review: ${it.lastReviewAtMs?.let { "$it" } ?: "never"}" },
-                    "Network: ${if (isOnline) "Online" else "Offline}"
+                    "Network: ${if (isOnline) "Online" else "Offline"}"
                 )
             ) { it ->
                 Text(it, modifier = Modifier.padding(vertical = 4.dp))
