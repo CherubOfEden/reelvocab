@@ -68,7 +68,23 @@ class StudyStatsRepositoryTest {
     @Test
     fun `5 cards, all due, none reviewed`() = runBlocking {
         val clock = FakeClock(Instant.parse("2026-12-02T10:00:00Z"), ZoneId.systemDefault())
-        val cards = (1..5).map { CardEntity(id = it.toLong(), headword = "word$it", createdAtEpochMs = clock.millis()) }
+        val cards = (1..5).map { 
+            CardEntity(
+                id = it.toLong(),
+                wordId = null,
+                headword = "word$it",
+                ipa = null,
+                meaning = "meaning",
+                example = null,
+                wordClass = null,
+                contextLine = null,
+                filmId = null,
+                sourceTitle = null,
+                sourceTimestampMs = null,
+                hasAudio = false,
+                createdAtEpochMs = clock.millis()
+            )
+        }
         val repo = StudyStatsRepository(FakeCardDao(cards), FakeReviewDao(emptyList(), 5), clock, org.mockito.Mockito.mock(android.content.Context::class.java))
         val stats = repo.currentStats()
         assertEquals(5, stats.dueCount)
@@ -80,7 +96,23 @@ class StudyStatsRepositoryTest {
     fun `5 cards reviewed today`() = runBlocking {
         val clock = FakeClock(Instant.parse("2026-12-02T10:00:00Z"), ZoneId.systemDefault())
         val now = clock.millis()
-        val cards = (1..5).map { CardEntity(id = it.toLong(), headword = "word$it", createdAtEpochMs = now) }
+        val cards = (1..5).map { 
+            CardEntity(
+                id = it.toLong(),
+                wordId = null,
+                headword = "word$it",
+                ipa = null,
+                meaning = "meaning",
+                example = null,
+                wordClass = null,
+                contextLine = null,
+                filmId = null,
+                sourceTitle = null,
+                sourceTimestampMs = null,
+                hasAudio = false,
+                createdAtEpochMs = now
+            )
+        }
         val logs = (1..5).map { ReviewLogEntity(id = it.toLong(), cardId = it.toLong(), grade = "GOOD", reviewedAtEpochMs = now) }
         val repo = StudyStatsRepository(FakeCardDao(cards), FakeReviewDao(logs, 0), clock, org.mockito.Mockito.mock(android.content.Context::class.java))
         val stats = repo.currentStats()
