@@ -3,19 +3,6 @@ package app.reelvocab.feature.capture
 import android.content.Context
 import app.reelvocab.core.data.bubble.BubbleSettings
 
-enum class PipCaptureMode(val storage: String) {
-    WordsOnly("words"),
-    Video("video"),
-    Audio("audio"),
-    All("all"),
-    ;
-
-    companion object {
-        fun fromStorage(value: String?): PipCaptureMode =
-            entries.firstOrNull { it.storage == value } ?: WordsOnly
-    }
-}
-
 enum class WordCaptureMode(val storage: String) {
     Ask("ask"),
     SmartCopy("smart_copy"),
@@ -38,7 +25,6 @@ enum class PermissionPolicy { OncePerSession, AskEveryTime }
 object CapturePreferences {
 
     private const val PREFS = "capture_prefs"
-    private const val KEY_PIP_MODE = "pip_mode"
     private const val KEY_WORD_MODE = "word_mode"
     private const val KEY_AUDIO_SOURCE = "audio_source"
     private const val KEY_CROP_OVERLAY = "crop_overlay"
@@ -49,19 +35,6 @@ object CapturePreferences {
     private const val KEY_RESUME_DELAY = "resume_delay"
     private const val KEY_BUBBLE_X = "bubble_x"
     private const val KEY_BUBBLE_Y = "bubble_y"
-
-    fun pipMode(context: Context): PipCaptureMode =
-        PipCaptureMode.fromStorage(
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .getString(KEY_PIP_MODE, null),
-        )
-
-    fun setPipMode(context: Context, mode: PipCaptureMode) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_PIP_MODE, mode.storage)
-            .apply()
-    }
 
     fun wordCaptureMode(context: Context): WordCaptureMode =
         WordCaptureMode.fromStorage(

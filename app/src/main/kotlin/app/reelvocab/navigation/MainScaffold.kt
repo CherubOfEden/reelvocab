@@ -76,7 +76,6 @@ import app.reelvocab.core.data.bubble.BubbleSettings
 import app.reelvocab.feature.capture.CapturePreferences
 import app.reelvocab.feature.capture.BubbleTileService
 import app.reelvocab.feature.capture.CaptureSessionService
-import app.reelvocab.feature.capture.PipCaptureMode
 import app.reelvocab.feature.capture.WordCaptureMode
 import app.reelvocab.feature.deck.DeckRoute
 import app.reelvocab.feature.deck.DeckScreen
@@ -97,7 +96,6 @@ import app.reelvocab.feature.notes.NotesScreen
 import app.reelvocab.feature.settings.CloudSettingsUi
 import app.reelvocab.feature.settings.DiagRoute
 import app.reelvocab.feature.settings.DiagScreen
-import app.reelvocab.feature.settings.PipMode
 import app.reelvocab.feature.settings.SettingsRoute
 import app.reelvocab.feature.settings.SettingsScreen
 import app.reelvocab.feature.settings.ThemeMode
@@ -169,7 +167,6 @@ fun MainScaffold(
     val navController = rememberNavController()
     val context = LocalContext.current
     var showAlarmPicker by remember { mutableStateOf(false) }
-    var pipMode by remember { mutableStateOf(CapturePreferences.pipMode(context)) }
     var wordMode by remember { mutableStateOf(CapturePreferences.wordCaptureMode(context)) }
     var cropOverlayEnabled by remember {
         mutableStateOf(CapturePreferences.showCropOverlay(context))
@@ -492,12 +489,6 @@ fun MainScaffold(
                         null
                     },
                     onEnableFloatingCapture = startPip,
-                    pipMode = pipMode.toSettingsMode(),
-                    onPipModeChange = { mode ->
-                        val captureMode = mode.toCaptureMode()
-                        CapturePreferences.setPipMode(context, captureMode)
-                        pipMode = captureMode
-                    },
                     wordMode = wordMode.toSettingsMode(),
                     onWordModeChange = { mode ->
                         val captureMode = mode.toCaptureMode()
@@ -795,20 +786,6 @@ private fun NavController.navigateTab(tab: ReelTab, currentRoute: String?) {
         launchSingleTop = true
         restoreState = true
     }
-}
-
-private fun PipCaptureMode.toSettingsMode(): PipMode = when (this) {
-    PipCaptureMode.WordsOnly -> PipMode.WordsOnly
-    PipCaptureMode.Video -> PipMode.Video
-    PipCaptureMode.Audio -> PipMode.Audio
-    PipCaptureMode.All -> PipMode.All
-}
-
-private fun PipMode.toCaptureMode(): PipCaptureMode = when (this) {
-    PipMode.WordsOnly -> PipCaptureMode.WordsOnly
-    PipMode.Video -> PipCaptureMode.Video
-    PipMode.Audio -> PipCaptureMode.Audio
-    PipMode.All -> PipCaptureMode.All
 }
 
 private fun WordCaptureMode.toSettingsMode(): WordMode = when (this) {

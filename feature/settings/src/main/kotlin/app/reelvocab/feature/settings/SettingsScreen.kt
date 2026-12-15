@@ -57,13 +57,6 @@ data object SettingsRoute
 @Serializable
 data object DiagRoute
 
-enum class PipMode(val labelRes: Int) {
-    WordsOnly(R.string.settings_pip_words),
-    Video(R.string.settings_pip_video),
-    Audio(R.string.settings_pip_audio),
-    All(R.string.settings_pip_all),
-}
-
 enum class WordMode(val labelRes: Int) {
     Ask(R.string.settings_word_mode_ask),
     SmartCopy(R.string.settings_word_mode_smart_copy),
@@ -90,8 +83,6 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     onOpenDictionaryProbe: (() -> Unit)? = null,
     onEnableFloatingCapture: (() -> Unit)? = null,
-    pipMode: PipMode = PipMode.WordsOnly,
-    onPipModeChange: ((PipMode) -> Unit)? = null,
     wordMode: WordMode = WordMode.Ask,
     onWordModeChange: ((WordMode) -> Unit)? = null,
     cropOverlayEnabled: Boolean = false,
@@ -163,7 +154,6 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
     var showImageSizeDialog by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
     var showThemePicker by remember { mutableStateOf(false) }
-    var showPipPicker by remember { mutableStateOf(false) }
     var showWordPicker by remember { mutableStateOf(false) }
     var showSleepOpacityDialog by remember { mutableStateOf(false) }
     var showAutoSleepDialog by remember { mutableStateOf(false) }
@@ -274,17 +264,6 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                     },
                 ),
                 onClick = onOpenOverlaySettings,
-            )
-        }
-        item {
-            SettingsRow(
-                label = stringResource(R.string.settings_pip_mode_label),
-                value = stringResource(pipMode.labelRes),
-                onClick = if (onPipModeChange != null) {
-                    { showPipPicker = true }
-                } else {
-                    null
-                },
             )
         }
         item {
@@ -487,8 +466,8 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                     "smart_ok" -> stringResource(R.string.settings_word_mode_smart_ok)
                     "guided_lines" -> stringResource(R.string.settings_word_mode_guided)
                     "quick_words" -> stringResource(R.string.settings_word_mode_quick)
-                    "video" -> stringResource(R.string.settings_pip_video)
-                    "audio" -> stringResource(R.string.settings_pip_audio)
+                    "video" -> stringResource(R.string.settings_default_mode_video)
+                    "audio" -> stringResource(R.string.settings_default_mode_audio)
                     else -> "Unknown"
                 },
                 onClick = { onBubbleSettingsChange?.let { showDefaultModeDialog = true } },
@@ -650,17 +629,6 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
         )
     }
 
-    if (showPipPicker && onPipModeChange != null) {
-        PipModePickerDialog(
-            selected = pipMode,
-            onSelect = { mode ->
-                onPipModeChange(mode)
-                showPipPicker = false
-            },
-            onDismiss = { showPipPicker = false },
-        )
-    }
-
     if (showWordPicker && onWordModeChange != null) {
         WordModePickerDialog(
             selected = wordMode,
@@ -815,71 +783,6 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
             onDismiss = { showDefaultModeDialog = false },
         )
     }
-}
-
-@Composable
-private fun PipModePickerDialog(
-    selected: PipMode,
-    onSelect: (PipMode) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val colors = ReelTheme.colors
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = colors.elevated,
-        titleContentColor = colors.textPrimary,
-        textContentColor = colors.textSecondary,
-        title = {
-            Text(
-                text = stringResource(R.string.settings_pip_mode_title),
-                style = ReelTheme.type.titleM,
-            )
-        },
-        text = {
-            Column {
-                Text(
-                    text = stringResource(R.string.settings_pip_mode_summary),
-                    style = ReelTheme.type.bodyM,
-                    color = colors.textSecondary,
-                )
-                Spacer(Modifier.height(ReelTheme.spacing.s))
-                PipMode.entries.forEach { mode ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelect(mode) }
-                            .padding(vertical = ReelTheme.spacing.s),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = mode == selected,
-                            onClick = null,
-                            colors = RadioButtonDefaults.colors(
-                                selectedColor = colors.accent,
-                                unselectedColor = colors.textTertiary,
-                            ),
-                        )
-                        Text(
-                            text = stringResource(mode.labelRes),
-                            style = ReelTheme.type.bodyL,
-                            color = colors.textPrimary,
-                            modifier = Modifier.padding(start = ReelTheme.spacing.s),
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(
-                    text = stringResource(R.string.settings_close),
-                    style = ReelTheme.type.label,
-                    color = colors.textSecondary,
-                )
-            }
-        },
-    )
 }
 
 @Composable
@@ -1528,8 +1431,8 @@ private fun DefaultModeDialog(
         "smart_ok" to stringResource(R.string.settings_word_mode_smart_ok),
         "guided_lines" to stringResource(R.string.settings_word_mode_guided),
         "quick_words" to stringResource(R.string.settings_word_mode_quick),
-        "video" to stringResource(R.string.settings_pip_video),
-        "audio" to stringResource(R.string.settings_pip_audio)
+        "video" to stringResource(R.string.settings_default_mode_video),
+        "audio" to stringResource(R.string.settings_default_mode_audio)
     )
     AlertDialog(
         onDismissRequest = onDismiss,
