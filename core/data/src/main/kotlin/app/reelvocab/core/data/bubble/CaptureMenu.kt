@@ -34,12 +34,6 @@ enum class BubbleTap(val storage: String) {
     }
 }
 
-enum class BubbleState {
-    Sleeping,
-    Recording,
-    Awake,
-}
-
 sealed interface TapAction {
     data object OpenMenu : TapAction
     data class LaunchMode(val mode: CaptureMode) : TapAction

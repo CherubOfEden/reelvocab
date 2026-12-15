@@ -38,6 +38,9 @@
     <string name="capture_record_stop">Stop recording</string>
     <string name="capture_choose_mode">Capture</string>
     <string name="capture_mode_words">Words</string>
+    <string name="capture_menu_words">WORDS</string>
+    <string name="capture_menu_record">RECORD</string>
+    <string name="capture_menu_more">MORE</string>
     <string name="capture_mode_smart_copy">Smart Copy</string>
     <string name="capture_mode_smart_ok">Smart OK</string>
     <string name="capture_mode_guided_lines">Guided Lines</string>

@@ -42,6 +42,7 @@ import app.reelvocab.core.common.DiagLog
 import app.reelvocab.core.data.bubble.BubbleState
 import app.reelvocab.core.data.bubble.BubbleStateManager
 import app.reelvocab.core.data.bubble.BubbleSettings
+import app.reelvocab.core.data.bubble.CaptureMode
 import app.reelvocab.core.data.bubble.isOverTarget
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
@@ -1150,43 +1151,95 @@ class CaptureSessionService : Service() {
             elevation = 10f * density
             isClickable = true
         }
-        fun item(label: String, action: () -> Unit) {
+        val settings = CapturePreferences.bubbleSettings(this)
+        val defaultMode = CaptureMode.fromStorage(settings.defaultMode)
+        fun section(title: String) {
             menu.addView(
                 TextView(this).apply {
-                    text = label
-                    textSize = 15f
+                    text = title
+                    textSize = 10f
                     typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-                    setTextColor(ReelDarkColors.textPrimary.toArgb())
+                    setTextColor(ReelDarkColors.textTertiary.toArgb())
+                    letterSpacing = 0.12f
                     setPadding(
                         (18 * density).toInt(),
-                        (14 * density).toInt(),
+                        (10 * density).toInt(),
                         (18 * density).toInt(),
-                        (14 * density).toInt(),
+                        (4 * density).toInt(),
                     )
-                    setOnClickListener {
-                        removeModeMenu(animate = false)
-                        action()
-                    }
                 },
             )
         }
-        item(getString(R.string.capture_mode_smart_copy)) {
+        fun item(label: String, mode: CaptureMode? = null, action: () -> Unit) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(
+                    (18 * density).toInt(),
+                    (14 * density).toInt(),
+                    (18 * density).toInt(),
+                    (14 * density).toInt(),
+                )
+                setOnClickListener {
+                    removeModeMenu(animate = false)
+                    action()
+                }
+                addView(
+                    TextView(context).apply {
+                        text = label
+                        textSize = 15f
+                        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                        setTextColor(ReelDarkColors.textPrimary.toArgb())
+                        layoutParams = LinearLayout.LayoutParams(
+                            0,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            1f,
+                        )
+                    },
+                )
+                if (mode != null && mode == defaultMode) {
+                    addView(
+                        View(context).apply {
+                            background = GradientDrawable().apply {
+                                shape = GradientDrawable.OVAL
+                                setColor(ReelDarkColors.gold.toArgb())
+                            }
+                            layoutParams = LinearLayout.LayoutParams(
+                                (6 * density).toInt(),
+                                (6 * density).toInt(),
+                            ).apply {
+                                marginStart = (8 * density).toInt()
+                            }
+                        },
+                    )
+                }
+            }
+            menu.addView(row)
+        }
+        section(getString(R.string.capture_menu_words))
+        item(getString(R.string.capture_mode_smart_copy), CaptureMode.SmartCopy) {
             requestWordCapture(WordCaptureMode.SmartCopy)
         }
-        item(getString(R.string.capture_mode_smart_ok)) {
+        item(getString(R.string.capture_mode_smart_ok), CaptureMode.SmartOk) {
             requestWordCapture(WordCaptureMode.SmartOk)
         }
-        item(getString(R.string.capture_mode_guided_lines)) {
+        item(getString(R.string.capture_mode_guided_lines), CaptureMode.GuidedLines) {
             requestWordCapture(WordCaptureMode.GuidedLines)
         }
-        item(getString(R.string.capture_mode_quick_words)) {
+        item(getString(R.string.capture_mode_quick_words), CaptureMode.QuickWords) {
             requestWordCapture(WordCaptureMode.QuickWords)
         }
-        item(getString(R.string.capture_mode_video)) { openRecorder(CaptureActivity.MODE_VIDEO) }
-        item(getString(R.string.capture_mode_audio)) { openRecorder(CaptureActivity.MODE_AUDIO) }
+        section(getString(R.string.capture_menu_record))
+        item(getString(R.string.capture_mode_video), CaptureMode.Video) {
+            openRecorder(CaptureActivity.MODE_VIDEO)
+        }
+        item(getString(R.string.capture_mode_audio), CaptureMode.Audio) {
+            openRecorder(CaptureActivity.MODE_AUDIO)
+        }
+        section(getString(R.string.capture_menu_more))
+        item(getString(R.string.capture_dictionary), CaptureMode.Dictionary) { openQuickDictionary() }
+        item(getString(R.string.capture_settings), CaptureMode.CaptureSettings) { openCaptureSettings() }
         item(getString(R.string.capture_sleep)) { transitionToSleeping() }
-        item(getString(R.string.capture_dictionary)) { openQuickDictionary() }
-        item(getString(R.string.capture_settings)) { openCaptureSettings() }
 
         val bounds = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             windowManager.currentWindowMetrics.bounds

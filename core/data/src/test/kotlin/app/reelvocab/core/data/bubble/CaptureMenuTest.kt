@@ -113,7 +113,7 @@ class CaptureMenuTest {
             (BubbleState.Awake to BubbleTap.StartDefaultMode) to
                 TapAction.LaunchMode(CaptureMode.Video),
         )
-        for (state in BubbleState.entries) {
+        for (state in listOf(BubbleState.Awake, BubbleState.Sleeping, BubbleState.Recording)) {
             for (tap in BubbleTap.entries) {
                 assertEquals(
                     expected.getValue(state to tap),
