@@ -1122,6 +1122,19 @@ class CaptureSessionService : Service() {
             ?.let { intent -> runCatching { startActivity(intent) } }
     }
 
+    private fun launchCaptureMode(mode: CaptureMode) {
+        when (mode) {
+            CaptureMode.SmartCopy -> requestWordCapture(WordCaptureMode.SmartCopy)
+            CaptureMode.SmartOk -> requestWordCapture(WordCaptureMode.SmartOk)
+            CaptureMode.GuidedLines -> requestWordCapture(WordCaptureMode.GuidedLines)
+            CaptureMode.QuickWords -> requestWordCapture(WordCaptureMode.QuickWords)
+            CaptureMode.Video -> openRecorder(CaptureActivity.MODE_VIDEO)
+            CaptureMode.Audio -> openRecorder(CaptureActivity.MODE_AUDIO)
+            CaptureMode.Dictionary -> openQuickDictionary()
+            CaptureMode.CaptureSettings -> openCaptureSettings()
+        }
+    }
+
     private fun openQuickDictionary() {
         val intent = Intent(this, QuickDictionaryActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
@@ -1218,27 +1231,31 @@ class CaptureSessionService : Service() {
         }
         section(getString(R.string.capture_menu_words))
         item(getString(R.string.capture_mode_smart_copy), CaptureMode.SmartCopy) {
-            requestWordCapture(WordCaptureMode.SmartCopy)
+            launchCaptureMode(CaptureMode.SmartCopy)
         }
         item(getString(R.string.capture_mode_smart_ok), CaptureMode.SmartOk) {
-            requestWordCapture(WordCaptureMode.SmartOk)
+            launchCaptureMode(CaptureMode.SmartOk)
         }
         item(getString(R.string.capture_mode_guided_lines), CaptureMode.GuidedLines) {
-            requestWordCapture(WordCaptureMode.GuidedLines)
+            launchCaptureMode(CaptureMode.GuidedLines)
         }
         item(getString(R.string.capture_mode_quick_words), CaptureMode.QuickWords) {
-            requestWordCapture(WordCaptureMode.QuickWords)
+            launchCaptureMode(CaptureMode.QuickWords)
         }
         section(getString(R.string.capture_menu_record))
         item(getString(R.string.capture_mode_video), CaptureMode.Video) {
-            openRecorder(CaptureActivity.MODE_VIDEO)
+            launchCaptureMode(CaptureMode.Video)
         }
         item(getString(R.string.capture_mode_audio), CaptureMode.Audio) {
-            openRecorder(CaptureActivity.MODE_AUDIO)
+            launchCaptureMode(CaptureMode.Audio)
         }
         section(getString(R.string.capture_menu_more))
-        item(getString(R.string.capture_dictionary), CaptureMode.Dictionary) { openQuickDictionary() }
-        item(getString(R.string.capture_settings), CaptureMode.CaptureSettings) { openCaptureSettings() }
+        item(getString(R.string.capture_dictionary), CaptureMode.Dictionary) {
+            launchCaptureMode(CaptureMode.Dictionary)
+        }
+        item(getString(R.string.capture_settings), CaptureMode.CaptureSettings) {
+            launchCaptureMode(CaptureMode.CaptureSettings)
+        }
         item(getString(R.string.capture_sleep)) { transitionToSleeping() }
 
         val bounds = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
