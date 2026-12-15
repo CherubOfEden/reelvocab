@@ -95,11 +95,11 @@ import app.reelvocab.feature.media.rememberPlaybackController
 import app.reelvocab.feature.notes.NotesRoute
 import app.reelvocab.feature.notes.NotesScreen
 import app.reelvocab.feature.settings.CloudSettingsUi
-import app.reelvocab.feature.settings.DebugStatsRoute
+import app.reelvocab.feature.settings.debug.DebugStatsRoute
 import app.reelvocab.feature.settings.DiagRoute
 import app.reelvocab.feature.settings.DiagScreen
 import app.reelvocab.feature.settings.SettingsRoute
-import app.reelvocab.feature.settings.DebugStatsScreen
+import app.reelvocab.feature.settings.debug.DebugStatsScreen
 import app.reelvocab.feature.settings.SettingsScreen
 import app.reelvocab.feature.settings.ThemeMode
 import app.reelvocab.feature.settings.WordMode
