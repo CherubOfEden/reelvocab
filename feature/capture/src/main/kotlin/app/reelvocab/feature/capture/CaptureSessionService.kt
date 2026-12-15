@@ -42,8 +42,11 @@ import app.reelvocab.core.common.DiagLog
 import app.reelvocab.core.data.bubble.BubbleState
 import app.reelvocab.core.data.bubble.BubbleStateManager
 import app.reelvocab.core.data.bubble.BubbleSettings
+import app.reelvocab.core.data.bubble.BubbleTap
 import app.reelvocab.core.data.bubble.CaptureMode
+import app.reelvocab.core.data.bubble.TapAction
 import app.reelvocab.core.data.bubble.isOverTarget
+import app.reelvocab.core.data.bubble.resolveTapAction
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
 import java.io.FileOutputStream
@@ -649,9 +652,31 @@ class CaptureSessionService : Service() {
             object : GestureDetector.SimpleOnGestureListener() {
                 override fun onDown(e: MotionEvent): Boolean = true
                 override fun onSingleTapUp(e: MotionEvent): Boolean {
-                    if (stateManager.state == BubbleState.Sleeping) return true
-                    if (ghosting) return true
-                    onPillTapped()
+                    val settings = CapturePreferences.bubbleSettings(this@CaptureSessionService)
+                    val action = resolveTapAction(
+                        bubbleTapSetting = BubbleTap.fromStorage(settings.bubbleTap),
+                        defaultMode = CaptureMode.fromStorage(settings.defaultMode) ?: CaptureMode.SmartCopy,
+                        bubbleState = when {
+                            stateManager.state == BubbleState.Sleeping -> BubbleState.Sleeping
+                            ghosting -> BubbleState.Recording
+                            else -> BubbleState.Awake
+                        },
+                    )
+                    when (action) {
+                        TapAction.DoNothing -> Unit
+                        is TapAction.LaunchMode -> {
+                            startIdleTimer()
+                            removeModeMenu(animate = false)
+                            launchCaptureMode(action.mode)
+                        }
+                        TapAction.OpenMenu -> {
+                            if (ghosting) {
+                                showModeMenu()
+                            } else {
+                                onPillTapped()
+                            }
+                        }
+                    }
                     return true
                 }
 
