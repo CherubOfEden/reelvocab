@@ -670,11 +670,8 @@ class CaptureSessionService : Service() {
                             launchCaptureMode(action.mode)
                         }
                         TapAction.OpenMenu -> {
-                            if (ghosting) {
-                                showModeMenu()
-                            } else {
-                                onPillTapped()
-                            }
+                            startIdleTimer()
+                            showModeMenu()
                         }
                     }
                     return true
@@ -899,25 +896,6 @@ class CaptureSessionService : Service() {
         removePill()
         stopEverything()
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
-    }
-
-    private fun onPillTapped() {
-        // Opening the bubble counts as interaction; restart the idle timer.
-        startIdleTimer()
-        val now = System.currentTimeMillis()
-        val sid = session?.hashCode() ?: 0
-        DiagLog.log("BUBBLE_TAP time=$now session=$sid")
-        Log.e("CAPTURE_DEBUG", "BUBBLE_TAP time=$now session=$sid")
-        removeModeMenu()
-        when (CapturePreferences.pipMode(this)) {
-            PipCaptureMode.WordsOnly -> {
-                DiagLog.log("MENU_ITEM mode=WordsOnly time=$now")
-                startWordCapture()
-            }
-            PipCaptureMode.Video -> openRecorder(CaptureActivity.MODE_VIDEO)
-            PipCaptureMode.Audio -> openRecorder(CaptureActivity.MODE_AUDIO)
-            PipCaptureMode.All -> showModeMenu()
-        }
     }
 
     private fun showPauseBar() {
