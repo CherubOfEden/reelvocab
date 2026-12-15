@@ -1,6 +1,7 @@
 package app.reelvocab.feature.today
 
 import app.reelvocab.core.designsystem.icon.ReelIcons
+import app.reelvocab.core.data.stats.StudyStats
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -50,6 +51,7 @@ data class TodayUiState(
     val dueCount: Int = 0,
     val cardCount: Int = 0,
     val loading: Boolean = true,
+    val stats: StudyStats? = null,
 )
 
 @Composable
@@ -232,6 +234,13 @@ fun TodayScreen(
                 }
             }
         }
+
+        Text(
+            text = "Due: ${state.stats?.dueCount} · Streak: ${state.stats?.streak} · Total: ${state.stats?.totalWords}",
+            style = ReelTheme.type.caption,
+            color = colors.textTertiary,
+            modifier = Modifier.padding(top = ReelTheme.spacing.m),
+        )
     }
 }
 
