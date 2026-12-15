@@ -182,6 +182,15 @@ class CaptureSessionService : Service() {
         }
     }
 
+    private fun loadWatermarkBitmap(path: String): android.graphics.Bitmap? {
+        if (path.isBlank()) return null
+        return runCatching {
+            val file = File(path)
+            if (!file.exists()) return@runCatching null
+            android.graphics.BitmapFactory.decodeFile(file.absolutePath)
+        }.getOrNull()
+    }
+
     private fun balanceTextIntoLines(text: String, numLines: Int): String {
         val words = text.split("\\s+".toRegex()).filter { it.isNotBlank() }
         if (numLines <= 1 || words.size <= 1) return text
@@ -221,12 +230,15 @@ class CaptureSessionService : Service() {
         
         val iconView = view.findViewById<android.widget.ImageView>(R.id.bubble_icon)
         val textView = view.findViewById<android.widget.TextView>(R.id.bubble_text)
+        val imageView = view.findViewById<android.widget.ImageView>(R.id.bubble_image)
         val density = resources.displayMetrics.density
         val defaultSize = (PILL_SIZE_DP * density).toInt()
         val params = view.layoutParams as WindowManager.LayoutParams
         
         if (enabled && settings.watermarkMode == "text") {
             iconView.visibility = View.GONE
+            imageView.visibility = View.GONE
+            view.clipToOutline = false
             textView.visibility = View.VISIBLE
             textView.textSize = settings.watermarkFontSize
             
@@ -286,9 +298,43 @@ class CaptureSessionService : Service() {
                     }
                 }
             }
+        } else if (enabled && settings.watermarkMode == "image") {
+            iconView.visibility = View.GONE
+            textView.visibility = View.GONE
+            
+            val bitmap = loadWatermarkBitmap(settings.watermarkImageUri)
+            val sizePx = (settings.watermarkImageSize * density).roundToInt().coerceAtLeast(defaultSize)
+            params.width = sizePx
+            params.height = sizePx
+            
+            if (bitmap != null) {
+                imageView.layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    Gravity.CENTER,
+                )
+                imageView.setImageBitmap(bitmap)
+                imageView.visibility = View.VISIBLE
+                view.clipToOutline = true
+            } else {
+                imageView.visibility = View.GONE
+                iconView.visibility = View.VISIBLE
+                view.clipToOutline = false
+            }
+            
+            (view.background as? GradientDrawable)?.apply {
+                shape = GradientDrawable.OVAL
+                if (settings.bubbleBorderSize > 0f) {
+                    setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), ReelDarkColors.accent.toArgb())
+                } else {
+                    setStroke(0, android.graphics.Color.TRANSPARENT)
+                }
+            }
         } else {
             iconView.visibility = View.VISIBLE
             textView.visibility = View.GONE
+            imageView.visibility = View.GONE
+            view.clipToOutline = false
             
             params.width = defaultSize
             params.height = defaultSize
@@ -541,6 +587,18 @@ class CaptureSessionService : Service() {
                 setTextColor(ReelDarkColors.textPrimary.toArgb())
                 typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
                 setShadowLayer(4f, 0f, 1f, android.graphics.Color.BLACK)
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.CENTER,
+                )
+            },
+        )
+        pillFrame.addView(
+            ImageView(this).apply {
+                id = R.id.bubble_image
+                visibility = View.GONE
+                scaleType = ImageView.ScaleType.CENTER_CROP
                 layoutParams = FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.WRAP_CONTENT,
                     FrameLayout.LayoutParams.WRAP_CONTENT,

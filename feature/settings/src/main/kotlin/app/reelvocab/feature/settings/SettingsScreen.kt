@@ -1,5 +1,8 @@
 package app.reelvocab.feature.settings
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -33,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import android.os.Build
@@ -42,6 +46,7 @@ import app.reelvocab.core.designsystem.component.ReelListRow
 import app.reelvocab.core.designsystem.component.ReelScreenHeader
 import app.reelvocab.core.designsystem.component.ReelSectionLabel
 import app.reelvocab.core.designsystem.theme.ReelTheme
+import java.io.File
 import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
@@ -119,6 +124,43 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
     onRequestAddTile: (() -> Unit)? = null,
 ) {
     val colors = ReelTheme.colors
+    val context = LocalContext.current
+    val watermarkImagePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val saved = runCatching {
+            val dir = File(context.filesDir, "bubble_watermark").apply { mkdirs() }
+            val target = File(dir, "watermark.img")
+            val input = context.contentResolver.openInputStream(uri) ?: return@runCatching null
+            input.use { ins ->
+                target.outputStream().use { outs ->
+                    val buffer = ByteArray(8 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val read = ins.read(buffer)
+                        if (read < 0) break
+                        total += read
+                        if (total > 1_048_576L) {
+                            outs.flush()
+                            target.delete()
+                            return@runCatching null
+                        }
+                        outs.write(buffer, 0, read)
+                    }
+                }
+            }
+            target
+        }.getOrNull()
+        if (saved == null) {
+            Toast.makeText(context, "Image must be 1 MB or smaller", Toast.LENGTH_LONG).show()
+        } else {
+            onBubbleSettingsChange?.invoke(
+                bubbleSettings.copy(watermarkMode = "image", watermarkImageUri = saved.absolutePath),
+            )
+        }
+    }
+    var showImageSizeDialog by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
     var showThemePicker by remember { mutableStateOf(false) }
     var showPipPicker by remember { mutableStateOf(false) }
@@ -375,16 +417,18 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                 onClick = { onBubbleSettingsChange?.let { showBorderSizeDialog = true } },
             )
         }
-        item {
-            SettingsRow(
-                label = stringResource(R.string.settings_bubble_layout_mode_label),
-                value = if (bubbleSettings.watermarkLayoutMode == "stacked") {
-                    stringResource(R.string.settings_bubble_watermark_stacked)
-                } else {
-                    stringResource(R.string.settings_bubble_watermark_linear)
-                },
-                onClick = { onBubbleSettingsChange?.let { showLayoutModeDialog = true } },
-            )
+        if (bubbleSettings.watermarkMode == "text") {
+            item {
+                SettingsRow(
+                    label = stringResource(R.string.settings_bubble_layout_mode_label),
+                    value = if (bubbleSettings.watermarkLayoutMode == "stacked") {
+                        stringResource(R.string.settings_bubble_watermark_stacked)
+                    } else {
+                        stringResource(R.string.settings_bubble_watermark_linear)
+                    },
+                    onClick = { onBubbleSettingsChange?.let { showLayoutModeDialog = true } },
+                )
+            }
         }
         if (bubbleSettings.watermarkMode == "text") {
             item {
@@ -405,6 +449,22 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                         else -> stringResource(R.string.settings_bubble_text_align_center)
                     },
                     onClick = { onBubbleSettingsChange?.let { showTextAlignDialog = true } },
+                )
+            }
+        }
+        if (bubbleSettings.watermarkMode == "image") {
+            item {
+                SettingsRow(
+                    label = stringResource(R.string.settings_bubble_watermark_image),
+                    value = if (bubbleSettings.watermarkImageUri.isBlank()) "None" else "Selected",
+                    onClick = { watermarkImagePicker.launch("image/*") },
+                )
+            }
+            item {
+                SettingsRow(
+                    label = stringResource(R.string.settings_bubble_image_size_label),
+                    value = "${bubbleSettings.watermarkImageSize.toInt()}dp",
+                    onClick = { onBubbleSettingsChange?.let { showImageSizeDialog = true } },
                 )
             }
         }
@@ -720,6 +780,17 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                 showTextAlignDialog = false
             },
             onDismiss = { showTextAlignDialog = false },
+        )
+    }
+
+    if (showImageSizeDialog && onBubbleSettingsChange != null) {
+        ImageSizeDialog(
+            selected = bubbleSettings.watermarkImageSize,
+            onSelect = { value ->
+                onBubbleSettingsChange(bubbleSettings.copy(watermarkImageSize = value))
+                showImageSizeDialog = false
+            },
+            onDismiss = { showImageSizeDialog = false },
         )
     }
 
@@ -1231,6 +1302,49 @@ private fun BorderSizeDialog(
                     onValueChange = { currentSize = (it * 2).roundToInt() / 2f },
                     valueRange = 0f..5f,
                     steps = 9,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSelect(currentSize) }) {
+                Text(text = stringResource(R.string.settings_time_save), color = colors.accent)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.settings_time_cancel), color = colors.textSecondary)
+            }
+        },
+    )
+}
+
+@Composable
+private fun ImageSizeDialog(
+    selected: Float,
+    onSelect: (Float) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = ReelTheme.colors
+    var currentSize by remember { mutableFloatStateOf(selected) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.elevated,
+        titleContentColor = colors.textPrimary,
+        textContentColor = colors.textSecondary,
+        title = { Text(text = stringResource(R.string.settings_bubble_image_size_label), style = ReelTheme.type.titleM) },
+        text = {
+            Column {
+                Text(
+                    text = "${currentSize.roundToInt()}dp",
+                    style = ReelTheme.type.bodyL,
+                    color = colors.textPrimary,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                )
+                Slider(
+                    value = currentSize,
+                    onValueChange = { currentSize = it.roundToInt().toFloat() },
+                    valueRange = 24f..96f,
+                    steps = 35,
                 )
             }
         },

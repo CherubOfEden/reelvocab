@@ -86,6 +86,7 @@
     <string name="settings_bubble_watermark_help">In full-screen recording the watermark appears faintly in the video.</string>
     <string name="settings_bubble_font_size_label">Watermark font size</string>
     <string name="settings_bubble_border_size_label">Circle border size</string>
+    <string name="settings_bubble_image_size_label">Image size</string>
     <string name="settings_bubble_layout_mode_label">Watermark layout</string>
     <string name="settings_bubble_lines_label">Max lines (linear mode)</string>
     <string name="settings_bubble_text_align_label">Text alignment</string>

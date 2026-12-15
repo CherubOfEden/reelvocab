@@ -2,4 +2,5 @@
 <resources>
     <item name="bubble_icon" type="id" />
     <item name="bubble_text" type="id" />
+    <item name="bubble_image" type="id" />
 </resources>
