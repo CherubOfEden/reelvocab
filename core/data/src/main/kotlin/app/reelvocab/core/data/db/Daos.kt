@@ -29,6 +29,9 @@ interface CardDao {
     @Query("DELETE FROM cards WHERE id = :id")
     suspend fun delete(id: Long)
 
+    @Query("SELECT * FROM cards WHERE id = :id")
+    suspend fun byId(id: Long): CardEntity?
+
     @Query("SELECT * FROM cards")
     suspend fun getAll(): List<CardEntity>
 }
