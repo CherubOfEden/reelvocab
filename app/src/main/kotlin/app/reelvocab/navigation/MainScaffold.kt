@@ -95,9 +95,11 @@ import app.reelvocab.feature.media.rememberPlaybackController
 import app.reelvocab.feature.notes.NotesRoute
 import app.reelvocab.feature.notes.NotesScreen
 import app.reelvocab.feature.settings.CloudSettingsUi
+import app.reelvocab.feature.settings.DebugStatsRoute
 import app.reelvocab.feature.settings.DiagRoute
 import app.reelvocab.feature.settings.DiagScreen
 import app.reelvocab.feature.settings.SettingsRoute
+import app.reelvocab.feature.settings.DebugStatsScreen
 import app.reelvocab.feature.settings.SettingsScreen
 import app.reelvocab.feature.settings.ThemeMode
 import app.reelvocab.feature.settings.WordMode
@@ -489,6 +491,11 @@ fun MainScaffold(
                     } else {
                         null
                     },
+                    onOpenDebugStats = if (BuildConfig.DEBUG) {
+                        { navController.navigate(DebugStatsRoute) }
+                    } else {
+                        null
+                    },
                     onEnableFloatingCapture = startPip,
                     wordMode = wordMode.toSettingsMode(),
                     onWordModeChange = { mode ->
@@ -602,6 +609,12 @@ fun MainScaffold(
 
             composable<DiagRoute> {
                 DiagScreen(onBack = { navController.popBackStack() })
+            }
+
+            if (BuildConfig.DEBUG) {
+                composable<DebugStatsRoute> {
+                    DebugStatsScreen()
+                }
             }
 
             composable<LicensesRoute> {
