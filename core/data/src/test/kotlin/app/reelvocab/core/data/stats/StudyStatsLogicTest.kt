@@ -48,12 +48,15 @@ class StudyStatsLogicTest {
         )
 
         // Ambiguous hour 01:30 during fallback (-04:00 vs -05:00)
-        val ambiguous1 = ZonedDateTime.of(2026, 11, 1, 1, 30, 0, 0, ZoneId.of("America/New_York", ZoneId.SHORT_IDS)).toInstant()
-        // Instead of relying on SHORT_IDS offset matching which can vary, parse explicit offsets or ZonedDateTime instants:
+        // With dayStart=4, hour 01:30 belongs to the previous calendar day.
         val dt1 = ZonedDateTime.of(2026, 11, 1, 1, 30, 0, 0, java.time.ZoneOffset.ofHours(-4)).toInstant()
         val dt2 = ZonedDateTime.of(2026, 11, 1, 1, 30, 0, 0, java.time.ZoneOffset.ofHours(-5)).toInstant()
-        assertEquals(LocalDate.of(2026, 11, 1), studyDayOf(dt1, newYork))
-        assertEquals(LocalDate.of(2026, 11, 1), studyDayOf(dt2, newYork))
+        assertEquals(LocalDate.of(2026, 10, 31), studyDayOf(dt1, newYork))
+        assertEquals(LocalDate.of(2026, 10, 31), studyDayOf(dt2, newYork))
+
+        // If dayStart=0, hour 01:30 belongs to 2026-11-01 for both instants:
+        assertEquals(LocalDate.of(2026, 11, 1), studyDayOf(dt1, newYork, 0))
+        assertEquals(LocalDate.of(2026, 11, 1), studyDayOf(dt2, newYork, 0))
     }
 
     @Test
@@ -75,8 +78,10 @@ class StudyStatsLogicTest {
             StudyCardInput("2", Instant.parse("2026-12-01T05:00:00Z").toEpochMilli(), 0, null),
         )
         val day = LocalDate.of(2026, 12, 1)
-        assertEquals(0, newToday(cards, day, london))
+        // Card 2 (05:00Z) is 05:00 London >= 04:00 -> studyDay 2026-12-01
+        assertEquals(1, newToday(cards, day, london))
 
+        // Card 1 (03:00Z) is 03:00 London < 04:00 -> studyDay 2026-11-30
         val prevDay = LocalDate.of(2026, 11, 30)
         assertEquals(1, newToday(cards, prevDay, london))
     }
