@@ -234,14 +234,16 @@ fun TodayScreen(
                     }
                 }
             }
-        }
 
-        Text(
-            text = "Due: ${state.stats?.dueCount} · Streak: ${state.stats?.streak} · Total: ${state.stats?.totalWords}",
-            style = ReelTheme.type.caption,
-            color = colors.textTertiary,
-            modifier = Modifier.padding(top = ReelTheme.spacing.m),
-        )
+            item {
+                Text(
+                    text = "Due: ${state.stats?.dueCount} · Streak: ${state.stats?.streak} · Total: ${state.stats?.totalWords}",
+                    style = ReelTheme.type.caption,
+                    color = colors.textTertiary,
+                    modifier = Modifier.padding(top = ReelTheme.spacing.m),
+                )
+            }
+        }
     }
 }
 
