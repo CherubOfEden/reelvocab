@@ -19,7 +19,6 @@ class StudyStatsRepository @Inject constructor(
     private val cardDao: CardDao,
     private val reviewDao: ReviewDao,
     private val clock: Clock,
-    @ApplicationContext private val context: Context,
 ) {
     private val zone: ZoneId = ZoneId.systemDefault()
 
