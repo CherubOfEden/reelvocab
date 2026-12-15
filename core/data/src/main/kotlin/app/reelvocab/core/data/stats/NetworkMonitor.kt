@@ -1,11 +1,11 @@
 package app.reelvocab.core.data.stats
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
-import androidx.annotation.RequiresApi
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -21,7 +21,7 @@ class NetworkMonitor @Inject constructor(
     private val connectivityManager =
         context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
 
-    @RequiresApi(value =android.os.Build.VERSION_CODES.N)
+    @SuppressLint("MissingPermission")
     val isOnline: Flow<Boolean> = callbackFlow {
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
@@ -52,7 +52,7 @@ class NetworkMonitor @Inject constructor(
         }
     }.distinctUntilChanged()
 
-    @RequiresApi(value = android.os.Build.VERSION_CODES.N)
+    @SuppressLint("MissingPermission")
     fun currentIsOnline(): Boolean {
         val activeNetwork = connectivityManager.activeNetwork ?: return false
         val caps = connectivityManager.getNetworkCapabilities(activeNetwork) ?: return false
