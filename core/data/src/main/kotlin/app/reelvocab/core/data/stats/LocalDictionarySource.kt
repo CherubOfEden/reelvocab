@@ -1,13 +1,8 @@
 package app.reelvocab.core.data.stats
 
-import app.reelvocab.core.data.dictionary.DictionaryAsset
-import javax.inject.Inject
-import javax.inject.Singleton
-
 import android.content.Context
 import app.reelvocab.core.data.dictionary.DictionaryAsset
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.io.InputStreamReader
 import javax.inject.Inject
 import javax.inject.Singleton
 

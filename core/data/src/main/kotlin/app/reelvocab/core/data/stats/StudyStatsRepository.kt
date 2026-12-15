@@ -63,7 +63,7 @@ class StudyStatsRepository @Inject constructor(
         }.toSet()
 
         val streakInfo = streakOf(reviewDays, todayStudyDay)
-        val progress = goalProgress(reviewedTodayVal, 10f)
+        val progress = goalProgress(reviewedTodayVal, 10)
         val lastReview = logs.maxOfOrNull { it.reviewedAtEpochMs }
 
         return StudyStats(
