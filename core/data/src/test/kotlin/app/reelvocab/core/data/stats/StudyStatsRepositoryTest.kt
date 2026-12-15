@@ -23,7 +23,7 @@ class StudyStatsRepositoryTest {
         override suspend fun updateTags(id: Long, tags: String) {}
         override suspend fun updateFavorite(id: Long, favorite: Boolean) {}
         override suspend fun delete(id: Long) {}
-        override suspend fun byId(id: Long) = cards.find { it.id == id }
+        override suspend fun byId(id: Long) = cards.find { id == id }
         override suspend fun getAll() = cards
     }
 
@@ -53,7 +53,7 @@ class StudyStatsRepositoryTest {
     @Test
     fun `no cards returns zeros`() = runBlocking {
         val clock = FakeClock(Instant.parse("2026-12-02T10:00:00Z"), ZoneId.systemDefault())
-        val repo = StudyStatsRepository(FakeCardDao(emptyList()), FakeReviewDao(emptyList(), 0), clock, org.mockito.Mockito.mock(android.content.Context::class.java))
+        val repo = StudyStatsRepository(FakeCardDao(emptyList()), FakeReviewDao(emptyList(), 0), clock, null!!)
         val stats = repo.currentStats()
         assertEquals(0, stats.dueCount)
         assertEquals(0, stats.totalWords)
@@ -85,7 +85,7 @@ class StudyStatsRepositoryTest {
                 createdAtEpochMs = clock.millis()
             )
         }
-        val repo = StudyStatsRepository(FakeCardDao(cards), FakeReviewDao(emptyList(), 5), clock, org.mockito.Mockito.mock(android.content.Context::class.java))
+        val repo = StudyStatsRepository(FakeCardDao(cards), FakeReviewDao(emptyList(), 5), clock, null!!)
         val stats = repo.currentStats()
         assertEquals(5, stats.dueCount)
         assertEquals(5, stats.totalWords)
@@ -113,8 +113,18 @@ class StudyStatsRepositoryTest {
                 createdAtEpochMs = now
             )
         }
-        val logs = (1..5).map { ReviewLogEntity(id = it.toLong(), cardId = it.toLong(), grade = "GOOD", reviewedAtEpochMs = now) }
-        val repo = StudyStatsRepository(FakeCardDao(cards), FakeReviewDao(logs, 0), clock, org.mockito.Mockito.mock(android.content.Context::class.java))
+        val logs = (1..5).map { 
+            ReviewLogEntity(
+                id = it.toLong(),
+                cardId = it.toLong(),
+                grade = "GOOD",
+                reviewedAtEpochMs = now,
+                repetitions = 1,
+                easeFactor = 2.5,
+                intervalDays = 1
+            )
+        }
+        val repo = StudyStatsRepository(FakeCardDao(cards), FakeReviewDao(logs, 0), clock, null!!)
         val stats = repo.currentStats()
         assertEquals(5, stats.reviewedToday)
         assertEquals(1, stats.streak)
