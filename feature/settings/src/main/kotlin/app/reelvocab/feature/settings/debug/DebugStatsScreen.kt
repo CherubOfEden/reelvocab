@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -73,8 +74,8 @@ fun DebugStatsScreen(
                     stats?.let { "Last review: ${it.lastReviewAtMs?.let { "$it" } ?: "never"}" },
                     "Network: ${if (isOnline) "Online" else "Offline"}"
                 )
-            ) { it ->
-                Text(it, modifier = Modifier.padding(vertical = 4.dp))
+            ) { textItem ->
+                Text(textItem, modifier = Modifier.padding(vertical = 4.dp))
             }
         }
     }
