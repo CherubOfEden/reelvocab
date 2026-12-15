@@ -92,5 +92,15 @@
     <string name="settings_bubble_tap_menu">Open menu</string>
     <string name="settings_bubble_tap_default">Start default mode</string>
     <string name="settings_bubble_default_mode_label">Default bubble mode</string>
+    <string name="settings_bubble_menu_items_label">Bubble menu items</string>
+    <string name="settings_bubble_menu_all">All modes</string>
+    <string name="settings_bubble_menu_count">%1$d of %2$d</string>
+    <string name="settings_menu_words">WORDS</string>
+    <string name="settings_menu_record">RECORD</string>
+    <string name="settings_menu_more">MORE</string>
+    <string name="settings_menu_dictionary">Dictionary</string>
+    <string name="settings_menu_capture_settings">Capture settings</string>
+    <string name="settings_default_tag">Default</string>
+    <string name="settings_save">Save</string>
     <string name="settings_bubble_add_tile_label">Add Quick Settings Tile</string>
 </resources>

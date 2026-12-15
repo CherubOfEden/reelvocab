@@ -2,6 +2,7 @@ package app.reelvocab.feature.capture
 
 import android.content.Context
 import app.reelvocab.core.data.bubble.BubbleSettings
+import app.reelvocab.core.data.bubble.DEFAULT_MENU_MODES
 
 enum class WordCaptureMode(val storage: String) {
     Ask("ask"),
@@ -156,6 +157,7 @@ object CapturePreferences {
     private const val KEY_BUBBLE_WATERMARK_IMAGE_SIZE = "bubble_watermark_image_size"
     private const val KEY_BUBBLE_TAP = "bubble_tap"
     private const val KEY_BUBBLE_DEFAULT_MODE = "bubble_default_mode"
+    private const val KEY_BUBBLE_MENU_MODES = "bubble_menu_modes"
 
     fun bubbleSettings(context: Context): BubbleSettings {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -167,6 +169,7 @@ object CapturePreferences {
             watermarkText = prefs.getString(KEY_BUBBLE_WATERMARK_TEXT, "") ?: "",
             bubbleTap = prefs.getString(KEY_BUBBLE_TAP, "menu") ?: "menu",
             defaultMode = prefs.getString(KEY_BUBBLE_DEFAULT_MODE, "smart_copy") ?: "smart_copy",
+            menuModes = prefs.getString(KEY_BUBBLE_MENU_MODES, DEFAULT_MENU_MODES) ?: DEFAULT_MENU_MODES,
             watermarkFontSize = prefs.getFloat(KEY_BUBBLE_WATERMARK_FONT_SIZE, 12f),
             bubbleBorderSize = prefs.getFloat(KEY_BUBBLE_BORDER_SIZE, 1.5f),
             watermarkLines = prefs.getInt(KEY_BUBBLE_WATERMARK_LINES, 1),
@@ -188,6 +191,7 @@ object CapturePreferences {
             .putString(KEY_BUBBLE_WATERMARK_TEXT, valid.watermarkText)
             .putString(KEY_BUBBLE_TAP, valid.bubbleTap)
             .putString(KEY_BUBBLE_DEFAULT_MODE, valid.defaultMode)
+            .putString(KEY_BUBBLE_MENU_MODES, valid.menuModes)
             .putFloat(KEY_BUBBLE_WATERMARK_FONT_SIZE, valid.watermarkFontSize)
             .putFloat(KEY_BUBBLE_BORDER_SIZE, valid.bubbleBorderSize)
             .putInt(KEY_BUBBLE_WATERMARK_LINES, valid.watermarkLines)

@@ -23,6 +23,19 @@ enum class MenuGroup {
     More,
 }
 
+const val DEFAULT_MENU_MODES =
+    "smart_copy,smart_ok,guided_lines,quick_words,video,audio,dictionary,capture_settings"
+
+fun parseMenuModes(value: String): List<CaptureMode> =
+    value.split(',')
+        .mapNotNull { CaptureMode.fromStorage(it.trim()) }
+        .distinct()
+
+fun encodeMenuModes(modes: Collection<CaptureMode>): String {
+    val enabled = modes.toSet()
+    return CaptureMode.entries.filter { it in enabled }.joinToString(",") { it.storage }
+}
+
 enum class BubbleTap(val storage: String) {
     OpenMenu("menu"),
     StartDefaultMode("default"),

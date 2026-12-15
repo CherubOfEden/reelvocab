@@ -44,8 +44,11 @@ import app.reelvocab.core.data.bubble.BubbleStateManager
 import app.reelvocab.core.data.bubble.BubbleSettings
 import app.reelvocab.core.data.bubble.BubbleTap
 import app.reelvocab.core.data.bubble.CaptureMode
+import app.reelvocab.core.data.bubble.MenuGroup
 import app.reelvocab.core.data.bubble.TapAction
+import app.reelvocab.core.data.bubble.groupCaptureModes
 import app.reelvocab.core.data.bubble.isOverTarget
+import app.reelvocab.core.data.bubble.parseMenuModes
 import app.reelvocab.core.data.bubble.resolveTapAction
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
@@ -1125,6 +1128,17 @@ class CaptureSessionService : Service() {
             ?.let { intent -> runCatching { startActivity(intent) } }
     }
 
+    private fun captureModeLabelRes(mode: CaptureMode): Int = when (mode) {
+        CaptureMode.SmartCopy -> R.string.capture_mode_smart_copy
+        CaptureMode.SmartOk -> R.string.capture_mode_smart_ok
+        CaptureMode.GuidedLines -> R.string.capture_mode_guided_lines
+        CaptureMode.QuickWords -> R.string.capture_mode_quick_words
+        CaptureMode.Video -> R.string.capture_mode_video
+        CaptureMode.Audio -> R.string.capture_mode_audio
+        CaptureMode.Dictionary -> R.string.capture_dictionary
+        CaptureMode.CaptureSettings -> R.string.capture_settings
+    }
+
     private fun launchCaptureMode(mode: CaptureMode) {
         when (mode) {
             CaptureMode.SmartCopy -> requestWordCapture(WordCaptureMode.SmartCopy)
@@ -1232,34 +1246,26 @@ class CaptureSessionService : Service() {
             }
             menu.addView(row)
         }
-        section(getString(R.string.capture_menu_words))
-        item(getString(R.string.capture_mode_smart_copy), CaptureMode.SmartCopy) {
-            launchCaptureMode(CaptureMode.SmartCopy)
+        val groupedModes = groupCaptureModes(parseMenuModes(settings.menuModes))
+        val sectionLabels = mapOf(
+            MenuGroup.Words to R.string.capture_menu_words,
+            MenuGroup.Record to R.string.capture_menu_record,
+            MenuGroup.More to R.string.capture_menu_more,
+        )
+        MenuGroup.entries.forEach { group ->
+            val modes = groupedModes[group].orEmpty()
+            val hasSleep = group == MenuGroup.More
+            if (modes.isEmpty() && !hasSleep) return@forEach
+            section(getString(sectionLabels.getValue(group)))
+            modes.forEach { mode ->
+                item(getString(captureModeLabelRes(mode)), mode) {
+                    launchCaptureMode(mode)
+                }
+            }
+            if (hasSleep) {
+                item(getString(R.string.capture_sleep)) { transitionToSleeping() }
+            }
         }
-        item(getString(R.string.capture_mode_smart_ok), CaptureMode.SmartOk) {
-            launchCaptureMode(CaptureMode.SmartOk)
-        }
-        item(getString(R.string.capture_mode_guided_lines), CaptureMode.GuidedLines) {
-            launchCaptureMode(CaptureMode.GuidedLines)
-        }
-        item(getString(R.string.capture_mode_quick_words), CaptureMode.QuickWords) {
-            launchCaptureMode(CaptureMode.QuickWords)
-        }
-        section(getString(R.string.capture_menu_record))
-        item(getString(R.string.capture_mode_video), CaptureMode.Video) {
-            launchCaptureMode(CaptureMode.Video)
-        }
-        item(getString(R.string.capture_mode_audio), CaptureMode.Audio) {
-            launchCaptureMode(CaptureMode.Audio)
-        }
-        section(getString(R.string.capture_menu_more))
-        item(getString(R.string.capture_dictionary), CaptureMode.Dictionary) {
-            launchCaptureMode(CaptureMode.Dictionary)
-        }
-        item(getString(R.string.capture_settings), CaptureMode.CaptureSettings) {
-            launchCaptureMode(CaptureMode.CaptureSettings)
-        }
-        item(getString(R.string.capture_sleep)) { transitionToSleeping() }
 
         val bounds = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             windowManager.currentWindowMetrics.bounds

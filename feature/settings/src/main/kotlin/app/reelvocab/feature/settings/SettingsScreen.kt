@@ -4,6 +4,8 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,6 +17,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -41,6 +45,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import android.os.Build
 import app.reelvocab.core.data.bubble.BubbleSettings
+import app.reelvocab.core.data.bubble.CaptureMode
+import app.reelvocab.core.data.bubble.MenuGroup
+import app.reelvocab.core.data.bubble.encodeMenuModes
+import app.reelvocab.core.data.bubble.groupCaptureModes
+import app.reelvocab.core.data.bubble.parseMenuModes
 import app.reelvocab.core.designsystem.component.CardSurface
 import app.reelvocab.core.designsystem.component.ReelListRow
 import app.reelvocab.core.designsystem.component.ReelScreenHeader
@@ -166,6 +175,9 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
     var showTextAlignDialog by remember { mutableStateOf(false) }
     var showBubbleTapDialog by remember { mutableStateOf(false) }
     var showDefaultModeDialog by remember { mutableStateOf(false) }
+    var showMenuItemsDialog by remember { mutableStateOf(false) }
+    val totalMenuModes = CaptureMode.entries.size
+    val enabledMenuModes = parseMenuModes(bubbleSettings.menuModes)
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -471,6 +483,21 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                     else -> "Unknown"
                 },
                 onClick = { onBubbleSettingsChange?.let { showDefaultModeDialog = true } },
+            )
+        }
+        item {
+            SettingsRow(
+                label = stringResource(R.string.settings_bubble_menu_items_label),
+                value = if (enabledMenuModes.size >= totalMenuModes) {
+                    stringResource(R.string.settings_bubble_menu_all)
+                } else {
+                    stringResource(
+                        R.string.settings_bubble_menu_count,
+                        enabledMenuModes.size,
+                        totalMenuModes,
+                    )
+                },
+                onClick = { onBubbleSettingsChange?.let { showMenuItemsDialog = true } },
             )
         }
 
@@ -783,6 +810,125 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
             onDismiss = { showDefaultModeDialog = false },
         )
     }
+
+    if (showMenuItemsDialog && onBubbleSettingsChange != null) {
+        BubbleMenuItemsDialog(
+            selected = bubbleSettings.menuModes,
+            defaultMode = bubbleSettings.defaultMode,
+            onSave = { value ->
+                onBubbleSettingsChange(bubbleSettings.copy(menuModes = value))
+                showMenuItemsDialog = false
+            },
+            onDismiss = { showMenuItemsDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun BubbleMenuItemsDialog(
+    selected: String,
+    defaultMode: String,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = ReelTheme.colors
+    val defaultCaptureMode = CaptureMode.fromStorage(defaultMode)
+    val groups = remember { groupCaptureModes(CaptureMode.entries) }
+    var enabled by remember(selected) { mutableStateOf(parseMenuModes(selected).toSet()) }
+    val sectionLabels = mapOf(
+        MenuGroup.Words to R.string.settings_menu_words,
+        MenuGroup.Record to R.string.settings_menu_record,
+        MenuGroup.More to R.string.settings_menu_more,
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.elevated,
+        titleContentColor = colors.textPrimary,
+        textContentColor = colors.textSecondary,
+        title = {
+            Text(
+                text = stringResource(R.string.settings_bubble_menu_items_label),
+                style = ReelTheme.type.titleM,
+            )
+        },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                MenuGroup.entries.forEach { group ->
+                    Text(
+                        text = stringResource(sectionLabels.getValue(group)),
+                        style = ReelTheme.type.label,
+                        color = colors.textTertiary,
+                        modifier = Modifier.padding(
+                            top = ReelTheme.spacing.s,
+                            bottom = ReelTheme.spacing.xs,
+                        ),
+                    )
+                    groups[group].orEmpty().forEach { mode ->
+                        val isDefault = mode == defaultCaptureMode
+                        val checked = isDefault || mode in enabled
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = !isDefault) {
+                                    enabled = if (mode in enabled) enabled - mode else enabled + mode
+                                }
+                                .padding(vertical = ReelTheme.spacing.xs),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(
+                                checked = checked,
+                                onCheckedChange = null,
+                                enabled = !isDefault,
+                                colors = CheckboxDefaults.colors(
+                                    checkedColor = colors.accent,
+                                    uncheckedColor = colors.textTertiary,
+                                    disabledCheckedColor = colors.accent,
+                                ),
+                            )
+                            Text(
+                                text = menuModeLabel(mode),
+                                style = ReelTheme.type.bodyL,
+                                color = colors.textPrimary,
+                                modifier = Modifier.padding(start = ReelTheme.spacing.s),
+                            )
+                            if (isDefault) {
+                                Text(
+                                    text = stringResource(R.string.settings_default_tag),
+                                    style = ReelTheme.type.label,
+                                    color = colors.accent,
+                                    modifier = Modifier.padding(start = ReelTheme.spacing.s),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(encodeMenuModes(enabled + listOfNotNull(defaultCaptureMode))) },
+            ) {
+                Text(text = stringResource(R.string.settings_save), color = colors.accent)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.settings_close), color = colors.textSecondary)
+            }
+        },
+    )
+}
+
+@Composable
+private fun menuModeLabel(mode: CaptureMode): String = when (mode) {
+    CaptureMode.SmartCopy -> stringResource(R.string.settings_word_mode_smart_copy)
+    CaptureMode.SmartOk -> stringResource(R.string.settings_word_mode_smart_ok)
+    CaptureMode.GuidedLines -> stringResource(R.string.settings_word_mode_guided)
+    CaptureMode.QuickWords -> stringResource(R.string.settings_word_mode_quick)
+    CaptureMode.Video -> stringResource(R.string.settings_default_mode_video)
+    CaptureMode.Audio -> stringResource(R.string.settings_default_mode_audio)
+    CaptureMode.Dictionary -> stringResource(R.string.settings_menu_dictionary)
+    CaptureMode.CaptureSettings -> stringResource(R.string.settings_menu_capture_settings)
 }
 
 @Composable

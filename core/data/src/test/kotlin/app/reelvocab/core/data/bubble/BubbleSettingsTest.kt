@@ -22,6 +22,7 @@ class BubbleSettingsTest {
         assertEquals("", bad.watermarkText)
         assertEquals("menu", bad.bubbleTap)
         assertEquals("smart_copy", bad.defaultMode)
+        assertEquals(DEFAULT_MENU_MODES, bad.menuModes)
     }
 
     @Test
@@ -43,5 +44,42 @@ class BubbleSettingsTest {
         assertEquals("Custom", good.watermarkText)
         assertEquals("default", good.bubbleTap)
         assertEquals("video", good.defaultMode)
+    }
+
+    @Test
+    fun testMenuModesKeepOnlyKnownModes() {
+        val valid = BubbleSettings(
+            defaultMode = "smart_copy",
+            menuModes = "video, dictionary ,bogus,video",
+        ).validated()
+
+        assertEquals("smart_copy,video,dictionary", valid.menuModes)
+    }
+
+    @Test
+    fun testMenuModesFallBackToAllWhenEmpty() {
+        val valid = BubbleSettings(menuModes = "").validated()
+
+        assertEquals(DEFAULT_MENU_MODES, valid.menuModes)
+    }
+
+    @Test
+    fun testMenuModesAlwaysIncludeDefaultMode() {
+        val valid = BubbleSettings(
+            defaultMode = "audio",
+            menuModes = "video",
+        ).validated()
+
+        assertEquals("video,audio", valid.menuModes)
+    }
+
+    @Test
+    fun testMenuModesIncludeFallbackDefaultMode() {
+        val valid = BubbleSettings(
+            defaultMode = "bogus",
+            menuModes = "video",
+        ).validated()
+
+        assertEquals("smart_copy,video", valid.menuModes)
     }
 }

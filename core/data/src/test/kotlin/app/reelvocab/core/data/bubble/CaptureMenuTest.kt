@@ -134,4 +134,26 @@ class CaptureMenuTest {
         assertEquals(BubbleTap.OpenMenu, BubbleTap.fromStorage("unknown"))
         assertEquals(null, CaptureMode.fromStorage("unknown"))
     }
+
+    @Test
+    fun `parseMenuModes returns canonical order and ignores unknown values`() {
+        assertEquals(
+            listOf(CaptureMode.Video, CaptureMode.Dictionary, CaptureMode.SmartCopy),
+            parseMenuModes("video, dictionary, smart_copy, unknown, video"),
+        )
+    }
+
+    @Test
+    fun `encodeMenuModes writes canonical storage order`() {
+        assertEquals(
+            "smart_copy,video,dictionary",
+            encodeMenuModes(listOf(CaptureMode.Dictionary, CaptureMode.Video, CaptureMode.SmartCopy)),
+        )
+    }
+
+    @Test
+    fun `menu modes round trip through storage`() {
+        val modes = listOf(CaptureMode.QuickWords, CaptureMode.Audio, CaptureMode.CaptureSettings)
+        assertEquals(modes.sortedBy { it.ordinal }, parseMenuModes(encodeMenuModes(modes)))
+    }
 }
