@@ -38,6 +38,7 @@ data object DictionaryRoute
 @Composable
 fun DictionaryScreen(
     modifier: Modifier = Modifier,
+    showBottomBar: Boolean = true,
     viewModel: DictionaryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -51,7 +52,7 @@ fun DictionaryScreen(
             start = ReelTheme.spacing.screenH,
             end = ReelTheme.spacing.screenH,
             top = ReelTheme.spacing.xl,
-            bottom = ReelTheme.spacing.screenBottom,
+            bottom = if (showBottomBar) ReelTheme.spacing.screenBottom else ReelTheme.spacing.xl,
         ),
         verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
     ) {

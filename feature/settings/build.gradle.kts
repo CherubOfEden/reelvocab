@@ -34,6 +34,8 @@ android {
 dependencies {
     api(project(":core:designsystem"))
     implementation(project(":core:common"))
+    implementation(project(":core:data"))
+    implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.kotlinx.serialization.json)
     testImplementation(libs.junit)

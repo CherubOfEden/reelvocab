@@ -39,6 +39,17 @@ import app.reelvocab.core.domain.model.MediaVaultRepository
 import app.reelvocab.core.domain.model.VaultItem
 import app.reelvocab.core.domain.model.VaultKind
 import app.reelvocab.core.common.DiagLog
+import app.reelvocab.core.data.bubble.BubbleState
+import app.reelvocab.core.data.bubble.BubbleStateManager
+import app.reelvocab.core.data.bubble.BubbleSettings
+import app.reelvocab.core.data.bubble.BubbleTap
+import app.reelvocab.core.data.bubble.CaptureMode
+import app.reelvocab.core.data.bubble.MenuGroup
+import app.reelvocab.core.data.bubble.TapAction
+import app.reelvocab.core.data.bubble.groupCaptureModes
+import app.reelvocab.core.data.bubble.isOverTarget
+import app.reelvocab.core.data.bubble.parseMenuModes
+import app.reelvocab.core.data.bubble.resolveTapAction
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
 import java.io.FileOutputStream
@@ -55,6 +66,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -86,15 +98,37 @@ class CaptureSessionService : Service() {
 
     @Inject lateinit var vault: MediaVaultRepository
 
+    private val stateManager = BubbleStateManager()
+    private var idleTimerJob: kotlinx.coroutines.Job? = null
+    @Volatile private var isActiveUse = false
+
+    private val bubblePrefsListener =
+        android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (CapturePreferences.isSleepTimerKey(key)) {
+                handler.post {
+                    if (stateManager.state == BubbleState.Awake && !isActiveUse) {
+                        // Cancel the old timer and restart with the new value.
+                        startIdleTimer()
+                    }
+                }
+            }
+        }
+    
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var windowManager: WindowManager
     private var pill: View? = null
     private var projection: MediaProjection? = null
     private var ghosting = false
+    @Volatile private var recordingActive = false
     private var pillPosition = Pair(0, 0)
     private var session: app.reelvocab.feature.capture.session.CaptureSession? = null
     private var pauseBar: View? = null
     private var wakeLock: android.os.PowerManager.WakeLock? = null
+    private var cancelTarget: View? = null
+    private var cancelTargetParams: WindowManager.LayoutParams? = null
+    private var cancelMode = false
+    private var cancelMagnetized = false
+    private var longPressRunnable: Runnable? = null
 
     private fun acquireWakeLock() {
         if (wakeLock == null) {
@@ -104,17 +138,224 @@ class CaptureSessionService : Service() {
         wakeLock?.acquire(10 * 60 * 1000L /* 10 minutes */)
     }
 
-    private fun releaseWakeLock() {
-        wakeLock?.takeIf { it.isHeld }?.release()
+    private fun startIdleTimer() {
+        idleTimerJob?.cancel()
+        idleTimerJob = null
+        // Only count down while the bubble is awake and not being used/recording.
+        if (stateManager.state != BubbleState.Awake || isActiveUse || recordingActive) return
+        val settings = CapturePreferences.bubbleSettings(this)
+        if (settings.autoSleepSeconds > 0) {
+            idleTimerJob = scope.launch {
+                delay(settings.autoSleepSeconds * 1000L)
+                transitionToSleeping()
+            }
+        }
+    }
+
+    private fun setActiveUse(active: Boolean) {
+        isActiveUse = active
+        handler.post {
+            if (active) {
+                idleTimerJob?.cancel()
+                idleTimerJob = null
+            } else {
+                startIdleTimer()
+            }
+        }
+    }
+
+    private fun transitionToSleeping() {
+        // Never sleep while a capture or recording is in progress.
+        if (isActiveUse || recordingActive) return
+        if (stateManager.state == BubbleState.Awake) {
+            stateManager.transitionToSleeping()
+            val settings = CapturePreferences.bubbleSettings(this)
+            // ViewPropertyAnimator must run on the main looper.
+            handler.post {
+                pill?.animate()?.alpha(settings.sleepOpacity)?.setDuration(200)?.start()
+                removeModeMenu()
+            }
+        }
+    }
+
+    private fun transitionToAwake() {
+        if (stateManager.state == BubbleState.Sleeping) {
+            stateManager.transitionToAwake()
+            // ViewPropertyAnimator must run on the main looper.
+            handler.post {
+                pill?.animate()?.alpha(1.0f)?.setDuration(200)?.start()
+            }
+            startIdleTimer()
+        }
+    }
+
+    private fun loadWatermarkBitmap(path: String): android.graphics.Bitmap? {
+        if (path.isBlank()) return null
+        return runCatching {
+            val file = File(path)
+            if (!file.exists()) return@runCatching null
+            android.graphics.BitmapFactory.decodeFile(file.absolutePath)
+        }.getOrNull()
+    }
+
+    private fun balanceTextIntoLines(text: String, numLines: Int): String {
+        val words = text.split("\\s+".toRegex()).filter { it.isNotBlank() }
+        if (numLines <= 1 || words.size <= 1) return text
+        val lines = mutableListOf<MutableList<String>>()
+        for (i in 0 until numLines) lines.add(mutableListOf())
+        
+        val wordsPerLine = kotlin.math.ceil(words.size.toFloat() / numLines).toInt()
+        var currentLine = 0
+        for ((index, word) in words.withIndex()) {
+            if (index > 0 && index % wordsPerLine == 0 && currentLine < numLines - 1) {
+                currentLine++
+            }
+            lines[currentLine].add(word)
+        }
+        return lines.filter { it.isNotEmpty() }.joinToString("\n") { it.joinToString(" ") }
     }
 
     private fun setGhostMode(enabled: Boolean) {
-        val view = pill ?: return
+        // Update state flags before touching the view so the sleep-timer state can
+        // never drift out of sync with the recording state (e.g. if pill is null).
         ghosting = enabled
-        val opacity = if (enabled) CapturePreferences.ghostOpacity(this) else 1.0f
+        val settings = CapturePreferences.bubbleSettings(this)
+        
+        if (enabled) {
+            // The bubble just became the faint "recording" ghost bubble, i.e. a
+            // video/audio recording is now active. Kill the idle/sleep timer now.
+            recordingActive = true
+            setActiveUse(true)
+            val recOpacity = settings.recordingOpacity
+            val watermark = settings.watermarkMode
+            val text = settings.watermarkText
+            Log.e("BUBBLE_DEBUG", "Recording appearance: opacity=$recOpacity, watermark=$watermark, text=$text")
+        }
+        val view = pill ?: return
+        val opacity = if (enabled) settings.recordingOpacity else 1.0f
         view.alpha = opacity
         
+        val iconView = view.findViewById<android.widget.ImageView>(R.id.bubble_icon)
+        val textView = view.findViewById<android.widget.TextView>(R.id.bubble_text)
+        val imageView = view.findViewById<android.widget.ImageView>(R.id.bubble_image)
+        val density = resources.displayMetrics.density
+        val defaultSize = (PILL_SIZE_DP * density).toInt()
         val params = view.layoutParams as WindowManager.LayoutParams
+        
+        if (enabled && settings.watermarkMode == "text") {
+            iconView.visibility = View.GONE
+            imageView.visibility = View.GONE
+            view.clipToOutline = false
+            textView.visibility = View.VISIBLE
+            textView.textSize = settings.watermarkFontSize
+            
+            // Set text alignment
+            textView.gravity = when (settings.watermarkTextAlign) {
+                "left" -> Gravity.START
+                "right" -> Gravity.END
+                else -> Gravity.CENTER
+            }
+            
+            val rawText = settings.watermarkText
+            val displayText = balanceTextIntoLines(rawText, settings.watermarkLines)
+            textView.text = displayText
+            
+            val paint = textView.paint
+            paint.textSize = settings.watermarkFontSize * density
+            
+            val lines = displayText.split("\n")
+            val maxLineWidth = lines.maxOf { paint.measureText(it) }
+            val lineHeight = paint.textSize * 1.2f
+            val totalHeight = lineHeight * lines.size
+            
+            val horizontalPadding = (20 * density).toInt()
+            val verticalPadding = (16 * density).toInt()
+            
+            if (settings.watermarkLayoutMode == "stacked") {
+                // Perfect circle with 1:1 aspect ratio, increasing size to fit text
+                val contentDimension = kotlin.math.max(maxLineWidth, totalHeight)
+                val circleSize = (contentDimension + horizontalPadding * 2).toInt().coerceAtLeast(defaultSize)
+                
+                params.width = circleSize
+                params.height = circleSize
+                
+                (view.background as? GradientDrawable)?.apply {
+                    shape = GradientDrawable.OVAL
+                    if (settings.bubbleBorderSize > 0f) {
+                        setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), ReelDarkColors.accent.toArgb())
+                    } else {
+                        setStroke(0, android.graphics.Color.TRANSPARENT)
+                    }
+                }
+            } else {
+                // Linear / multi-line capsule/rectangle matching wrapped text exactly
+                val rectWidth = (maxLineWidth + horizontalPadding * 2).toInt().coerceAtLeast(defaultSize)
+                val rectHeight = (totalHeight + verticalPadding * 2).toInt().coerceAtLeast(defaultSize)
+                
+                params.width = rectWidth
+                params.height = rectHeight
+                
+                (view.background as? GradientDrawable)?.apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = rectHeight / 2f
+                    if (settings.bubbleBorderSize > 0f) {
+                        setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), ReelDarkColors.accent.toArgb())
+                    } else {
+                        setStroke(0, android.graphics.Color.TRANSPARENT)
+                    }
+                }
+            }
+        } else if (enabled && settings.watermarkMode == "image") {
+            iconView.visibility = View.GONE
+            textView.visibility = View.GONE
+            
+            val bitmap = loadWatermarkBitmap(settings.watermarkImageUri)
+            val sizePx = (settings.watermarkImageSize * density).roundToInt().coerceAtLeast(defaultSize)
+            params.width = sizePx
+            params.height = sizePx
+            
+            if (bitmap != null) {
+                imageView.layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    Gravity.CENTER,
+                )
+                imageView.setImageBitmap(bitmap)
+                imageView.visibility = View.VISIBLE
+                view.clipToOutline = true
+            } else {
+                imageView.visibility = View.GONE
+                iconView.visibility = View.VISIBLE
+                view.clipToOutline = false
+            }
+            
+            (view.background as? GradientDrawable)?.apply {
+                shape = GradientDrawable.OVAL
+                if (settings.bubbleBorderSize > 0f) {
+                    setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), ReelDarkColors.accent.toArgb())
+                } else {
+                    setStroke(0, android.graphics.Color.TRANSPARENT)
+                }
+            }
+        } else {
+            iconView.visibility = View.VISIBLE
+            textView.visibility = View.GONE
+            imageView.visibility = View.GONE
+            view.clipToOutline = false
+            
+            params.width = defaultSize
+            params.height = defaultSize
+            
+            (view.background as? GradientDrawable)?.apply {
+                shape = GradientDrawable.OVAL
+                if (settings.bubbleBorderSize > 0f) {
+                    setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), ReelDarkColors.accent.toArgb())
+                } else {
+                    setStroke(0, android.graphics.Color.TRANSPARENT)
+                }
+            }
+        }
+        
         if (enabled) {
             params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
         } else {
@@ -152,7 +393,9 @@ class CaptureSessionService : Service() {
         activeInstance = this
         windowManager = getSystemService(WindowManager::class.java)
         setRunning(true)
+        BubbleTileService.refreshTile(this)
         createChannel()
+        CapturePreferences.registerBubbleListener(this, bubblePrefsListener)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -201,6 +444,8 @@ class CaptureSessionService : Service() {
             ACTION_CAPTURE -> startWordCapture()
 
             ACTION_CROP_STARTED -> {
+                // A capture/crop flow is active; pause the sleep countdown.
+                setActiveUse(true)
                 // Don't hide pill in recording mode - it will show ghost bubble later
                 if (!isRecordingModeCrop) {
                     Log.e("BUBBLE_DEBUG", "bubble visibility -> ${View.GONE}", Throwable())
@@ -216,13 +461,19 @@ class CaptureSessionService : Service() {
                 releaseProjection()
                 removeModeMenu(animate = false)
                 setGhostMode(true)
+                // Recording is now in progress; pause the sleep countdown.
+                setActiveUse(true)
             }
 
             ACTION_RECORDING_STOPPED -> {
                 removeModeMenu()
                 removePauseBar()
                 setGhostMode(false)
+                // Recording has ended; the bubble can sleep again.
+                recordingActive = false
                 if (isRunning && pill == null) ensurePill()
+                // Bubble is awake again after recording; resume the idle timer.
+                setActiveUse(false)
             }
 
             ACTION_RELEASE_CAPTURE -> releaseCaptureSession()
@@ -240,6 +491,7 @@ class CaptureSessionService : Service() {
         Log.e("BUBBLE_DEBUG", "SERVICE onDestroy", Throwable())
         Log.e("CAPTURE_DEBUG", "SERVICE DESTROYED")
         if (activeInstance === this) activeInstance = null
+        CapturePreferences.unregisterBubbleListener(this, bubblePrefsListener)
         cancelCapture()
         session?.release(app.reelvocab.feature.capture.session.ReleaseReason.ServiceDestroyed)
         session = null
@@ -248,6 +500,7 @@ class CaptureSessionService : Service() {
         removeModeMenu(animate = false)
         scope.cancel()
         setRunning(false)
+        BubbleTileService.refreshTile(this)
         super.onDestroy()
     }
 
@@ -305,11 +558,16 @@ class CaptureSessionService : Service() {
         val size = (PILL_SIZE_DP * density).roundToInt()
         val margin = (PILL_MARGIN_DP * density).roundToInt()
 
+        val settings = CapturePreferences.bubbleSettings(this)
         val pillFrame = FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(ReelDarkColors.base.toArgb())
-                setStroke((1.5f * density).roundToInt().coerceAtLeast(1), ReelDarkColors.accent.toArgb())
+                if (settings.bubbleBorderSize > 0f) {
+                    setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), ReelDarkColors.accent.toArgb())
+                } else {
+                    setStroke(0, android.graphics.Color.TRANSPARENT)
+                }
             }
             elevation = 10f * density
             contentDescription = getString(R.string.capture_pill_description)
@@ -318,11 +576,39 @@ class CaptureSessionService : Service() {
         val iconSize = (PILL_ICON_DP * density).roundToInt()
         pillFrame.addView(
             ImageView(this).apply {
+                id = R.id.bubble_icon
                 setImageResource(R.drawable.ic_capture_scan)
                 setColorFilter(ReelDarkColors.accent.toArgb(), android.graphics.PorterDuff.Mode.SRC_IN)
                 layoutParams = FrameLayout.LayoutParams(
                     iconSize,
                     iconSize,
+                    Gravity.CENTER,
+                )
+            },
+        )
+        pillFrame.addView(
+            TextView(this).apply {
+                id = R.id.bubble_text
+                visibility = View.GONE
+                textSize = 12f
+                setTextColor(ReelDarkColors.textPrimary.toArgb())
+                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                setShadowLayer(4f, 0f, 1f, android.graphics.Color.BLACK)
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.CENTER,
+                )
+            },
+        )
+        pillFrame.addView(
+            ImageView(this).apply {
+                id = R.id.bubble_image
+                visibility = View.GONE
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
                     Gravity.CENTER,
                 )
             },
@@ -351,6 +637,10 @@ class CaptureSessionService : Service() {
         runCatching { windowManager.addView(pillFrame, params) }.onSuccess { 
             pill = pillFrame
             Log.e("BUBBLE_DEBUG", "ADDING bubble view", Throwable())
+            // Prepare the (hidden) drag-to-cancel target alongside the bubble.
+            ensureCancelTarget()
+            // Start the idle timer for the freshly shown (awake) bubble.
+            startIdleTimer()
         }
         return pill != null
     }
@@ -365,15 +655,36 @@ class CaptureSessionService : Service() {
             object : GestureDetector.SimpleOnGestureListener() {
                 override fun onDown(e: MotionEvent): Boolean = true
                 override fun onSingleTapUp(e: MotionEvent): Boolean {
-                    if (ghosting) {
-                        // Single tap does nothing while recording per requirements
-                        return true
+                    val settings = CapturePreferences.bubbleSettings(this@CaptureSessionService)
+                    val action = resolveTapAction(
+                        bubbleTapSetting = BubbleTap.fromStorage(settings.bubbleTap),
+                        defaultMode = CaptureMode.fromStorage(settings.defaultMode) ?: CaptureMode.SmartCopy,
+                        bubbleState = when {
+                            stateManager.state == BubbleState.Sleeping -> BubbleState.Sleeping
+                            ghosting -> BubbleState.Recording
+                            else -> BubbleState.Awake
+                        },
+                    )
+                    when (action) {
+                        TapAction.DoNothing -> Unit
+                        is TapAction.LaunchMode -> {
+                            startIdleTimer()
+                            removeModeMenu(animate = false)
+                            launchCaptureMode(action.mode)
+                        }
+                        TapAction.OpenMenu -> {
+                            startIdleTimer()
+                            showModeMenu()
+                        }
                     }
-                    onPillTapped()
                     return true
                 }
 
                 override fun onDoubleTap(e: MotionEvent): Boolean {
+                    if (stateManager.state == BubbleState.Sleeping) {
+                        transitionToAwake()
+                        return true
+                    }
                     if (ghosting) {
                         // Double tap pauses recording
                         val viber = getSystemService(android.os.Vibrator::class.java)
@@ -389,10 +700,6 @@ class CaptureSessionService : Service() {
                     }
                     return false
                 }
-
-                override fun onLongPress(e: MotionEvent) {
-                    if (!ghosting) showModeMenu()
-                }
             },
         )
         val slop = android.view.ViewConfiguration.get(this).scaledTouchSlop
@@ -404,34 +711,74 @@ class CaptureSessionService : Service() {
 
         view.setOnTouchListener { v, event ->
             gestures.onTouchEvent(event)
-            if (ghosting && event.actionMasked == MotionEvent.ACTION_DOWN) {
-                // Return false or let through if outside active interaction or non-focusable
+            if (ghosting || stateManager.state == BubbleState.Sleeping) {
+                if (stateManager.state == BubbleState.Sleeping && event.actionMasked == MotionEvent.ACTION_DOWN) {
+                    // Let gestures (double tap) process
+                } else if (stateManager.state == BubbleState.Sleeping) {
+                    return@setOnTouchListener false
+                }
             }
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    if (ghosting) return@setOnTouchListener false // Touch-through dead zone
+                    if (ghosting || stateManager.state == BubbleState.Sleeping) return@setOnTouchListener false
+                    // Any touch on an awake bubble restarts the idle timer.
+                    startIdleTimer()
                     startX = params.x
                     startY = params.y
                     downX = event.rawX
                     downY = event.rawY
                     dragging = false
+                    cancelMode = false
+                    cancelMagnetized = false
+                    // Long-press -> drag-to-cancel mode.
+                    val lp = Runnable {
+                        longPressRunnable = null
+                        if (ghosting || stateManager.state != BubbleState.Awake || cancelMode) return@Runnable
+                        cancelMode = true
+                        cancelMagnetized = false
+                        dragging = false
+                        // Cancel mode is active use; keep the bubble awake.
+                        setActiveUse(true)
+                        hapticTick()
+                        removeModeMenu(animate = false)
+                        showCancelTarget()
+                    }
+                    longPressRunnable = lp
+                    handler.postDelayed(lp, LONG_PRESS_MS)
                     true
                 }
 
                 MotionEvent.ACTION_MOVE -> {
-                    if (ghosting) return@setOnTouchListener false
+                    if (ghosting || stateManager.state == BubbleState.Sleeping) return@setOnTouchListener false
                     val dx = event.rawX - downX
                     val dy = event.rawY - downY
-                    if (!dragging && (abs(dx) > slop || abs(dy) > slop)) dragging = true
-                    if (dragging) {
+                    if (cancelMode) {
+                        // Drag-to-cancel: bubble follows the finger continuously.
                         params.x = (startX + dx).roundToInt()
                         params.y = (startY + dy).roundToInt()
                         windowManager.updateViewLayout(v, params)
+                        updateCancelMagnet(v, params)
+                    } else {
+                        if (!dragging && (abs(dx) > slop || abs(dy) > slop)) {
+                            // Moved before the long-press fired: treat as a drag.
+                            cancelLongPress()
+                            dragging = true
+                        }
+                        if (dragging) {
+                            params.x = (startX + dx).roundToInt()
+                            params.y = (startY + dy).roundToInt()
+                            windowManager.updateViewLayout(v, params)
+                        }
                     }
                     true
                 }
 
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    cancelLongPress()
+                    if (cancelMode) {
+                        finishCancelMode(v, params)
+                        return@setOnTouchListener true
+                    }
                     if (ghosting) return@setOnTouchListener false
                     if (dragging) {
                         val metrics = resources.displayMetrics
@@ -443,6 +790,8 @@ class CaptureSessionService : Service() {
                         params.y = params.y.coerceIn(0, metrics.heightPixels - v.height)
                         windowManager.updateViewLayout(v, params)
                         CapturePreferences.setBubblePosition(this, params.x, params.y)
+                        // Dragging counts as interaction; restart the idle timer.
+                        startIdleTimer()
                     }
                     dragging
                 }
@@ -452,21 +801,104 @@ class CaptureSessionService : Service() {
         }
     }
 
-    private fun onPillTapped() {
-        val now = System.currentTimeMillis()
-        val sid = session?.hashCode() ?: 0
-        DiagLog.log("BUBBLE_TAP time=$now session=$sid")
-        Log.e("CAPTURE_DEBUG", "BUBBLE_TAP time=$now session=$sid")
-        removeModeMenu()
-        when (CapturePreferences.pipMode(this)) {
-            PipCaptureMode.WordsOnly -> {
-                DiagLog.log("MENU_ITEM mode=WordsOnly time=$now")
-                startWordCapture()
-            }
-            PipCaptureMode.Video -> openRecorder(CaptureActivity.MODE_VIDEO)
-            PipCaptureMode.Audio -> openRecorder(CaptureActivity.MODE_AUDIO)
-            PipCaptureMode.All -> showModeMenu()
+    private fun cancelLongPress() {
+        longPressRunnable?.let { handler.removeCallbacks(it) }
+        longPressRunnable = null
+    }
+
+    private fun hapticTick() {
+        val viber = getSystemService(android.os.Vibrator::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            viber?.vibrate(android.os.VibrationEffect.createOneShot(30L, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+        } else {
+            @Suppress("DEPRECATION")
+            viber?.vibrate(30L)
         }
+    }
+
+    private fun showCancelTarget() {
+        ensureCancelTarget()
+        val target = cancelTarget ?: return
+        target.scaleX = 1f
+        target.scaleY = 1f
+        target.visibility = View.VISIBLE
+        target.animate()?.cancel()
+        target.animate()?.alpha(1f)?.setDuration(150L)?.start()
+    }
+
+    private fun hideCancelTarget() {
+        val target = cancelTarget ?: return
+        target.animate()?.cancel()
+        target.animate()?.alpha(0f)?.setDuration(150L)?.withEndAction {
+            if (!cancelMode) target.visibility = View.GONE
+        }?.start()
+    }
+
+    /** Scales the target while the bubble is magnetized over it. */
+    private fun updateCancelMagnet(view: View, params: WindowManager.LayoutParams) {
+        val target = cancelTarget ?: return
+        val targetParams = cancelTargetParams ?: return
+        val density = resources.displayMetrics.density
+        val radius = CANCEL_TARGET_RADIUS_DP * density
+        val bubbleCx = params.x + view.width / 2f
+        val bubbleCy = params.y + view.height / 2f
+        val targetCx = targetParams.x + target.width / 2f
+        val targetCy = targetParams.y + target.height / 2f
+        val over = isOverTarget(bubbleCx, bubbleCy, targetCx, targetCy, radius)
+        if (over) {
+            // Magnetize: snap the bubble center onto the target center.
+            params.x = (targetCx - view.width / 2f).roundToInt()
+            params.y = (targetCy - view.height / 2f).roundToInt()
+            windowManager.updateViewLayout(view, params)
+        }
+        if (over != cancelMagnetized) {
+            cancelMagnetized = over
+            val scale = if (over) CANCEL_TARGET_ACTIVE_SCALE else 1f
+            target.animate()?.scaleX(scale)?.scaleY(scale)?.setDuration(120L)?.start()
+        }
+    }
+
+    private fun finishCancelMode(view: View, params: WindowManager.LayoutParams) {
+        val target = cancelTarget
+        val targetParams = cancelTargetParams
+        val overTarget = if (target != null && targetParams != null) {
+            val density = resources.displayMetrics.density
+            val radius = CANCEL_TARGET_RADIUS_DP * density
+            val bubbleCx = params.x + view.width / 2f
+            val bubbleCy = params.y + view.height / 2f
+            val targetCx = targetParams.x + target.width / 2f
+            val targetCy = targetParams.y + target.height / 2f
+            isOverTarget(bubbleCx, bubbleCy, targetCx, targetCy, radius)
+        } else {
+            false
+        }
+        cancelMode = false
+        cancelMagnetized = false
+        hideCancelTarget()
+        if (overTarget) {
+            turnBubbleOff()
+            return
+        }
+        // Not over the target: drop the bubble where released; it stays awake.
+        val metrics = resources.displayMetrics
+        params.y = params.y.coerceIn(0, metrics.heightPixels - view.height)
+        windowManager.updateViewLayout(view, params)
+        CapturePreferences.setBubblePosition(this, params.x, params.y)
+        // Leaving cancel mode ends active use; restart the sleep countdown.
+        setActiveUse(false)
+    }
+
+    private fun turnBubbleOff() {
+        val message = getString(R.string.bubble_off_toast)
+        runCatching {
+            session?.release(app.reelvocab.feature.capture.session.ReleaseReason.BubbleOff)
+        }
+        session = null
+        cancelMode = false
+        cancelMagnetized = false
+        removePill()
+        stopEverything()
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
     }
 
     private fun showPauseBar() {
@@ -635,15 +1067,18 @@ class CaptureSessionService : Service() {
         
         when (decision) {
             is CaptureEntryAction.Capture -> {
+                setActiveUse(true)
                 pendingWordMode = captureMode
                 DiagLog.log("CAPTURE_FRAME_ENTRY time=$now")
                 captureFrame()
             }
             CaptureEntryAction.AskPermissionThenCapture -> {
+                setActiveUse(true)
                 pendingWordMode = captureMode
                 askForPermission()
             }
             CaptureEntryAction.WaitForPermission -> {
+                setActiveUse(true)
                 pendingWordMode = captureMode
                 askForPermission()
             }
@@ -671,6 +1106,8 @@ class CaptureSessionService : Service() {
 
     private fun openRecorder(mode: String) {
         removeModeMenu()
+        // A recorder is being launched; pause the sleep countdown.
+        setActiveUse(true)
         // Drop the word-capture projection before the recorder obtains its own fresh
         // consent, so the two flows never hold a MediaProjection at the same time.
         releaseProjection()
@@ -689,6 +1126,38 @@ class CaptureSessionService : Service() {
             ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             ?.putExtra("app.reelvocab.extra.OPEN_SETTINGS", true)
             ?.let { intent -> runCatching { startActivity(intent) } }
+    }
+
+    private fun captureModeLabelRes(mode: CaptureMode): Int = when (mode) {
+        CaptureMode.SmartCopy -> R.string.capture_mode_smart_copy
+        CaptureMode.SmartOk -> R.string.capture_mode_smart_ok
+        CaptureMode.GuidedLines -> R.string.capture_mode_guided_lines
+        CaptureMode.QuickWords -> R.string.capture_mode_quick_words
+        CaptureMode.Video -> R.string.capture_mode_video
+        CaptureMode.Audio -> R.string.capture_mode_audio
+        CaptureMode.Dictionary -> R.string.capture_dictionary
+        CaptureMode.CaptureSettings -> R.string.capture_settings
+    }
+
+    private fun launchCaptureMode(mode: CaptureMode) {
+        when (mode) {
+            CaptureMode.SmartCopy -> requestWordCapture(WordCaptureMode.SmartCopy)
+            CaptureMode.SmartOk -> requestWordCapture(WordCaptureMode.SmartOk)
+            CaptureMode.GuidedLines -> requestWordCapture(WordCaptureMode.GuidedLines)
+            CaptureMode.QuickWords -> requestWordCapture(WordCaptureMode.QuickWords)
+            CaptureMode.Video -> openRecorder(CaptureActivity.MODE_VIDEO)
+            CaptureMode.Audio -> openRecorder(CaptureActivity.MODE_AUDIO)
+            CaptureMode.Dictionary -> openQuickDictionary()
+            CaptureMode.CaptureSettings -> openCaptureSettings()
+        }
+    }
+
+    private fun openQuickDictionary() {
+        val intent = Intent(this, QuickDictionaryActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+        }
+        CaptureLaunch.logLaunch("QuickDictionaryActivity", this)
+        startActivity(intent)
     }
 
     private fun showModeMenu() {
@@ -712,41 +1181,91 @@ class CaptureSessionService : Service() {
             elevation = 10f * density
             isClickable = true
         }
-        fun item(label: String, action: () -> Unit) {
+        val settings = CapturePreferences.bubbleSettings(this)
+        val defaultMode = CaptureMode.fromStorage(settings.defaultMode)
+        fun section(title: String) {
             menu.addView(
                 TextView(this).apply {
-                    text = label
-                    textSize = 15f
+                    text = title
+                    textSize = 10f
                     typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-                    setTextColor(ReelDarkColors.textPrimary.toArgb())
+                    setTextColor(ReelDarkColors.textTertiary.toArgb())
+                    letterSpacing = 0.12f
                     setPadding(
                         (18 * density).toInt(),
-                        (14 * density).toInt(),
+                        (10 * density).toInt(),
                         (18 * density).toInt(),
-                        (14 * density).toInt(),
+                        (4 * density).toInt(),
                     )
-                    setOnClickListener {
-                        removeModeMenu(animate = false)
-                        action()
-                    }
                 },
             )
         }
-        item(getString(R.string.capture_mode_smart_copy)) {
-            requestWordCapture(WordCaptureMode.SmartCopy)
+        fun item(label: String, mode: CaptureMode? = null, action: () -> Unit) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(
+                    (18 * density).toInt(),
+                    (14 * density).toInt(),
+                    (18 * density).toInt(),
+                    (14 * density).toInt(),
+                )
+                setOnClickListener {
+                    removeModeMenu(animate = false)
+                    action()
+                }
+                addView(
+                    TextView(context).apply {
+                        text = label
+                        textSize = 15f
+                        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                        setTextColor(ReelDarkColors.textPrimary.toArgb())
+                        layoutParams = LinearLayout.LayoutParams(
+                            0,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            1f,
+                        )
+                    },
+                )
+                if (mode != null && mode == defaultMode) {
+                    addView(
+                        View(context).apply {
+                            background = GradientDrawable().apply {
+                                shape = GradientDrawable.OVAL
+                                setColor(ReelDarkColors.gold.toArgb())
+                            }
+                            layoutParams = LinearLayout.LayoutParams(
+                                (6 * density).toInt(),
+                                (6 * density).toInt(),
+                            ).apply {
+                                marginStart = (8 * density).toInt()
+                            }
+                        },
+                    )
+                }
+            }
+            menu.addView(row)
         }
-        item(getString(R.string.capture_mode_smart_ok)) {
-            requestWordCapture(WordCaptureMode.SmartOk)
+        val groupedModes = groupCaptureModes(parseMenuModes(settings.menuModes))
+        val sectionLabels = mapOf(
+            MenuGroup.Words to R.string.capture_menu_words,
+            MenuGroup.Record to R.string.capture_menu_record,
+            MenuGroup.More to R.string.capture_menu_more,
+        )
+        MenuGroup.entries.forEach { group ->
+            val modes = groupedModes[group].orEmpty()
+            val hasSleep = group == MenuGroup.More
+            if (modes.isEmpty() && !hasSleep) return@forEach
+            section(getString(sectionLabels.getValue(group)))
+            modes.forEach { mode ->
+                item(getString(captureModeLabelRes(mode)), mode) {
+                    launchCaptureMode(mode)
+                }
+            }
+            if (hasSleep) {
+                item(getString(R.string.capture_sleep)) { transitionToSleeping() }
+            }
         }
-        item(getString(R.string.capture_mode_guided_lines)) {
-            requestWordCapture(WordCaptureMode.GuidedLines)
-        }
-        item(getString(R.string.capture_mode_quick_words)) {
-            requestWordCapture(WordCaptureMode.QuickWords)
-        }
-        item(getString(R.string.capture_mode_video)) { openRecorder(CaptureActivity.MODE_VIDEO) }
-        item(getString(R.string.capture_mode_audio)) { openRecorder(CaptureActivity.MODE_AUDIO) }
-        item(getString(R.string.capture_settings)) { openCaptureSettings() }
 
         val bounds = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             windowManager.currentWindowMetrics.bounds
@@ -955,6 +1474,8 @@ class CaptureSessionService : Service() {
             return
         }
         capturing = true
+        // A capture is now in progress; pause the sleep countdown.
+        setActiveUse(true)
         val generation = captureGeneration
         val hideOverlays = pill != null || modeMenu != null
         if (hideOverlays) {
@@ -1087,6 +1608,9 @@ class CaptureSessionService : Service() {
         pill?.visibility = View.VISIBLE
         val newMenuVisibility = View.VISIBLE
         modeMenu?.visibility = View.VISIBLE
+        // The capture flow has ended; resume the sleep countdown unless a
+        // recording is still running (its ghost bubble is in use).
+        if (!ghosting && !recordingActive) setActiveUse(false)
     }
 
     private fun releaseCaptureSession() {
@@ -1131,9 +1655,62 @@ class CaptureSessionService : Service() {
     }
 
     private fun removePill() {
+        removeCancelTarget()
         val current = pill ?: return
         Log.e("BUBBLE_DEBUG", "REMOVING bubble view", Throwable())
         pill = null
+        runCatching { windowManager.removeView(current) }
+    }
+
+    private fun ensureCancelTarget() {
+        if (cancelTarget != null) return
+        val density = resources.displayMetrics.density
+        val size = (CANCEL_TARGET_SIZE_DP * density).roundToInt()
+        val metrics = resources.displayMetrics
+        val view = FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                // Quiet-luxury palette: dark charcoal fill, muted bronze ring.
+                setColor(ReelDarkColors.elevated.toArgb())
+                setStroke((2f * density).roundToInt().coerceAtLeast(1), ReelDarkColors.gold.toArgb())
+            }
+            elevation = 12f * density
+            // Purely visual until Cancel Mode is entered.
+            alpha = 0f
+            visibility = View.GONE
+        }
+        view.addView(
+            ImageView(this).apply {
+                setImageResource(android.R.drawable.ic_menu_close_clear_cancel)
+                // Muted bronze "X" to match the accent.
+                setColorFilter(ReelDarkColors.gold.toArgb())
+                val icon = (size * 0.45f).roundToInt()
+                layoutParams = FrameLayout.LayoutParams(icon, icon, Gravity.CENTER)
+            },
+        )
+        val params = WindowManager.LayoutParams(
+            size,
+            size,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                // Never intercept touches; hit-testing is done in the bubble itself.
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = (metrics.widthPixels - size) / 2
+            y = metrics.heightPixels - size - (CANCEL_TARGET_BOTTOM_MARGIN_DP * density).roundToInt()
+        }
+        runCatching { windowManager.addView(view, params) }
+        cancelTarget = view
+        cancelTargetParams = params
+    }
+
+    private fun removeCancelTarget() {
+        val current = cancelTarget ?: return
+        cancelTarget = null
+        cancelTargetParams = null
         runCatching { windowManager.removeView(current) }
     }
 
@@ -1144,6 +1721,7 @@ class CaptureSessionService : Service() {
         removePill()
         removeModeMenu(animate = false)
         setRunning(false)
+        BubbleTileService.refreshTile(this)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -1187,6 +1765,11 @@ class CaptureSessionService : Service() {
         private const val OVERLAY_HIDE_DELAY_MS = 120L
         private const val MAX_CAPTURE_RETRIES = 16
         private const val CONSENT_TIMEOUT_MS = 12_000L
+        private const val LONG_PRESS_MS = 500L
+        private const val CANCEL_TARGET_SIZE_DP = 96
+        private const val CANCEL_TARGET_RADIUS_DP = 72f
+        private const val CANCEL_TARGET_BOTTOM_MARGIN_DP = 96
+        private const val CANCEL_TARGET_ACTIVE_SCALE = 1.15f
 
         private val _running = MutableStateFlow(false)
         val runningFlow: StateFlow<Boolean> = _running.asStateFlow()
@@ -1271,6 +1854,25 @@ class CaptureSessionService : Service() {
                 Intent(context, CaptureSessionService::class.java)
                     .setAction(ACTION_STOP),
             )
+        }
+
+        /**
+         * Turns the bubble off exactly like the B3 drag-to-cancel drop: releases the
+         * session with [app.reelvocab.feature.capture.session.ReleaseReason.BubbleOff]
+         * and stops the service. Used by the Quick Settings tile.
+         */
+        fun turnOff(context: Context) {
+            val instance = activeInstance
+            if (instance != null) {
+                instance.handler.post { instance.turnBubbleOff() }
+                return
+            }
+            runCatching {
+                context.startService(
+                    Intent(context, CaptureSessionService::class.java)
+                        .setAction(ACTION_STOP),
+                )
+            }
         }
 
         fun wordConsentFinished(context: Context) {

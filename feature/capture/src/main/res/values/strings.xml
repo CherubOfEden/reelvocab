@@ -38,13 +38,18 @@
     <string name="capture_record_stop">Stop recording</string>
     <string name="capture_choose_mode">Capture</string>
     <string name="capture_mode_words">Words</string>
+    <string name="capture_menu_words">WORDS</string>
+    <string name="capture_menu_record">RECORD</string>
+    <string name="capture_menu_more">MORE</string>
     <string name="capture_mode_smart_copy">Smart Copy</string>
     <string name="capture_mode_smart_ok">Smart OK</string>
     <string name="capture_mode_guided_lines">Guided Lines</string>
     <string name="capture_mode_quick_words">Quick Words</string>
     <string name="capture_mode_video">Video</string>
     <string name="capture_mode_audio">Audio</string>
+    <string name="capture_sleep">Sleep</string>
     <string name="capture_settings">⚙ Capture settings</string>
+    <string name="capture_dictionary">📕 Dictionary</string>
     <string name="capture_smart_hint">Drag across words to select a phrase, then release.</string>
     <string name="capture_smart_ok">OK</string>
     <string name="capture_copy">Copy</string>
@@ -112,4 +117,6 @@
     
     <!-- Additional strings for Part 2B -->
     <string name="capture_translation_unavailable">Translation unavailable</string>
+    <string name="bubble_off_toast">Bubble off. Turn it on in the app or the tile.</string>
+    <string name="tile_label">ReelVocab bubble</string>
 </resources>

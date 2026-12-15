@@ -1,6 +1,17 @@
 # ReelVocab Live Status
 - Open PRs: 12, 14
 
+## Bubble Upgrade (PR #26)
+- B1: DONE - last verified sha 341b9ff (settings scaffold)
+- B2: DONE - last verified sha 7a759a7 (sleeping mode)
+- B3: DONE - last verified sha 547b031 (long-press to cancel)
+- B4: DONE - last verified sha f26f1b4 (Quick Settings tile + PiP fix)
+- B5: DONE - last verified sha a7384f8 (Quick Dictionary)
+- B6: DONE - last verified sha 122c367 (recording opacity + custom watermark)
+- B7: removed (background playback already exists)
+- B8: DONE - last verified sha 7a7ac5e (grouped menu + default mode + menu curation)
+- B9: implemented, needs phone test (final checks: docs + test card)
+
 ## Capture status (PR #12)
 - S1: completed
 - S1b: completed
@@ -40,3 +51,10 @@ Feature Editor v2:
 - [ ] N9 save
 - [ ] N10 polish
 - [ ] N11 make it default
+
+## Parked
+- Media Editor (parked after M0)
+- ClipCards (Phase 11 — for a separate app)
+- Full Page Capture (Phase 12 — needs Accessibility Service, policy risk)
+- TTS pronunciation fix (branch fix/pronunciation, unproven)
+- Remaining roadmap phases: 5 (rest), 6, 7, 8, 9

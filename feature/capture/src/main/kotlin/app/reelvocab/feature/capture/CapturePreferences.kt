@@ -1,19 +1,8 @@
 package app.reelvocab.feature.capture
 
 import android.content.Context
-
-enum class PipCaptureMode(val storage: String) {
-    WordsOnly("words"),
-    Video("video"),
-    Audio("audio"),
-    All("all"),
-    ;
-
-    companion object {
-        fun fromStorage(value: String?): PipCaptureMode =
-            entries.firstOrNull { it.storage == value } ?: WordsOnly
-    }
-}
+import app.reelvocab.core.data.bubble.BubbleSettings
+import app.reelvocab.core.data.bubble.DEFAULT_MENU_MODES
 
 enum class WordCaptureMode(val storage: String) {
     Ask("ask"),
@@ -37,7 +26,6 @@ enum class PermissionPolicy { OncePerSession, AskEveryTime }
 object CapturePreferences {
 
     private const val PREFS = "capture_prefs"
-    private const val KEY_PIP_MODE = "pip_mode"
     private const val KEY_WORD_MODE = "word_mode"
     private const val KEY_AUDIO_SOURCE = "audio_source"
     private const val KEY_CROP_OVERLAY = "crop_overlay"
@@ -48,19 +36,6 @@ object CapturePreferences {
     private const val KEY_RESUME_DELAY = "resume_delay"
     private const val KEY_BUBBLE_X = "bubble_x"
     private const val KEY_BUBBLE_Y = "bubble_y"
-
-    fun pipMode(context: Context): PipCaptureMode =
-        PipCaptureMode.fromStorage(
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .getString(KEY_PIP_MODE, null),
-        )
-
-    fun setPipMode(context: Context, mode: PipCaptureMode) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_PIP_MODE, mode.storage)
-            .apply()
-    }
 
     fun wordCaptureMode(context: Context): WordCaptureMode =
         WordCaptureMode.fromStorage(
@@ -167,6 +142,83 @@ object CapturePreferences {
             .putInt(KEY_BUBBLE_Y, y)
             .apply()
     }
+
+    private const val KEY_BUBBLE_SLEEP_OPACITY = "bubble_sleep_opacity"
+    private const val KEY_BUBBLE_AUTO_SLEEP = "bubble_auto_sleep"
+    private const val KEY_BUBBLE_RECORDING_OPACITY = "bubble_recording_opacity"
+    private const val KEY_BUBBLE_WATERMARK_MODE = "bubble_watermark_mode"
+    private const val KEY_BUBBLE_WATERMARK_TEXT = "bubble_watermark_text"
+    private const val KEY_BUBBLE_WATERMARK_FONT_SIZE = "bubble_watermark_font_size"
+    private const val KEY_BUBBLE_BORDER_SIZE = "bubble_border_size"
+    private const val KEY_BUBBLE_WATERMARK_LINES = "bubble_watermark_lines"
+    private const val KEY_BUBBLE_WATERMARK_LAYOUT_MODE = "bubble_watermark_layout_mode"
+    private const val KEY_BUBBLE_WATERMARK_ALIGN = "bubble_watermark_align"
+    private const val KEY_BUBBLE_WATERMARK_IMAGE_URI = "bubble_watermark_image_uri"
+    private const val KEY_BUBBLE_WATERMARK_IMAGE_SIZE = "bubble_watermark_image_size"
+    private const val KEY_BUBBLE_TAP = "bubble_tap"
+    private const val KEY_BUBBLE_DEFAULT_MODE = "bubble_default_mode"
+    private const val KEY_BUBBLE_MENU_MODES = "bubble_menu_modes"
+
+    fun bubbleSettings(context: Context): BubbleSettings {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return BubbleSettings(
+            sleepOpacity = prefs.getFloat(KEY_BUBBLE_SLEEP_OPACITY, 0.08f),
+            autoSleepSeconds = prefs.getInt(KEY_BUBBLE_AUTO_SLEEP, 0),
+            recordingOpacity = prefs.getFloat(KEY_BUBBLE_RECORDING_OPACITY, 0.1f),
+            watermarkMode = prefs.getString(KEY_BUBBLE_WATERMARK_MODE, "icon") ?: "icon",
+            watermarkText = prefs.getString(KEY_BUBBLE_WATERMARK_TEXT, "") ?: "",
+            bubbleTap = prefs.getString(KEY_BUBBLE_TAP, "menu") ?: "menu",
+            defaultMode = prefs.getString(KEY_BUBBLE_DEFAULT_MODE, "smart_copy") ?: "smart_copy",
+            menuModes = prefs.getString(KEY_BUBBLE_MENU_MODES, DEFAULT_MENU_MODES) ?: DEFAULT_MENU_MODES,
+            watermarkFontSize = prefs.getFloat(KEY_BUBBLE_WATERMARK_FONT_SIZE, 12f),
+            bubbleBorderSize = prefs.getFloat(KEY_BUBBLE_BORDER_SIZE, 1.5f),
+            watermarkLines = prefs.getInt(KEY_BUBBLE_WATERMARK_LINES, 1),
+            watermarkLayoutMode = prefs.getString(KEY_BUBBLE_WATERMARK_LAYOUT_MODE, "stacked") ?: "stacked",
+            watermarkTextAlign = prefs.getString(KEY_BUBBLE_WATERMARK_ALIGN, "center") ?: "center",
+            watermarkImageUri = prefs.getString(KEY_BUBBLE_WATERMARK_IMAGE_URI, "") ?: "",
+            watermarkImageSize = prefs.getFloat(KEY_BUBBLE_WATERMARK_IMAGE_SIZE, 48f),
+        ).validated()
+    }
+
+    fun setBubbleSettings(context: Context, settings: BubbleSettings) {
+        val valid = settings.validated()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putFloat(KEY_BUBBLE_SLEEP_OPACITY, valid.sleepOpacity)
+            .putInt(KEY_BUBBLE_AUTO_SLEEP, valid.autoSleepSeconds)
+            .putFloat(KEY_BUBBLE_RECORDING_OPACITY, valid.recordingOpacity)
+            .putString(KEY_BUBBLE_WATERMARK_MODE, valid.watermarkMode)
+            .putString(KEY_BUBBLE_WATERMARK_TEXT, valid.watermarkText)
+            .putString(KEY_BUBBLE_TAP, valid.bubbleTap)
+            .putString(KEY_BUBBLE_DEFAULT_MODE, valid.defaultMode)
+            .putString(KEY_BUBBLE_MENU_MODES, valid.menuModes)
+            .putFloat(KEY_BUBBLE_WATERMARK_FONT_SIZE, valid.watermarkFontSize)
+            .putFloat(KEY_BUBBLE_BORDER_SIZE, valid.bubbleBorderSize)
+            .putInt(KEY_BUBBLE_WATERMARK_LINES, valid.watermarkLines)
+            .putString(KEY_BUBBLE_WATERMARK_LAYOUT_MODE, valid.watermarkLayoutMode)
+            .putString(KEY_BUBBLE_WATERMARK_ALIGN, valid.watermarkTextAlign)
+            .putString(KEY_BUBBLE_WATERMARK_IMAGE_URI, valid.watermarkImageUri)
+            .putFloat(KEY_BUBBLE_WATERMARK_IMAGE_SIZE, valid.watermarkImageSize)
+            .apply()
+    }
+
+    fun registerBubbleListener(
+        context: Context,
+        listener: android.content.SharedPreferences.OnSharedPreferenceChangeListener,
+    ) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .registerOnSharedPreferenceChangeListener(listener)
+    }
+
+    fun unregisterBubbleListener(
+        context: Context,
+        listener: android.content.SharedPreferences.OnSharedPreferenceChangeListener,
+    ) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .unregisterOnSharedPreferenceChangeListener(listener)
+    }
+
+    fun isSleepTimerKey(key: String?): Boolean = key == KEY_BUBBLE_AUTO_SLEEP
 
     private const val KEY_PERMISSION_POLICY = "permission_policy"
 
