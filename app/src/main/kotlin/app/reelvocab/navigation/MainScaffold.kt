@@ -20,6 +20,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,6 +33,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -207,6 +209,7 @@ fun MainScaffold(
     val showBottomBar =
         currentRoute?.contains(PlayerRoute::class.qualifiedName ?: "") != true &&
             currentRoute?.contains(EditorRoute::class.qualifiedName ?: "") != true
+    val isPlayerRoute = currentRoute?.contains(PlayerRoute::class.qualifiedName ?: "") == true
     val showMiniPlayer = currentRoute?.contains(PlayerRoute::class.qualifiedName ?: "") != true
     val pipActive by CaptureSessionService.runningFlow.collectAsStateWithLifecycle()
     val playbackController = rememberPlaybackController()
@@ -275,6 +278,11 @@ fun MainScaffold(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = ReelTheme.colors.base,
+        contentWindowInsets = if (isPlayerRoute) {
+            WindowInsets(0, 0, 0, 0)
+        } else {
+            ScaffoldDefaults.contentWindowInsets
+        },
         bottomBar = {
             Column {
                 if (showMiniPlayer) {
