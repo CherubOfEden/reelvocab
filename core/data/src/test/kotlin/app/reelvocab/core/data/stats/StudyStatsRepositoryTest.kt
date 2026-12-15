@@ -1,55 +1,60 @@
 package app.reelvocab.core.data.stats
 
+import app.reelvocab.core.data.db.CardDao
+import app.reelvocab.core.data.db.ReviewDao
 import app.reelvocab.core.data.db.CardEntity
-import app.reelvocab.core.data.db.ReviewEntity
 import app.reelvocab.core.data.db.ReviewLogEntity
-import app.reelvocab.core.data.db.ReelDatabase
-import androidx.room.Room
-import android.content.Context
-import androidx.test.core.app.ApplicationProvider
-import org.junit.After
-import org.junit.Before
+import app.reelvocab.core.data.db.ReviewEntity
 import org.junit.Test
 import org.junit.Assert.*
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 
-@RunWith(RobolectricTestRunner::class)
 class StudyStatsRepositoryTest {
 
-    private lateinit var db: ReelDatabase
-    private lateinit var fakeClock: FakeClock
-    private lateinit var repository: StudyStatsRepository
-    private val context: Context = ApplicationProvider.getApplicationContext()
+    private class FakeCardDao(private val cards: List<CardEntity>) : CardDao {
+        override fun observeAll() = flowOf(cards)
+        override fun observeCount() = flowOf(cards.size)
+        override suspend fun countByHeadword(headword: String) = 0
+        override suspend fun insert(card: CardEntity) = 1L
+        override suspend fun updateTags(id: Long, tags: String) {}
+        override suspend fun updateFavorite(id: Long, favorite: Boolean) {}
+        override suspend fun delete(id: Long) {}
+        override suspend fun byId(id: Long) = cards.find { it.id == id }
+        override suspend fun getAll() = cards
+    }
 
-    class FakeClock(var currentInstant: Instant, private val zone: ZoneId) : Clock() {
+    private class FakeReviewDao(
+        private val logs: List<ReviewLogEntity>,
+        private val dueCountVal: Int,
+    ) : ReviewDao {
+        override suspend fun due(now: Long, limit: Int) = emptyList<ReviewEntity>()
+        override fun observeDueCount(now: Long) = flowOf(dueCountVal)
+        override fun observeDueCardIds(now: Long) = flowOf(emptyList<Long>())
+        override suspend fun byCard(cardId: Long) = null
+        override suspend fun upsert(review: ReviewEntity) {}
+        override suspend fun insertLog(log: ReviewLogEntity) {}
+        override suspend fun history(cardId: Long, limit: Int) = logs
+        override fun observeAllLogs() = flowOf(logs)
+        override suspend fun dueCount(now: Long) = dueCountVal
+        override suspend fun dueAll(now: Long) = emptyList<ReviewEntity>()
+        override suspend fun getAllLogs() = logs
+    }
+
+    private class FakeClock(var currentInstant: Instant, private val zone: ZoneId) : Clock() {
         override fun getZone(): ZoneId = zone
         override fun withZone(zone: ZoneId): Clock = FakeClock(currentInstant, zone)
         override fun instant(): Instant = currentInstant
     }
 
-    @Before
-    fun setUp() {
-        db = Room.inMemoryDatabaseBuilder(context, ReelDatabase::class.java)
-            .allowMainThreadQueries()
-            .build()
-        fakeClock = FakeClock(Instant.parse("2026-12-02T10:00:00Z"), ZoneId.systemDefault())
-        repository = StudyStatsRepository(db.cardDao(), db.reviewDao(), fakeClock, context)
-    }
-
-    @After
-    fun tearDown() {
-        db.close()
-    }
-
     @Test
     fun `no cards returns zeros`() = runBlocking {
-        val stats = repository.currentStats()
+        val clock = FakeClock(Instant.parse("2026-12-02T10:00:00Z"), ZoneId.systemDefault())
+        val repo = StudyStatsRepository(FakeCardDao(emptyList()), FakeReviewDao(emptyList(), 0), clock, org.mockito.Mockito.mock(android.content.Context::class.java))
+        val stats = repo.currentStats()
         assertEquals(0, stats.dueCount)
         assertEquals(0, stats.totalWords)
         assertEquals(0, stats.newToday)
@@ -62,11 +67,10 @@ class StudyStatsRepositoryTest {
 
     @Test
     fun `5 cards, all due, none reviewed`() = runBlocking {
-        for (i in 1..5) {
-            val cid = db.cardDao().insert(CardEntity(headword = "word$i", createdAtEpochMs = fakeClock.millis()))
-            db.reviewDao().upsert(ReviewEntity(cardId = cid, dueAt = 0L))
-        }
-        val stats = repository.currentStats()
+        val clock = FakeClock(Instant.parse("2026-12-02T10:00:00Z"), ZoneId.systemDefault())
+        val cards = (1..5).map { CardEntity(id = it.toLong(), headword = "word$it", createdAtEpochMs = clock.millis()) }
+        val repo = StudyStatsRepository(FakeCardDao(cards), FakeReviewDao(emptyList(), 5), clock, org.mockito.Mockito.mock(android.content.Context::class.java))
+        val stats = repo.currentStats()
         assertEquals(5, stats.dueCount)
         assertEquals(5, stats.totalWords)
         assertEquals(0, stats.reviewedToday)
@@ -74,13 +78,12 @@ class StudyStatsRepositoryTest {
 
     @Test
     fun `5 cards reviewed today`() = runBlocking {
-        val now = fakeClock.millis()
-        for (i in 1..5) {
-            val cid = db.cardDao().insert(CardEntity(headword = "word$i", createdAtEpochMs = now))
-            db.reviewDao().upsert(ReviewEntity(cardId = cid, dueAt = now + 10000))
-            db.reviewDao().insertLog(ReviewLogEntity(cardId = cid, grade = "GOOD", reviewedAtEpochMs = now))
-        }
-        val stats = repository.currentStats()
+        val clock = FakeClock(Instant.parse("2026-12-02T10:00:00Z"), ZoneId.systemDefault())
+        val now = clock.millis()
+        val cards = (1..5).map { CardEntity(id = it.toLong(), headword = "word$it", createdAtEpochMs = now) }
+        val logs = (1..5).map { ReviewLogEntity(id = it.toLong(), cardId = it.toLong(), grade = "GOOD", reviewedAtEpochMs = now) }
+        val repo = StudyStatsRepository(FakeCardDao(cards), FakeReviewDao(logs, 0), clock, org.mockito.Mockito.mock(android.content.Context::class.java))
+        val stats = repo.currentStats()
         assertEquals(5, stats.reviewedToday)
         assertEquals(1, stats.streak)
         assertEquals(1, stats.longest)
