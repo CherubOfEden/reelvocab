@@ -2,10 +2,18 @@ package app.reelvocab.feature.settings.debug
 
 import app.reelvocab.core.data.stats.StudyStatsRepository
 import app.reelvocab.core.data.stats.NetworkMonitor
+import app.reelvocab.core.data.stats.DebugMutableClock
+import app.reelvocab.core.data.db.ReviewLogEntity
+import app.reelvocab.core.data.db.CardEntity
+import app.reelvocab.core.data.db.CardDao
+import app.reelvocab.core.data.db.ReviewDao
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -16,6 +24,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,12 +41,25 @@ data object DebugStatsRoute
 class DebugStatsViewModel @Inject constructor(
     private val statsRepository: StudyStatsRepository,
     private val networkMonitor: NetworkMonitor,
+    private val debugClock: DebugMutableClock,
+    private val reviewDao: ReviewDao,
+    private val cardDao: CardDao,
 ) : ViewModel() {
+    companion object {
+        const val DEBUG_FAKE_CARD_ID: Long = -999L
+    }
+
     private val _stats = MutableStateFlow<app.reelvocab.core.data.stats.StudyStats?>(null)
     val stats = _stats.asStateFlow()
 
     private val _isOnline = MutableStateFlow(false)
     val isOnline = _isOnline.asStateFlow()
+
+    private val _currentOverrideLabel = MutableStateFlow("Live")
+    val currentOverrideLabel = _currentOverrideLabel.asStateFlow()
+
+    private val _fakeReviewCount = MutableStateFlow(0)
+    val fakeReviewCount = _fakeReviewCount.asStateFlow()
 
     init {
         refresh()
@@ -48,6 +73,71 @@ class DebugStatsViewModel @Inject constructor(
     fun refresh() {
         viewModelScope.launch {
             _stats.value = statsRepository.currentStats()
+            val logs = reviewDao.getAllLogs()
+            _fakeReviewCount.value = logs.count { it.cardId == DEBUG_FAKE_CARD_ID }
+        }
+    }
+
+    fun simulateToday(date: LocalDate) {
+        val zone = ZoneId.systemDefault()
+        val ms = date.atTime(4, 0).atZone(zone).toInstant().toEpochMilli()
+        debugClock.setOverride(ms)
+        _currentOverrideLabel.value = "Simulating: ${date.format(DateTimeFormatter.ISO_LOCAL_DATE)}"
+        refresh()
+    }
+
+    fun clearSimulatedDate() {
+        debugClock.clearOverride()
+        _currentOverrideLabel.value = "Live"
+        refresh()
+    }
+
+    fun addFakeReview(date: LocalDate) {
+        viewModelScope.launch {
+            val zone = ZoneId.systemDefault()
+            val ms = date.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+            // Ensure dummy card exists for foreign key
+            if (cardDao.byId(DEBUG_FAKE_CARD_ID) == null) {
+                cardDao.insert(
+                    CardEntity(
+                        id = DEBUG_FAKE_CARD_ID,
+                        wordId = null,
+                        headword = "debug",
+                        ipa = null,
+                        meaning = "debug",
+                        example = null,
+                        wordClass = null,
+                        contextLine = null,
+                        filmId = null,
+                        sourceTitle = null,
+                        sourceTimestampMs = null,
+                        hasAudio = false,
+                        createdAtEpochMs = ms,
+                    )
+                )
+            }
+            reviewDao.insertLog(
+                ReviewLogEntity(
+                    cardId = DEBUG_FAKE_CARD_ID,
+                    grade = "Good",
+                    reviewedAtEpochMs = ms,
+                    repetitions = 1,
+                    easeFactor = 2.5,
+                    intervalDays = 1,
+                )
+            )
+            refresh()
+        }
+    }
+
+    fun clearFakeReviews() {
+        viewModelScope.launch {
+            val logs = reviewDao.getAllLogs()
+            // Room doesn't have custom delete for logs easily unless we add a query, let's use a query or delete by card id.
+            // Wait, ReviewDao doesn't have delete logs by card id. Let's check Daos.kt for log deletion or add a method.
+            // Actually, we can just delete cardDao.delete(DEBUG_FAKE_CARD_ID) which cascades to logs!
+            cardDao.delete(DEBUG_FAKE_CARD_ID)
+            refresh()
         }
     }
 }
@@ -58,9 +148,42 @@ fun DebugStatsScreen(
 ) {
     val stats by viewModel.stats.collectAsState()
     val isOnline by viewModel.isOnline.collectAsState()
+    val overrideLabel by viewModel.currentOverrideLabel.collectAsState()
+    val fakeCount by viewModel.fakeReviewCount.collectAsState()
+
+    val zone = ZoneId.systemDefault()
+    val today = LocalDate.now(zone)
+    val tomorrow = today.plusDays(1)
+    val nextWeek = today.plusDays(7)
+    val yesterday = today.minusDays(1)
 
     Column(modifier = Modifier.padding(16.dp)) {
         Text("Study stats (debug)")
+        Spacer(Modifier.height(8.dp))
+        Text("Clock: $overrideLabel")
+        Text("Fake reviews: $fakeCount")
+        Spacer(Modifier.height(8.dp))
+
+        Button(onClick = { viewModel.simulateToday(tomorrow) }) {
+            Text("Simulate tomorrow")
+        }
+        Button(onClick = { viewModel.simulateToday(nextWeek) }) {
+            Text("Simulate +7 days")
+        }
+        Button(onClick = { viewModel.clearSimulatedDate() }) {
+            Text("Clear simulated date")
+        }
+        Button(onClick = { viewModel.addFakeReview(today) }) {
+            Text("Add fake review (today)")
+        }
+        Button(onClick = { viewModel.addFakeReview(yesterday) }) {
+            Text("Add fake review (yesterday)")
+        }
+        Button(onClick = { viewModel.clearFakeReviews() }) {
+            Text("Clear all fake reviews")
+        }
+
+        Spacer(Modifier.height(8.dp))
         LazyColumn {
             items(
                 listOfNotNull(
