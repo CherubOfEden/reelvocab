@@ -5,7 +5,7 @@ import app.reelvocab.core.data.feed.FeedUrlProvider
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
-import dagger.hilt.android.components.SingletonComponent
+import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
 @Module
