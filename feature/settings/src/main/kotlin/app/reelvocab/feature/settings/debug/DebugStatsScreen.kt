@@ -3,6 +3,8 @@ package app.reelvocab.feature.settings.debug
 import app.reelvocab.core.data.stats.StudyStatsRepository
 import app.reelvocab.core.data.stats.NetworkMonitor
 import app.reelvocab.core.data.stats.DebugMutableClock
+import app.reelvocab.core.data.stats.studyDayOf
+import app.reelvocab.core.data.stats.streakOf
 import app.reelvocab.core.data.db.ReviewLogEntity
 import app.reelvocab.core.data.db.CardEntity
 import app.reelvocab.core.data.db.CardDao
@@ -61,6 +63,9 @@ class DebugStatsViewModel @Inject constructor(
     private val _fakeReviewCount = MutableStateFlow(0)
     val fakeReviewCount = _fakeReviewCount.asStateFlow()
 
+    private val _diagInfo = MutableStateFlow("")
+    val diagInfo = _diagInfo.asStateFlow()
+
     init {
         refresh()
         viewModelScope.launch {
@@ -75,6 +80,23 @@ class DebugStatsViewModel @Inject constructor(
             _stats.value = statsRepository.currentStats()
             val logs = reviewDao.getAllLogs()
             _fakeReviewCount.value = logs.count { it.cardId == DEBUG_FAKE_CARD_ID }
+
+            val zone = ZoneId.systemDefault()
+            val nowMs = debugClock.millis()
+            val todayStudyDay = studyDayOf(Instant.ofEpochMilli(nowMs), zone)
+            val reviewDays = logs.map { studyDayOf(Instant.ofEpochMilli(it.reviewedAtEpochMs), zone) }.toSet()
+            val streakInfo = streakOf(reviewDays, todayStudyDay)
+            val firstLog = logs.minByOrNull { it.reviewedAtEpochMs }
+            val lastLog = logs.maxByOrNull { it.reviewedAtEpochMs }
+
+            _diagInfo.value = buildString {
+                appendLine("Today (study day): $todayStudyDay")
+                appendLine("Reviewed days: $reviewDays")
+                appendLine("reviewedToday: ${streakInfo.reviewedToday}")
+                appendLine("atRisk: ${streakInfo.atRisk}")
+                appendLine("First log ts: ${firstLog?.reviewedAtEpochMs ?: "none"}")
+                appendLine("Last log ts: ${lastLog?.reviewedAtEpochMs ?: "none"}")
+            }
         }
     }
 
@@ -96,7 +118,6 @@ class DebugStatsViewModel @Inject constructor(
         viewModelScope.launch {
             val zone = ZoneId.systemDefault()
             val ms = date.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
-            // Ensure dummy card exists for foreign key
             if (cardDao.byId(DEBUG_FAKE_CARD_ID) == null) {
                 cardDao.insert(
                     CardEntity(
@@ -132,10 +153,6 @@ class DebugStatsViewModel @Inject constructor(
 
     fun clearFakeReviews() {
         viewModelScope.launch {
-            val logs = reviewDao.getAllLogs()
-            // Room doesn't have custom delete for logs easily unless we add a query, let's use a query or delete by card id.
-            // Wait, ReviewDao doesn't have delete logs by card id. Let's check Daos.kt for log deletion or add a method.
-            // Actually, we can just delete cardDao.delete(DEBUG_FAKE_CARD_ID) which cascades to logs!
             cardDao.delete(DEBUG_FAKE_CARD_ID)
             refresh()
         }
@@ -150,6 +167,7 @@ fun DebugStatsScreen(
     val isOnline by viewModel.isOnline.collectAsState()
     val overrideLabel by viewModel.currentOverrideLabel.collectAsState()
     val fakeCount by viewModel.fakeReviewCount.collectAsState()
+    val diagInfo by viewModel.diagInfo.collectAsState()
 
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
@@ -162,6 +180,8 @@ fun DebugStatsScreen(
         Spacer(Modifier.height(8.dp))
         Text("Clock: $overrideLabel")
         Text("Fake reviews: $fakeCount")
+        Spacer(Modifier.height(4.dp))
+        Text("Diagnostic info:\n$diagInfo")
         Spacer(Modifier.height(8.dp))
 
         Button(onClick = { viewModel.simulateToday(tomorrow) }) {
