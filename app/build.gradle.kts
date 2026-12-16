@@ -21,6 +21,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         val commitSha = System.getenv("GITHUB_SHA")?.take(7) ?: "local"
         buildConfigField("String", "BUILD_SHA", "\"$commitSha\"")
+        buildConfigField("String", "FEED_URL", "\"\"")
     }
 
     buildTypes {
