@@ -28,7 +28,13 @@ import java.util.concurrent.TimeUnit
 object WorkManagerProbe {
 
     fun periodicWithFlex(): PeriodicWorkRequest =
-        PeriodicWorkRequest.Builder(ProbeWorker::class.java, 24, 6, TimeUnit.HOURS).build()
+        PeriodicWorkRequest.Builder(
+            ProbeWorker::class.java,
+            24,
+            TimeUnit.HOURS,
+            6,
+            TimeUnit.HOURS,
+        ).build()
 
     fun constraints(): Constraints =
         Constraints.Builder()

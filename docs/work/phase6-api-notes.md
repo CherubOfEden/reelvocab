@@ -16,8 +16,9 @@
 
 | API | Verified signature | Notes |
 |---|---|---|
-| PeriodicWorkRequest.Builder | `(Class<out ListenableWorker>, long repeatInterval, long flexInterval, TimeUnit)` | flex set via this 4-arg constructor; there is NO `setFlexPeriod` |
+| PeriodicWorkRequest.Builder | `(Class<out ListenableWorker>, long repeatInterval, TimeUnit repeatIntervalTimeUnit, long flexInterval, TimeUnit flexIntervalTimeUnit)` | flex set via this 5-arg constructor; there is NO `setFlexPeriod` and NO 4-arg `(Class, long, long, TimeUnit)` form |
 | PeriodicWorkRequest.Builder | `(Class<out ListenableWorker>, long repeatInterval, TimeUnit)` | basic periodic |
+| PeriodicWorkRequest.Builder | `(Class<out ListenableWorker>, Duration)`, `(Class, Duration repeatInterval, Duration flexInterval)` | Duration overloads exist |
 | Constraints.Builder | `.setRequiredNetworkType(NetworkType).setRequiresBatteryNotLow(Boolean).build()` | `NetworkType.CONNECTED` |
 | WorkRequest.Builder.setBackoffCriteria | `(BackoffPolicy, long, TimeUnit)` | `BackoffPolicy.EXPONENTIAL` |
 | WorkManager.enqueueUniquePeriodicWork | `(String, ExistingPeriodicWorkPolicy, PeriodicWorkRequest)` | `ExistingPeriodicWorkPolicy.KEEP` |
