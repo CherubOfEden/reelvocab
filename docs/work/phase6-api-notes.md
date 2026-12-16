@@ -11,3 +11,17 @@
 
 ## Blockers
 - None. API probe compiles successfully.
+
+## WorkManager (H4a — pinned 2.9.1)
+
+| API | Verified signature | Notes |
+|---|---|---|
+| PeriodicWorkRequest.Builder | `(Class<out ListenableWorker>, long repeatInterval, long flexInterval, TimeUnit)` | flex set via this 4-arg constructor; there is NO `setFlexPeriod` |
+| PeriodicWorkRequest.Builder | `(Class<out ListenableWorker>, long repeatInterval, TimeUnit)` | basic periodic |
+| Constraints.Builder | `.setRequiredNetworkType(NetworkType).setRequiresBatteryNotLow(Boolean).build()` | `NetworkType.CONNECTED` |
+| WorkRequest.Builder.setBackoffCriteria | `(BackoffPolicy, long, TimeUnit)` | `BackoffPolicy.EXPONENTIAL` |
+| WorkManager.enqueueUniquePeriodicWork | `(String, ExistingPeriodicWorkPolicy, PeriodicWorkRequest)` | `ExistingPeriodicWorkPolicy.KEEP` |
+| OneTimeWorkRequest.Builder.setInitialDelay | `(long, TimeUnit)` | |
+| WorkManager.enqueueUniqueWork | `(String, ExistingWorkPolicy, OneTimeWorkRequest)` | `ExistingWorkPolicy.REPLACE` |
+| ForegroundInfo | `(int notificationId, Notification, int serviceType)` | `ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC` (API 29+) |
+| @HiltWorker + assisted | `androidx.hilt.work.HiltWorker`, `dagger.assisted.Assisted`, `dagger.assisted.AssistedInject` | types compile; ProbeWorker intentionally NOT annotated |
