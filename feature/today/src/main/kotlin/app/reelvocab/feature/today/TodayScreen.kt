@@ -1,7 +1,10 @@
 package app.reelvocab.feature.today
 
 import app.reelvocab.core.designsystem.icon.ReelIcons
+import app.reelvocab.core.data.home.HomeCard
 import app.reelvocab.core.data.stats.StudyStats
+import app.reelvocab.feature.today.home.CinemaCardUi
+import app.reelvocab.feature.today.home.WordOfDayUi
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -53,6 +56,10 @@ data class TodayUiState(
     val cardCount: Int = 0,
     val loading: Boolean = true,
     val stats: StudyStats? = null,
+    val homeCards: List<HomeCard> = emptyList(),
+    val wordOfTheDay: WordOfDayUi? = null,
+    val cinemaCard: CinemaCardUi? = null,
+    val dateLabel: String = "",
 )
 
 @Composable
