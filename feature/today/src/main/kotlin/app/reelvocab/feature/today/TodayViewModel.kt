@@ -2,6 +2,7 @@ package app.reelvocab.feature.today
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.reelvocab.core.data.feed.FeedRefresher
 import app.reelvocab.core.data.stats.StudyStatsRepository
 import app.reelvocab.core.domain.model.CardRepository
 import app.reelvocab.core.domain.model.ReviewRepository
@@ -25,6 +26,7 @@ class TodayViewModel @Inject constructor(
     private val cards: CardRepository,
     private val reviews: ReviewRepository,
     private val statsRepository: StudyStatsRepository,
+    private val feedRefresher: FeedRefresher,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(TodayUiState())
@@ -49,6 +51,9 @@ class TodayViewModel @Inject constructor(
                 refreshDueCount()
                 delay(DUE_REFRESH_MS)
             }
+        }
+        viewModelScope.launch {
+            feedRefresher.refreshIfStale()
         }
     }
 

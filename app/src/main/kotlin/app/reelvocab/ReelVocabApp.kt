@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import app.reelvocab.reminders.ReminderScheduler
 import app.reelvocab.core.common.DiagLog
+import app.reelvocab.core.data.feed.FeedScheduler
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import dagger.hilt.android.HiltAndroidApp
@@ -31,6 +32,7 @@ class ReelVocabApp : Application(), Configuration.Provider {
         super.onCreate()
         DiagLog.init(this)
         ReminderScheduler.scheduleIfEnabled(this)
+        FeedScheduler.schedulePeriodic(this)
         
         if (BuildConfig.DEBUG) {
             val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
