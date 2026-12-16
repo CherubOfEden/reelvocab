@@ -4,15 +4,15 @@ import app.reelvocab.core.data.db.CardDao
 import app.reelvocab.core.data.db.ReviewDao
 import app.reelvocab.core.data.db.CardEntity
 import app.reelvocab.core.data.db.ReviewLogEntity
-import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.combine
-import android.content.Context
+import kotlinx.coroutines.flow.onStart
 
 @Singleton
 class StudyStatsRepository @Inject constructor(
@@ -22,12 +22,19 @@ class StudyStatsRepository @Inject constructor(
 ) {
     private val zone: ZoneId = ZoneId.systemDefault()
 
+    private val refreshTrigger = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    fun triggerRefresh() {
+        refreshTrigger.tryEmit(Unit)
+    }
+
     fun flow(): Flow<StudyStats> {
         return combine(
             cardDao.observeAll(),
             reviewDao.observeAllLogs(),
-        ) { cardEntities, logEntities ->
-            // Re-fetching dueCount inside the flow mapper is technically blocking 
+            refreshTrigger.onStart { emit(Unit) },
+        ) { cardEntities, logEntities, _ ->
+            // Re-fetching dueCount inside the flow mapper is technically blocking
             // but for MVP it's acceptable as per instructions.
             // A more reactive way would be to make ReviewDao.observeDueCount suspend or return something else.
             // But dueCount(nowMs) is what we have.

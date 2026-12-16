@@ -11,10 +11,11 @@ import app.reelvocab.core.data.db.CardDao
 import app.reelvocab.core.data.db.ReviewDao
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,6 +52,8 @@ class DebugStatsViewModel @Inject constructor(
         const val DEBUG_FAKE_CARD_ID: Long = -999L
     }
 
+    private val zone: ZoneId = ZoneId.systemDefault()
+
     private val _stats = MutableStateFlow<app.reelvocab.core.data.stats.StudyStats?>(null)
     val stats = _stats.asStateFlow()
 
@@ -75,15 +78,16 @@ class DebugStatsViewModel @Inject constructor(
         }
     }
 
+    private fun activeStudyDay(): LocalDate =
+        studyDayOf(debugClock.instant(), zone)
+
     fun refresh() {
         viewModelScope.launch {
             _stats.value = statsRepository.currentStats()
             val logs = reviewDao.getAllLogs()
             _fakeReviewCount.value = logs.count { it.cardId == DEBUG_FAKE_CARD_ID }
 
-            val zone = ZoneId.systemDefault()
-            val nowMs = debugClock.millis()
-            val todayStudyDay = studyDayOf(Instant.ofEpochMilli(nowMs), zone)
+            val todayStudyDay = activeStudyDay()
             val reviewDays = logs.map { studyDayOf(Instant.ofEpochMilli(it.reviewedAtEpochMs), zone) }.toSet()
             val streakInfo = streakOf(reviewDays, todayStudyDay)
             val firstLog = logs.minByOrNull { it.reviewedAtEpochMs }
@@ -101,22 +105,38 @@ class DebugStatsViewModel @Inject constructor(
     }
 
     fun simulateToday(date: LocalDate) {
-        val zone = ZoneId.systemDefault()
         val ms = date.atTime(4, 0).atZone(zone).toInstant().toEpochMilli()
         debugClock.setOverride(ms)
         _currentOverrideLabel.value = "Simulating: ${date.format(DateTimeFormatter.ISO_LOCAL_DATE)}"
+        statsRepository.triggerRefresh()
         refresh()
+    }
+
+    fun simulateTomorrow() {
+        simulateToday(activeStudyDay().plusDays(1))
+    }
+
+    fun simulatePlus7Days() {
+        simulateToday(activeStudyDay().plusDays(7))
     }
 
     fun clearSimulatedDate() {
         debugClock.clearOverride()
         _currentOverrideLabel.value = "Live"
+        statsRepository.triggerRefresh()
         refresh()
     }
 
-    fun addFakeReview(date: LocalDate) {
+    fun addFakeReviewToday() {
+        addFakeReview(activeStudyDay())
+    }
+
+    fun addFakeReviewYesterday() {
+        addFakeReview(activeStudyDay().minusDays(1))
+    }
+
+    private fun addFakeReview(date: LocalDate) {
         viewModelScope.launch {
-            val zone = ZoneId.systemDefault()
             val ms = date.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
             if (cardDao.byId(DEBUG_FAKE_CARD_ID) == null) {
                 cardDao.insert(
@@ -169,57 +189,51 @@ fun DebugStatsScreen(
     val fakeCount by viewModel.fakeReviewCount.collectAsState()
     val diagInfo by viewModel.diagInfo.collectAsState()
 
-    val zone = ZoneId.systemDefault()
-    val today = LocalDate.now(zone)
-    val tomorrow = today.plusDays(1)
-    val nextWeek = today.plusDays(7)
-    val yesterday = today.minusDays(1)
-
-    Column(modifier = Modifier.padding(16.dp)) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+    ) {
         Text("Study stats (debug)")
         Spacer(Modifier.height(8.dp))
         Text("Clock: $overrideLabel")
         Text("Fake reviews: $fakeCount")
-        Spacer(Modifier.height(4.dp))
-        Text("Diagnostic info:\n$diagInfo")
         Spacer(Modifier.height(8.dp))
 
-        Button(onClick = { viewModel.simulateToday(tomorrow) }) {
+        Button(onClick = { viewModel.simulateTomorrow() }) {
             Text("Simulate tomorrow")
         }
-        Button(onClick = { viewModel.simulateToday(nextWeek) }) {
+        Button(onClick = { viewModel.simulatePlus7Days() }) {
             Text("Simulate +7 days")
         }
         Button(onClick = { viewModel.clearSimulatedDate() }) {
             Text("Clear simulated date")
         }
-        Button(onClick = { viewModel.addFakeReview(today) }) {
+        Button(onClick = { viewModel.addFakeReviewToday() }) {
             Text("Add fake review (today)")
         }
-        Button(onClick = { viewModel.addFakeReview(yesterday) }) {
+        Button(onClick = { viewModel.addFakeReviewYesterday() }) {
             Text("Add fake review (yesterday)")
         }
         Button(onClick = { viewModel.clearFakeReviews() }) {
             Text("Clear all fake reviews")
         }
 
-        Spacer(Modifier.height(8.dp))
-        LazyColumn {
-            items(
-                listOfNotNull(
-                    stats?.let { "Due: ${it.dueCount}" },
-                    stats?.let { "Total: ${it.totalWords}" },
-                    stats?.let { "New today: ${it.newToday}" },
-                    stats?.let { "Reviewed today: ${it.reviewedToday}" },
-                    stats?.let { "Streak: ${it.streak}" },
-                    stats?.let { "Longest: ${it.longest}" },
-                    stats?.let { "Goal %: ${it.goalProgress}" },
-                    stats?.let { "Last review: ${it.lastReviewAtMs?.let { "$it" } ?: "never"}" },
-                    "Network: ${if (isOnline) "Online" else "Offline"}"
-                )
-            ) { textItem ->
-                Text(textItem, modifier = Modifier.padding(vertical = 4.dp))
-            }
-        }
+        Spacer(Modifier.height(12.dp))
+        Text("Stats")
+        Text("Due: ${stats?.dueCount ?: "-"}", modifier = Modifier.padding(vertical = 4.dp))
+        Text("Total: ${stats?.totalWords ?: "-"}", modifier = Modifier.padding(vertical = 4.dp))
+        Text("New today: ${stats?.newToday ?: "-"}", modifier = Modifier.padding(vertical = 4.dp))
+        Text("Reviewed today: ${stats?.reviewedToday ?: "-"}", modifier = Modifier.padding(vertical = 4.dp))
+        Text("Streak: ${stats?.streak ?: "-"}", modifier = Modifier.padding(vertical = 4.dp))
+        Text("Longest: ${stats?.longest ?: "-"}", modifier = Modifier.padding(vertical = 4.dp))
+        Text("Goal %: ${stats?.goalProgress ?: "-"}", modifier = Modifier.padding(vertical = 4.dp))
+        Text("Last review: ${stats?.lastReviewAtMs?.let { "$it" } ?: "never"}", modifier = Modifier.padding(vertical = 4.dp))
+        Text("Network: ${if (isOnline) "Online" else "Offline"}", modifier = Modifier.padding(vertical = 4.dp))
+
+        Spacer(Modifier.height(12.dp))
+        Text("Diagnostic info")
+        Text(diagInfo, modifier = Modifier.padding(vertical = 4.dp))
     }
 }
