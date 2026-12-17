@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="bubble_icon" type="id" />
+    <item name="bubble_text" type="id" />
+    <item name="bubble_image" type="id" />
+</resources>

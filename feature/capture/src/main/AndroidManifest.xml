@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Normal permission that lets the QS tile collapse the panel (collapsePanels). -->
+    <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
 
     <application>
         <service
@@ -25,6 +27,23 @@
             android:name=".RecordingService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection|microphone" />
+
+        <!-- Quick Settings tile (API 24+; app minSdk is 29). Requires the
+             signature-level BIND_QUICK_SETTINGS_TILE permission so only the
+             system can bind to it. -->
+        <service
+            android:name=".BubbleTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_capture_scan"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
 
         <activity
             android:name="app.reelvocab.feature.capture.session.CapturePermissionActivity"
@@ -53,6 +72,25 @@
             android:excludeFromRecents="true"
             android:theme="@style/Theme.ReelVocab.Capture"
             android:windowSoftInputMode="adjustResize" />
+
+        <!-- Ghost activity launched from the QS tile to toggle the bubble. -->
+        <activity
+            android:name=".TileGhostActivity"
+            android:theme="@style/Theme.Transparent"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:launchMode="singleInstance"
+            android:exported="true" />
+
+        <activity
+            android:name=".QuickDictionaryActivity"
+            android:theme="@style/Theme.Transparent"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity="app.reelvocab.dictionary"
+            android:launchMode="singleInstance"
+            android:exported="true" />
     </application>
 
 </manifest>

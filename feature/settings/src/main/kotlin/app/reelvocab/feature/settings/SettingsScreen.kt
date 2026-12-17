@@ -1,6 +1,11 @@
 package app.reelvocab.feature.settings
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,6 +17,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -33,15 +40,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import android.os.Build
 import app.reelvocab.core.data.bubble.BubbleSettings
+import app.reelvocab.core.data.bubble.CaptureMode
+import app.reelvocab.core.data.bubble.MenuGroup
+import app.reelvocab.core.data.bubble.encodeMenuModes
+import app.reelvocab.core.data.bubble.groupCaptureModes
+import app.reelvocab.core.data.bubble.parseMenuModes
 import app.reelvocab.core.designsystem.component.CardSurface
 import app.reelvocab.core.designsystem.component.ReelListRow
 import app.reelvocab.core.designsystem.component.ReelScreenHeader
 import app.reelvocab.core.designsystem.component.ReelSectionLabel
 import app.reelvocab.core.designsystem.theme.ReelTheme
+import java.io.File
 import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -49,13 +65,6 @@ data object SettingsRoute
 
 @Serializable
 data object DiagRoute
-
-enum class PipMode(val labelRes: Int) {
-    WordsOnly(R.string.settings_pip_words),
-    Video(R.string.settings_pip_video),
-    Audio(R.string.settings_pip_audio),
-    All(R.string.settings_pip_all),
-}
 
 enum class WordMode(val labelRes: Int) {
     Ask(R.string.settings_word_mode_ask),
@@ -83,8 +92,6 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     onOpenDictionaryProbe: (() -> Unit)? = null,
     onEnableFloatingCapture: (() -> Unit)? = null,
-    pipMode: PipMode = PipMode.WordsOnly,
-    onPipModeChange: ((PipMode) -> Unit)? = null,
     wordMode: WordMode = WordMode.Ask,
     onWordModeChange: ((WordMode) -> Unit)? = null,
     cropOverlayEnabled: Boolean = false,
@@ -114,18 +121,63 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
     onOpenDiag: (() -> Unit)? = null,
     bubbleSettings: BubbleSettings = BubbleSettings(),
     onBubbleSettingsChange: ((BubbleSettings) -> Unit)? = null,
-    ) {
+    onRequestAddTile: (() -> Unit)? = null,
+) {
     val colors = ReelTheme.colors
+    val context = LocalContext.current
+    val watermarkImagePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val saved = runCatching {
+            val dir = File(context.filesDir, "bubble_watermark").apply { mkdirs() }
+            val target = File(dir, "watermark.img")
+            val input = context.contentResolver.openInputStream(uri) ?: return@runCatching null
+            input.use { ins ->
+                target.outputStream().use { outs ->
+                    val buffer = ByteArray(8 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val read = ins.read(buffer)
+                        if (read < 0) break
+                        total += read
+                        if (total > 1_048_576L) {
+                            outs.flush()
+                            target.delete()
+                            return@runCatching null
+                        }
+                        outs.write(buffer, 0, read)
+                    }
+                }
+            }
+            target
+        }.getOrNull()
+        if (saved == null) {
+            Toast.makeText(context, "Image must be 1 MB or smaller", Toast.LENGTH_LONG).show()
+        } else {
+            onBubbleSettingsChange?.invoke(
+                bubbleSettings.copy(watermarkMode = "image", watermarkImageUri = saved.absolutePath),
+            )
+        }
+    }
+    var showImageSizeDialog by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
     var showThemePicker by remember { mutableStateOf(false) }
-    var showPipPicker by remember { mutableStateOf(false) }
     var showWordPicker by remember { mutableStateOf(false) }
     var showSleepOpacityDialog by remember { mutableStateOf(false) }
     var showAutoSleepDialog by remember { mutableStateOf(false) }
     var showRecordingOpacityDialog by remember { mutableStateOf(false) }
     var showWatermarkDialog by remember { mutableStateOf(false) }
+    var showFontSizeDialog by remember { mutableStateOf(false) }
+    var showBorderSizeDialog by remember { mutableStateOf(false) }
+    var showLayoutModeDialog by remember { mutableStateOf(false) }
+    var showLinesDialog by remember { mutableStateOf(false) }
+    var showTextAlignDialog by remember { mutableStateOf(false) }
     var showBubbleTapDialog by remember { mutableStateOf(false) }
     var showDefaultModeDialog by remember { mutableStateOf(false) }
+    var showMenuItemsDialog by remember { mutableStateOf(false) }
+    val totalMenuModes = CaptureMode.entries.size
+    val enabledMenuModes = parseMenuModes(bubbleSettings.menuModes)
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -228,17 +280,6 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
         }
         item {
             SettingsRow(
-                label = stringResource(R.string.settings_pip_mode_label),
-                value = stringResource(pipMode.labelRes),
-                onClick = if (onPipModeChange != null) {
-                    { showPipPicker = true }
-                } else {
-                    null
-                },
-            )
-        }
-        item {
-            SettingsRow(
                 label = stringResource(R.string.settings_word_mode_label),
                 value = stringResource(wordMode.labelRes),
                 onClick = if (onWordModeChange != null) {
@@ -289,7 +330,7 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                 onClick = onToggleCropMask,
             )
         }
-                if (cropMaskEnabled) {
+        if (cropMaskEnabled) {
             item {
                 CardSurface {
                     Text(
@@ -308,7 +349,7 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
             SettingsRow(
                 label = stringResource(R.string.settings_bubble_sleep_opacity_label),
                 value = "${(bubbleSettings.sleepOpacity * 100).toInt()}%",
-                onClick = { showSleepOpacityDialog = true },
+                onClick = { onBubbleSettingsChange?.let { showSleepOpacityDialog = true } },
             )
         }
         item {
@@ -321,26 +362,102 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                     30 -> "30s"
                     else -> "Off"
                 },
-                onClick = { showAutoSleepDialog = true },
+                onClick = { onBubbleSettingsChange?.let { showAutoSleepDialog = true } },
             )
         }
         item {
             SettingsRow(
                 label = stringResource(R.string.settings_bubble_recording_opacity_label),
                 value = "${(bubbleSettings.recordingOpacity * 100).toInt()}%",
-                onClick = { showRecordingOpacityDialog = true },
+                onClick = { onBubbleSettingsChange?.let { showRecordingOpacityDialog = true } },
             )
         }
         item {
             SettingsRow(
                 label = stringResource(R.string.settings_bubble_watermark_label),
-                value = if (bubbleSettings.watermark == "icon") {
+                value = if (bubbleSettings.watermarkMode == "icon") {
                     stringResource(R.string.settings_bubble_watermark_icon)
                 } else {
-                    bubbleSettings.watermark
+                    bubbleSettings.watermarkText.ifBlank { "Custom" }
                 },
-                onClick = { showWatermarkDialog = true },
+                onClick = { onBubbleSettingsChange?.let { showWatermarkDialog = true } },
             )
+        }
+        item {
+            CardSurface {
+                Text(
+                    text = stringResource(R.string.settings_bubble_watermark_help),
+                    style = ReelTheme.type.bodyM,
+                    color = ReelTheme.colors.textSecondary,
+                )
+            }
+        }
+        if (bubbleSettings.watermarkMode == "text") {
+            item {
+                SettingsRow(
+                    label = stringResource(R.string.settings_bubble_font_size_label),
+                    value = "${bubbleSettings.watermarkFontSize.toInt()}sp",
+                    onClick = { onBubbleSettingsChange?.let { showFontSizeDialog = true } },
+                )
+            }
+        }
+        item {
+            SettingsRow(
+                label = stringResource(R.string.settings_bubble_border_size_label),
+                value = if (bubbleSettings.bubbleBorderSize == 0f) "Off" else "${bubbleSettings.bubbleBorderSize}dp",
+                onClick = { onBubbleSettingsChange?.let { showBorderSizeDialog = true } },
+            )
+        }
+        if (bubbleSettings.watermarkMode == "text") {
+            item {
+                SettingsRow(
+                    label = stringResource(R.string.settings_bubble_layout_mode_label),
+                    value = if (bubbleSettings.watermarkLayoutMode == "stacked") {
+                        stringResource(R.string.settings_bubble_watermark_stacked)
+                    } else {
+                        stringResource(R.string.settings_bubble_watermark_linear)
+                    },
+                    onClick = { onBubbleSettingsChange?.let { showLayoutModeDialog = true } },
+                )
+            }
+        }
+        if (bubbleSettings.watermarkMode == "text") {
+            item {
+                SettingsRow(
+                    label = stringResource(R.string.settings_bubble_lines_label),
+                    value = "${bubbleSettings.watermarkLines}",
+                    onClick = { onBubbleSettingsChange?.let { showLinesDialog = true } },
+                )
+            }
+        }
+        if (bubbleSettings.watermarkMode == "text") {
+            item {
+                SettingsRow(
+                    label = stringResource(R.string.settings_bubble_text_align_label),
+                    value = when (bubbleSettings.watermarkTextAlign) {
+                        "left" -> stringResource(R.string.settings_bubble_text_align_left)
+                        "right" -> stringResource(R.string.settings_bubble_text_align_right)
+                        else -> stringResource(R.string.settings_bubble_text_align_center)
+                    },
+                    onClick = { onBubbleSettingsChange?.let { showTextAlignDialog = true } },
+                )
+            }
+        }
+        if (bubbleSettings.watermarkMode == "image") {
+            item {
+                SettingsRow(
+                    label = stringResource(R.string.settings_bubble_watermark_image),
+                    value = if (bubbleSettings.watermarkImageUri.isBlank()) "None" else "Selected",
+                    onClick = { watermarkImagePicker.launch("image/*") },
+                )
+            }
+            item {
+                SettingsRow(
+                    label = stringResource(R.string.settings_bubble_image_size_label),
+                    value = "${bubbleSettings.watermarkImageSize.toInt()}dp",
+                    onClick = { onBubbleSettingsChange?.let { showImageSizeDialog = true } },
+                )
+            }
         }
         item {
             SettingsRow(
@@ -350,7 +467,7 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                 } else {
                     stringResource(R.string.settings_bubble_tap_default)
                 },
-                onClick = { showBubbleTapDialog = true },
+                onClick = { onBubbleSettingsChange?.let { showBubbleTapDialog = true } },
             )
         }
         item {
@@ -361,12 +478,37 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                     "smart_ok" -> stringResource(R.string.settings_word_mode_smart_ok)
                     "guided_lines" -> stringResource(R.string.settings_word_mode_guided)
                     "quick_words" -> stringResource(R.string.settings_word_mode_quick)
-                    "video" -> stringResource(R.string.settings_pip_video)
-                    "audio" -> stringResource(R.string.settings_pip_audio)
+                    "video" -> stringResource(R.string.settings_default_mode_video)
+                    "audio" -> stringResource(R.string.settings_default_mode_audio)
                     else -> "Unknown"
                 },
-                onClick = { showDefaultModeDialog = true },
+                onClick = { onBubbleSettingsChange?.let { showDefaultModeDialog = true } },
             )
+        }
+        item {
+            SettingsRow(
+                label = stringResource(R.string.settings_bubble_menu_items_label),
+                value = if (enabledMenuModes.size >= totalMenuModes) {
+                    stringResource(R.string.settings_bubble_menu_all)
+                } else {
+                    stringResource(
+                        R.string.settings_bubble_menu_count,
+                        enabledMenuModes.size,
+                        totalMenuModes,
+                    )
+                },
+                onClick = { onBubbleSettingsChange?.let { showMenuItemsDialog = true } },
+            )
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && onRequestAddTile != null) {
+            item {
+                SettingsRow(
+                    label = stringResource(R.string.settings_bubble_add_tile_label),
+                    value = null,
+                    onClick = onRequestAddTile,
+                )
+            }
         }
 
         item {
@@ -514,17 +656,6 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
         )
     }
 
-    if (showPipPicker && onPipModeChange != null) {
-        PipModePickerDialog(
-            selected = pipMode,
-            onSelect = { mode ->
-                onPipModeChange(mode)
-                showPipPicker = false
-            },
-            onDismiss = { showPipPicker = false },
-        )
-    }
-
     if (showWordPicker && onWordModeChange != null) {
         WordModePickerDialog(
             selected = wordMode,
@@ -533,6 +664,17 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                 showWordPicker = false
             },
             onDismiss = { showWordPicker = false },
+        )
+    }
+
+    if (showThemePicker && onThemeModeChange != null) {
+        ThemePickerDialog(
+            selected = themeMode,
+            onSelect = { mode ->
+                onThemeModeChange(mode)
+                showThemePicker = false
+            },
+            onDismiss = { showThemePicker = false },
         )
     }
 
@@ -557,7 +699,7 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
             onDismiss = { showAutoSleepDialog = false },
         )
     }
-    
+
     if (showRecordingOpacityDialog && onBubbleSettingsChange != null) {
         RecordingOpacityDialog(
             selected = bubbleSettings.recordingOpacity,
@@ -569,14 +711,81 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
         )
     }
 
+    if (showFontSizeDialog && onBubbleSettingsChange != null) {
+        FontSizeDialog(
+            selected = bubbleSettings.watermarkFontSize,
+            onSelect = { value ->
+                onBubbleSettingsChange(bubbleSettings.copy(watermarkFontSize = value))
+                showFontSizeDialog = false
+            },
+            onDismiss = { showFontSizeDialog = false },
+        )
+    }
+
+    if (showBorderSizeDialog && onBubbleSettingsChange != null) {
+        BorderSizeDialog(
+            selected = bubbleSettings.bubbleBorderSize,
+            onSelect = { value ->
+                onBubbleSettingsChange(bubbleSettings.copy(bubbleBorderSize = value))
+                showBorderSizeDialog = false
+            },
+            onDismiss = { showBorderSizeDialog = false },
+        )
+    }
+
     if (showWatermarkDialog && onBubbleSettingsChange != null) {
         WatermarkDialog(
-            selected = bubbleSettings.watermark,
-            onSelect = { value ->
-                onBubbleSettingsChange(bubbleSettings.copy(watermark = value))
+            mode = bubbleSettings.watermarkMode,
+            text = bubbleSettings.watermarkText,
+            onSelect = { mode, text ->
+                onBubbleSettingsChange(bubbleSettings.copy(watermarkMode = mode, watermarkText = text))
                 showWatermarkDialog = false
             },
             onDismiss = { showWatermarkDialog = false },
+        )
+    }
+
+    if (showLayoutModeDialog && onBubbleSettingsChange != null) {
+        LayoutModeDialog(
+            selected = bubbleSettings.watermarkLayoutMode,
+            onSelect = { value ->
+                onBubbleSettingsChange(bubbleSettings.copy(watermarkLayoutMode = value, watermarkLines = 1))
+                showLayoutModeDialog = false
+            },
+            onDismiss = { showLayoutModeDialog = false },
+        )
+    }
+
+    if (showLinesDialog && onBubbleSettingsChange != null) {
+        LinesDialog(
+            selected = bubbleSettings.watermarkLines,
+            onSelect = { value ->
+                onBubbleSettingsChange(bubbleSettings.copy(watermarkLines = value))
+                showLinesDialog = false
+            },
+            onDismiss = { showLinesDialog = false },
+        )
+    }
+
+    if (showTextAlignDialog && onBubbleSettingsChange != null) {
+        TextAlignDialog(
+            selected = bubbleSettings.watermarkTextAlign,
+            onSelect = { value ->
+                onBubbleSettingsChange(bubbleSettings.copy(watermarkTextAlign = value))
+                showTextAlignDialog = false
+            },
+            onDismiss = { showTextAlignDialog = false },
+        )
+    }
+
+    if (showImageSizeDialog && onBubbleSettingsChange != null) {
+        ImageSizeDialog(
+            selected = bubbleSettings.watermarkImageSize,
+            onSelect = { value ->
+                onBubbleSettingsChange(bubbleSettings.copy(watermarkImageSize = value))
+                showImageSizeDialog = false
+            },
+            onDismiss = { showImageSizeDialog = false },
         )
     }
 
@@ -601,15 +810,36 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
             onDismiss = { showDefaultModeDialog = false },
         )
     }
+
+    if (showMenuItemsDialog && onBubbleSettingsChange != null) {
+        BubbleMenuItemsDialog(
+            selected = bubbleSettings.menuModes,
+            defaultMode = bubbleSettings.defaultMode,
+            onSave = { value ->
+                onBubbleSettingsChange(bubbleSettings.copy(menuModes = value))
+                showMenuItemsDialog = false
+            },
+            onDismiss = { showMenuItemsDialog = false },
+        )
+    }
 }
 
 @Composable
-private fun PipModePickerDialog(
-    selected: PipMode,
-    onSelect: (PipMode) -> Unit,
+private fun BubbleMenuItemsDialog(
+    selected: String,
+    defaultMode: String,
+    onSave: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val colors = ReelTheme.colors
+    val defaultCaptureMode = CaptureMode.fromStorage(defaultMode)
+    val groups = remember { groupCaptureModes(CaptureMode.entries) }
+    var enabled by remember(selected) { mutableStateOf(parseMenuModes(selected).toSet()) }
+    val sectionLabels = mapOf(
+        MenuGroup.Words to R.string.settings_menu_words,
+        MenuGroup.Record to R.string.settings_menu_record,
+        MenuGroup.More to R.string.settings_menu_more,
+    )
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.elevated,
@@ -617,55 +847,88 @@ private fun PipModePickerDialog(
         textContentColor = colors.textSecondary,
         title = {
             Text(
-                text = stringResource(R.string.settings_pip_mode_title),
+                text = stringResource(R.string.settings_bubble_menu_items_label),
                 style = ReelTheme.type.titleM,
             )
         },
         text = {
-            Column {
-                Text(
-                    text = stringResource(R.string.settings_pip_mode_summary),
-                    style = ReelTheme.type.bodyM,
-                    color = colors.textSecondary,
-                )
-                Spacer(Modifier.height(ReelTheme.spacing.s))
-                PipMode.entries.forEach { mode ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelect(mode) }
-                            .padding(vertical = ReelTheme.spacing.s),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = mode == selected,
-                            onClick = null,
-                            colors = RadioButtonDefaults.colors(
-                                selectedColor = colors.accent,
-                                unselectedColor = colors.textTertiary,
-                            ),
-                        )
-                        Text(
-                            text = stringResource(mode.labelRes),
-                            style = ReelTheme.type.bodyL,
-                            color = colors.textPrimary,
-                            modifier = Modifier.padding(start = ReelTheme.spacing.s),
-                        )
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                MenuGroup.entries.forEach { group ->
+                    Text(
+                        text = stringResource(sectionLabels.getValue(group)),
+                        style = ReelTheme.type.label,
+                        color = colors.textTertiary,
+                        modifier = Modifier.padding(
+                            top = ReelTheme.spacing.s,
+                            bottom = ReelTheme.spacing.xs,
+                        ),
+                    )
+                    groups[group].orEmpty().forEach { mode ->
+                        val isDefault = mode == defaultCaptureMode
+                        val checked = isDefault || mode in enabled
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = !isDefault) {
+                                    enabled = if (mode in enabled) enabled - mode else enabled + mode
+                                }
+                                .padding(vertical = ReelTheme.spacing.xs),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(
+                                checked = checked,
+                                onCheckedChange = null,
+                                enabled = !isDefault,
+                                colors = CheckboxDefaults.colors(
+                                    checkedColor = colors.accent,
+                                    uncheckedColor = colors.textTertiary,
+                                    disabledCheckedColor = colors.accent,
+                                ),
+                            )
+                            Text(
+                                text = menuModeLabel(mode),
+                                style = ReelTheme.type.bodyL,
+                                color = colors.textPrimary,
+                                modifier = Modifier.padding(start = ReelTheme.spacing.s),
+                            )
+                            if (isDefault) {
+                                Text(
+                                    text = stringResource(R.string.settings_default_tag),
+                                    style = ReelTheme.type.label,
+                                    color = colors.accent,
+                                    modifier = Modifier.padding(start = ReelTheme.spacing.s),
+                                )
+                            }
+                        }
                     }
                 }
             }
         },
-        confirmButton = {},
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(encodeMenuModes(enabled + listOfNotNull(defaultCaptureMode))) },
+            ) {
+                Text(text = stringResource(R.string.settings_save), color = colors.accent)
+            }
+        },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(
-                    text = stringResource(R.string.settings_close),
-                    style = ReelTheme.type.label,
-                    color = colors.textSecondary,
-                )
+                Text(text = stringResource(R.string.settings_close), color = colors.textSecondary)
             }
         },
     )
+}
+
+@Composable
+private fun menuModeLabel(mode: CaptureMode): String = when (mode) {
+    CaptureMode.SmartCopy -> stringResource(R.string.settings_word_mode_smart_copy)
+    CaptureMode.SmartOk -> stringResource(R.string.settings_word_mode_smart_ok)
+    CaptureMode.GuidedLines -> stringResource(R.string.settings_word_mode_guided)
+    CaptureMode.QuickWords -> stringResource(R.string.settings_word_mode_quick)
+    CaptureMode.Video -> stringResource(R.string.settings_default_mode_video)
+    CaptureMode.Audio -> stringResource(R.string.settings_default_mode_audio)
+    CaptureMode.Dictionary -> stringResource(R.string.settings_menu_dictionary)
+    CaptureMode.CaptureSettings -> stringResource(R.string.settings_menu_capture_settings)
 }
 
 @Composable
@@ -872,6 +1135,18 @@ private fun ReminderTimePickerDialog(
     )
 }
 
+private fun reminderTimeLabel(hour: Int, minute: Int, is24Hour: Boolean): String {
+    val safeHour = hour.coerceIn(0, 23)
+    val safeMinute = minute.coerceIn(0, 59)
+    if (is24Hour) return String.format(Locale.US, "%02d:%02d", safeHour, safeMinute)
+    val suffix = if (safeHour < 12) "AM" else "PM"
+    val displayHour = when (val twelve = safeHour % 12) {
+        0 -> 12
+        else -> twelve
+    }
+    return String.format(Locale.US, "%d:%02d %s", displayHour, safeMinute, suffix)
+}
+
 @Composable
 private fun SleepOpacityDialog(
     selected: Float,
@@ -879,7 +1154,7 @@ private fun SleepOpacityDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = ReelTheme.colors
-    var current by remember { mutableFloatStateOf(selected) }
+    var currentPercent by remember { mutableFloatStateOf((selected * 100f).roundToInt().toFloat()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.elevated,
@@ -889,21 +1164,21 @@ private fun SleepOpacityDialog(
         text = {
             Column {
                 Text(
-                    text = "${(current * 100).toInt()}%",
+                    text = "${currentPercent.roundToInt()}%",
                     style = ReelTheme.type.bodyL,
                     color = colors.textPrimary,
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 )
                 Slider(
-                    value = current,
-                    onValueChange = { current = it },
-                    valueRange = 0f..0.3f,
-                    steps = 5,
+                    value = currentPercent,
+                    onValueChange = { currentPercent = it.roundToInt().toFloat() },
+                    valueRange = 0f..30f,
+                    steps = 29,
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSelect(current) }) {
+            TextButton(onClick = { onSelect(currentPercent / 100f) }) {
                 Text(text = stringResource(R.string.settings_time_save), color = colors.accent)
             }
         },
@@ -970,7 +1245,7 @@ private fun RecordingOpacityDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = ReelTheme.colors
-    var current by remember { mutableFloatStateOf(selected) }
+    var currentPercent by remember { mutableFloatStateOf((selected * 100f).roundToInt().toFloat()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.elevated,
@@ -980,20 +1255,150 @@ private fun RecordingOpacityDialog(
         text = {
             Column {
                 Text(
-                    text = "${(current * 100).toInt()}%",
+                    text = "${currentPercent.roundToInt()}%",
                     style = ReelTheme.type.bodyL,
                     color = colors.textPrimary,
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 )
                 Slider(
-                    value = current,
-                    onValueChange = { current = it },
-                    valueRange = 0f..1.0f,
+                    value = currentPercent,
+                    onValueChange = { currentPercent = it.roundToInt().toFloat() },
+                    valueRange = 0f..100f,
+                    steps = 99,
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSelect(current) }) {
+            TextButton(onClick = { onSelect(currentPercent / 100f) }) {
+                Text(text = stringResource(R.string.settings_time_save), color = colors.accent)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.settings_time_cancel), color = colors.textSecondary)
+            }
+        },
+    )
+}
+
+@Composable
+private fun FontSizeDialog(
+    selected: Float,
+    onSelect: (Float) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = ReelTheme.colors
+    var currentSize by remember { mutableFloatStateOf(selected) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.elevated,
+        titleContentColor = colors.textPrimary,
+        textContentColor = colors.textSecondary,
+        title = { Text(text = stringResource(R.string.settings_bubble_font_size_label), style = ReelTheme.type.titleM) },
+        text = {
+            Column {
+                Text(
+                    text = "${currentSize.roundToInt()}sp",
+                    style = ReelTheme.type.bodyL,
+                    color = colors.textPrimary,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                )
+                Slider(
+                    value = currentSize,
+                    onValueChange = { currentSize = it.roundToInt().toFloat() },
+                    valueRange = 8f..24f,
+                    steps = 15,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSelect(currentSize) }) {
+                Text(text = stringResource(R.string.settings_time_save), color = colors.accent)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.settings_time_cancel), color = colors.textSecondary)
+            }
+        },
+    )
+}
+
+@Composable
+private fun BorderSizeDialog(
+    selected: Float,
+    onSelect: (Float) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = ReelTheme.colors
+    var currentSize by remember { mutableFloatStateOf(selected) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.elevated,
+        titleContentColor = colors.textPrimary,
+        textContentColor = colors.textSecondary,
+        title = { Text(text = stringResource(R.string.settings_bubble_border_size_label), style = ReelTheme.type.titleM) },
+        text = {
+            Column {
+                Text(
+                    text = if (currentSize == 0f) "Off" else "${String.format(Locale.US, "%.1f", currentSize)}dp",
+                    style = ReelTheme.type.bodyL,
+                    color = colors.textPrimary,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                )
+                Slider(
+                    value = currentSize,
+                    onValueChange = { currentSize = (it * 2).roundToInt() / 2f },
+                    valueRange = 0f..5f,
+                    steps = 9,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSelect(currentSize) }) {
+                Text(text = stringResource(R.string.settings_time_save), color = colors.accent)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.settings_time_cancel), color = colors.textSecondary)
+            }
+        },
+    )
+}
+
+@Composable
+private fun ImageSizeDialog(
+    selected: Float,
+    onSelect: (Float) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = ReelTheme.colors
+    var currentSize by remember { mutableFloatStateOf(selected) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.elevated,
+        titleContentColor = colors.textPrimary,
+        textContentColor = colors.textSecondary,
+        title = { Text(text = stringResource(R.string.settings_bubble_image_size_label), style = ReelTheme.type.titleM) },
+        text = {
+            Column {
+                Text(
+                    text = "${currentSize.roundToInt()}dp",
+                    style = ReelTheme.type.bodyL,
+                    color = colors.textPrimary,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                )
+                Slider(
+                    value = currentSize,
+                    onValueChange = { currentSize = it.roundToInt().toFloat() },
+                    valueRange = 24f..96f,
+                    steps = 35,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSelect(currentSize) }) {
                 Text(text = stringResource(R.string.settings_time_save), color = colors.accent)
             }
         },
@@ -1007,13 +1412,14 @@ private fun RecordingOpacityDialog(
 
 @Composable
 private fun WatermarkDialog(
-    selected: String,
-    onSelect: (String) -> Unit,
+    mode: String,
+    text: String,
+    onSelect: (String, String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val colors = ReelTheme.colors
-    var currentText by remember { mutableStateOf(if (selected == "icon") "" else selected) }
-    var mode by remember { mutableStateOf(if (selected == "icon") "icon" else "custom") }
+    var currentText by remember { mutableStateOf(text) }
+    var currentMode by remember { mutableStateOf(mode) }
     
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1026,12 +1432,12 @@ private fun WatermarkDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { mode = "icon" }
+                        .clickable { currentMode = "icon" }
                         .padding(vertical = ReelTheme.spacing.s),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RadioButton(
-                        selected = mode == "icon",
+                        selected = currentMode == "icon",
                         onClick = null,
                         colors = RadioButtonDefaults.colors(selectedColor = colors.accent),
                     )
@@ -1045,12 +1451,12 @@ private fun WatermarkDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { mode = "custom" }
+                        .clickable { currentMode = "text" }
                         .padding(vertical = ReelTheme.spacing.s),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RadioButton(
-                        selected = mode == "custom",
+                        selected = currentMode == "text",
                         onClick = null,
                         colors = RadioButtonDefaults.colors(selectedColor = colors.accent),
                     )
@@ -1061,17 +1467,36 @@ private fun WatermarkDialog(
                         modifier = Modifier.padding(start = ReelTheme.spacing.s),
                     )
                 }
-                if (mode == "custom") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { currentMode = "image" }
+                        .padding(vertical = ReelTheme.spacing.s),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(
+                        selected = currentMode == "image",
+                        onClick = null,
+                        colors = RadioButtonDefaults.colors(selectedColor = colors.accent),
+                    )
+                    Text(
+                        text = "Custom image",
+                        style = ReelTheme.type.bodyL,
+                        color = colors.textPrimary,
+                        modifier = Modifier.padding(start = ReelTheme.spacing.s),
+                    )
+                }
+                if (currentMode == "text") {
                     OutlinedTextField(
                         value = currentText,
-                        onValueChange = { if (it.length <= 12) currentText = it },
+                        onValueChange = { if (it.length <= 100) currentText = it },
                         label = { Text("Watermark text") },
-                        modifier = Modifier.fillMaxWidth().padding(top = ReelTheme.spacing.s),
+                        modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         maxLines = 1,
                     )
                     Text(
-                        text = "${currentText.length}/12",
+                        text = "${currentText.length}/100",
                         style = ReelTheme.type.label,
                         color = colors.textSecondary,
                         modifier = Modifier.align(Alignment.End).padding(top = 4.dp)
@@ -1080,7 +1505,7 @@ private fun WatermarkDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSelect(if (mode == "icon") "icon" else currentText.ifBlank { "icon" }) }) {
+            TextButton(onClick = { onSelect(currentMode, if (currentMode == "icon") "" else currentText) }) {
                 Text(text = stringResource(R.string.settings_time_save), color = colors.accent)
             }
         },
@@ -1152,8 +1577,8 @@ private fun DefaultModeDialog(
         "smart_ok" to stringResource(R.string.settings_word_mode_smart_ok),
         "guided_lines" to stringResource(R.string.settings_word_mode_guided),
         "quick_words" to stringResource(R.string.settings_word_mode_quick),
-        "video" to stringResource(R.string.settings_pip_video),
-        "audio" to stringResource(R.string.settings_pip_audio)
+        "video" to stringResource(R.string.settings_default_mode_video),
+        "audio" to stringResource(R.string.settings_default_mode_audio)
     )
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1195,16 +1620,151 @@ private fun DefaultModeDialog(
     )
 }
 
-private fun reminderTimeLabel(hour: Int, minute: Int, is24Hour: Boolean): String {
-    val safeHour = hour.coerceIn(0, 23)
-    val safeMinute = minute.coerceIn(0, 59)
-    if (is24Hour) return String.format(Locale.US, "%02d:%02d", safeHour, safeMinute)
-    val suffix = if (safeHour < 12) "AM" else "PM"
-    val displayHour = when (val twelve = safeHour % 12) {
-        0 -> 12
-        else -> twelve
-    }
-    return String.format(Locale.US, "%d:%02d %s", displayHour, safeMinute, suffix)
+@Composable
+private fun LayoutModeDialog(
+    selected: String,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = ReelTheme.colors
+    val options = listOf(
+        "stacked" to stringResource(R.string.settings_bubble_watermark_stacked),
+        "linear" to stringResource(R.string.settings_bubble_watermark_linear),
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.elevated,
+        titleContentColor = colors.textPrimary,
+        textContentColor = colors.textSecondary,
+        title = { Text(text = stringResource(R.string.settings_bubble_layout_mode_label), style = ReelTheme.type.titleM) },
+        text = {
+            Column {
+                options.forEach { (value, label) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelect(value) }
+                            .padding(vertical = ReelTheme.spacing.s),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = value == selected,
+                            onClick = null,
+                            colors = RadioButtonDefaults.colors(selectedColor = colors.accent),
+                        )
+                        Text(
+                            text = label,
+                            style = ReelTheme.type.bodyL,
+                            color = colors.textPrimary,
+                            modifier = Modifier.padding(start = ReelTheme.spacing.s),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.settings_close), color = colors.textSecondary)
+            }
+        },
+    )
+}
+
+@Composable
+private fun LinesDialog(
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = ReelTheme.colors
+    val options = listOf(1, 2, 3, 4, 5)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.elevated,
+        titleContentColor = colors.textPrimary,
+        textContentColor = colors.textSecondary,
+        title = { Text(text = stringResource(R.string.settings_bubble_lines_label), style = ReelTheme.type.titleM) },
+        text = {
+            Column {
+                options.forEach { value ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelect(value) }
+                            .padding(vertical = ReelTheme.spacing.s),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = value == selected,
+                            onClick = null,
+                            colors = RadioButtonDefaults.colors(selectedColor = colors.accent),
+                        )
+                        Text(
+                            text = "$value ${if (value == 1) "line" else "lines"}",
+                            style = ReelTheme.type.bodyL,
+                            color = colors.textPrimary,
+                            modifier = Modifier.padding(start = ReelTheme.spacing.s),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.settings_close), color = colors.textSecondary)
+            }
+        },
+    )
+}
+
+@Composable
+private fun TextAlignDialog(
+    selected: String,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = ReelTheme.colors
+    val options = listOf("left" to stringResource(R.string.settings_bubble_text_align_left), "center" to stringResource(R.string.settings_bubble_text_align_center), "right" to stringResource(R.string.settings_bubble_text_align_right))
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.elevated,
+        titleContentColor = colors.textPrimary,
+        textContentColor = colors.textSecondary,
+        title = { Text(text = stringResource(R.string.settings_bubble_text_align_label), style = ReelTheme.type.titleM) },
+        text = {
+            Column {
+                options.forEach { (value, label) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelect(value) }
+                            .padding(vertical = ReelTheme.spacing.s),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = value == selected,
+                            onClick = null,
+                            colors = RadioButtonDefaults.colors(selectedColor = colors.accent),
+                        )
+                        Text(
+                            text = label,
+                            style = ReelTheme.type.bodyL,
+                            color = colors.textPrimary,
+                            modifier = Modifier.padding(start = ReelTheme.spacing.s),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.settings_close), color = colors.textSecondary)
+            }
+        },
+    )
 }
 
 @Composable

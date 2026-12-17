@@ -49,10 +49,23 @@ jobs:
       - name: Verify bundled dictionary
         run: python3 tools/verify_dict.py
 
+      - name: Restore debug keystore
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$DEBUG_KEYSTORE_BASE64" || { echo "DEBUG_KEYSTORE_BASE64 secret is missing"; exit 1; }
+          echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > app/debug.keystore
+          keytool -list -keystore app/debug.keystore -storepass android | head -5
+
       - name: Assemble debug
         run: |
           set -o pipefail
           ./gradlew --no-daemon assembleDebug 2>&1 | tee assemble.log
+
+      - name: Print APK signing certificate
+        run: |
+          APKSIGNER=$(ls $ANDROID_HOME/build-tools/*/apksigner | sort | tail -1)
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | grep -i "SHA-256"
 
       - name: Surface build errors
         if: failure()

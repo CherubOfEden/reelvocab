@@ -16,6 +16,7 @@ captures/
 *.jks
 *.keystore
 !debug.keystore
+app/debug.keystore
 keystore.properties
 google-services.json
 output-metadata.json

@@ -20,6 +20,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,6 +33,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -72,8 +74,8 @@ import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.data.bubble.BubbleSettings
 import app.reelvocab.feature.capture.CapturePreferences
+import app.reelvocab.feature.capture.BubbleTileService
 import app.reelvocab.feature.capture.CaptureSessionService
-import app.reelvocab.feature.capture.PipCaptureMode
 import app.reelvocab.feature.capture.WordCaptureMode
 import app.reelvocab.feature.deck.DeckRoute
 import app.reelvocab.feature.deck.DeckScreen
@@ -83,6 +85,7 @@ import app.reelvocab.feature.library.LibraryRoute
 import app.reelvocab.feature.library.LibraryScreen
 import app.reelvocab.feature.media.EditorRoute
 import app.reelvocab.feature.media.MediaEditorScreen
+import app.reelvocab.feature.media.MediaMiniPlayer
 import app.reelvocab.feature.media.MediaRoute
 import app.reelvocab.feature.media.MediaScreen
 import app.reelvocab.feature.media.PlayerRoute
@@ -94,7 +97,6 @@ import app.reelvocab.feature.notes.NotesScreen
 import app.reelvocab.feature.settings.CloudSettingsUi
 import app.reelvocab.feature.settings.DiagRoute
 import app.reelvocab.feature.settings.DiagScreen
-import app.reelvocab.feature.settings.PipMode
 import app.reelvocab.feature.settings.SettingsRoute
 import app.reelvocab.feature.settings.SettingsScreen
 import app.reelvocab.feature.settings.ThemeMode
@@ -118,6 +120,7 @@ import app.reelvocab.ui.LicensesRoute
 import app.reelvocab.ui.LicensesScreen
 import kotlin.reflect.KClass
 import kotlin.reflect.typeOf
+import kotlinx.coroutines.delay
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -165,7 +168,6 @@ fun MainScaffold(
     val navController = rememberNavController()
     val context = LocalContext.current
     var showAlarmPicker by remember { mutableStateOf(false) }
-    var pipMode by remember { mutableStateOf(CapturePreferences.pipMode(context)) }
     var wordMode by remember { mutableStateOf(CapturePreferences.wordCaptureMode(context)) }
     var cropOverlayEnabled by remember {
         mutableStateOf(CapturePreferences.showCropOverlay(context))
@@ -203,9 +205,8 @@ fun MainScaffold(
         tab.routeClass.qualifiedName?.let { name -> currentRoute?.contains(name) } == true
     } ?: ReelTab.Home
 
-    val showBottomBar =
-        currentRoute?.contains(PlayerRoute::class.qualifiedName ?: "") != true &&
-            currentRoute?.contains(EditorRoute::class.qualifiedName ?: "") != true
+    val isPlayerRoute = currentRoute?.contains(PlayerRoute::class.qualifiedName ?: "") == true
+    val isEditorRoute = currentRoute?.contains(EditorRoute::class.qualifiedName ?: "") == true
     val showMiniPlayer = currentRoute?.contains(PlayerRoute::class.qualifiedName ?: "") != true
     val pipActive by CaptureSessionService.runningFlow.collectAsStateWithLifecycle()
     val playbackController = rememberPlaybackController()
@@ -229,6 +230,17 @@ fun MainScaffold(
         }
     }
     val motion = ReelTheme.motion
+    var keepPlayerChromeHidden by remember { mutableStateOf(false) }
+    LaunchedEffect(isPlayerRoute) {
+        if (isPlayerRoute) {
+            keepPlayerChromeHidden = true
+        } else if (keepPlayerChromeHidden) {
+            delay(motion.fastMs.toLong())
+            keepPlayerChromeHidden = false
+        }
+    }
+    val showBottomBar = !isPlayerRoute && !isEditorRoute && !keepPlayerChromeHidden
+    val immersivePlayer = isPlayerRoute || keepPlayerChromeHidden
     val navEnter = if (motion.standardMs == 0) {
         EnterTransition.None
     } else {
@@ -274,13 +286,18 @@ fun MainScaffold(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = ReelTheme.colors.base,
+        contentWindowInsets = if (immersivePlayer) {
+            WindowInsets(0, 0, 0, 0)
+        } else {
+            ScaffoldDefaults.contentWindowInsets
+        },
         bottomBar = {
             Column {
                 if (showMiniPlayer) {
-                    // MediaMiniPlayer(
-                    //     controller = playbackController,
-                    //     onOpen = { route -> navController.navigate(route) },
-                    // )
+                    MediaMiniPlayer(
+                        controller = playbackController,
+                        onOpen = { route -> navController.navigate(route) },
+                    )
                 }
                 if (showBottomBar) {
                     ReelBottomBar(
@@ -473,12 +490,6 @@ fun MainScaffold(
                         null
                     },
                     onEnableFloatingCapture = startPip,
-                    pipMode = pipMode.toSettingsMode(),
-                    onPipModeChange = { mode ->
-                        val captureMode = mode.toCaptureMode()
-                        CapturePreferences.setPipMode(context, captureMode)
-                        pipMode = captureMode
-                    },
                     wordMode = wordMode.toSettingsMode(),
                     onWordModeChange = { mode ->
                         val captureMode = mode.toCaptureMode()
@@ -580,6 +591,11 @@ fun MainScaffold(
                     onBubbleSettingsChange = { settings ->
                         CapturePreferences.setBubbleSettings(context, settings)
                         bubbleSettings = settings
+                    },
+                    onRequestAddTile = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        { BubbleTileService.requestAddTile(context) }
+                    } else {
+                        null
                     },
                 )
             }
@@ -771,20 +787,6 @@ private fun NavController.navigateTab(tab: ReelTab, currentRoute: String?) {
         launchSingleTop = true
         restoreState = true
     }
-}
-
-private fun PipCaptureMode.toSettingsMode(): PipMode = when (this) {
-    PipCaptureMode.WordsOnly -> PipMode.WordsOnly
-    PipCaptureMode.Video -> PipMode.Video
-    PipCaptureMode.Audio -> PipMode.Audio
-    PipCaptureMode.All -> PipMode.All
-}
-
-private fun PipMode.toCaptureMode(): PipCaptureMode = when (this) {
-    PipMode.WordsOnly -> PipCaptureMode.WordsOnly
-    PipMode.Video -> PipCaptureMode.Video
-    PipMode.Audio -> PipCaptureMode.Audio
-    PipMode.All -> PipCaptureMode.All
 }
 
 private fun WordCaptureMode.toSettingsMode(): WordMode = when (this) {
