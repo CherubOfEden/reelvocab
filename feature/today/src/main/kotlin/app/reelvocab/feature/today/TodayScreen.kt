@@ -1,6 +1,7 @@
 package app.reelvocab.feature.today
 
 import app.reelvocab.core.designsystem.icon.ReelIcons
+import app.reelvocab.core.data.stats.StudyStats
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,6 +52,7 @@ data class TodayUiState(
     val dueCount: Int = 0,
     val cardCount: Int = 0,
     val loading: Boolean = true,
+    val stats: StudyStats? = null,
 )
 
 @Composable
@@ -230,6 +233,15 @@ fun TodayScreen(
                         )
                     }
                 }
+            }
+
+            item {
+                Text(
+                    text = "Due: ${state.stats?.dueCount} · Streak: ${state.stats?.streak} · Total: ${state.stats?.totalWords}",
+                    style = ReelTheme.type.caption,
+                    color = colors.textTertiary,
+                    modifier = Modifier.padding(top = ReelTheme.spacing.m),
+                )
             }
         }
     }

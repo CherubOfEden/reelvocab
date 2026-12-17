@@ -2,6 +2,7 @@ package app.reelvocab.feature.today
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.reelvocab.core.data.stats.StudyStatsRepository
 import app.reelvocab.core.domain.model.CardRepository
 import app.reelvocab.core.domain.model.ReviewRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -9,9 +10,12 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -20,21 +24,24 @@ import kotlinx.coroutines.launch
 class TodayViewModel @Inject constructor(
     private val cards: CardRepository,
     private val reviews: ReviewRepository,
+    private val statsRepository: StudyStatsRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(TodayUiState())
     val state: StateFlow<TodayUiState> = _state.asStateFlow()
 
+    private val stats: StateFlow<app.reelvocab.core.data.stats.StudyStats?> = statsRepository.flow()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
     init {
         viewModelScope.launch {
-            try {
-                cards.observeCount().collect { count ->
-                    _state.update { it.copy(cardCount = count, loading = false) }
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                _state.update { it.copy(loading = false) }
+            cards.observeCount().collect { count ->
+                _state.update { it.copy(cardCount = count, loading = false) }
+            }
+        }
+        viewModelScope.launch {
+            stats.collect { s ->
+                _state.update { it.copy(stats = s, loading = false) }
             }
         }
         viewModelScope.launch {

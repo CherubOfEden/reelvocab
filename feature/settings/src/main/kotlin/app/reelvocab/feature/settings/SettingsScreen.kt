@@ -119,6 +119,7 @@ fun SettingsScreen(
     cloud: CloudSettingsUi = CloudSettingsUi(),
 onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
     onOpenDiag: (() -> Unit)? = null,
+    onOpenDebugStats: (() -> Unit)? = null,
     bubbleSettings: BubbleSettings = BubbleSettings(),
     onBubbleSettingsChange: ((BubbleSettings) -> Unit)? = null,
     onRequestAddTile: (() -> Unit)? = null,
@@ -591,7 +592,7 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                 }
             }
         }
-        if (onOpenDiag != null) {
+            if (onOpenDiag != null) {
             item {
                 SettingsRow(
                     label = stringResource(R.string.settings_diag_title),
@@ -600,6 +601,17 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                 )
             }
         }
+
+        if (onOpenDebugStats != null) {
+            item {
+                SettingsRow(
+                    label = "Study stats (debug)",
+                    value = null,
+                    onClick = onOpenDebugStats,
+                )
+            }
+        }
+
         item {
             SettingsRow(
                 label = stringResource(R.string.settings_licenses_label),
