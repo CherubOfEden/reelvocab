@@ -11,8 +11,9 @@ import androidx.room.RoomDatabase
         CardEntity::class,
         ReviewEntity::class,
         ReviewLogEntity::class,
+        FeedItemEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 abstract class ReelDatabase : RoomDatabase() {
@@ -20,4 +21,5 @@ abstract class ReelDatabase : RoomDatabase() {
     abstract fun wordDao(): WordDao
     abstract fun filmDao(): FilmDao
     abstract fun reviewDao(): ReviewDao
+    abstract fun feedItemDao(): FeedItemDao
 }
