@@ -59,6 +59,8 @@ class TodayViewModel @Inject constructor(
     private val _state = MutableStateFlow(TodayUiState())
     val state: StateFlow<TodayUiState> = _state.asStateFlow()
 
+    private var cinemaCycleUsed: Int = 0
+
     private val stats: StateFlow<app.reelvocab.core.data.stats.StudyStats?> = statsRepository.flow()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
@@ -91,7 +93,8 @@ class TodayViewModel @Inject constructor(
                 .collectLatest { (stats, online, cardsList) ->
                     val deckWordIds = cardsList.map { it.headword.lowercase() }.toSet()
                     val wordOfDay = computeWordOfTheDay(deckWordIds)
-                    val cinemaCard = computeCinemaCard()
+                    val existingCinema = _state.value.cinemaCard
+                    val cinemaCard = existingCinema ?: computeCinemaCard(0L)
                     val inputs = buildInputs(stats, online, wordOfDay, cinemaCard)
                     val homeCards = HomeFeedBuilder.buildHomeFeed(inputs)
                     _state.update {
@@ -99,6 +102,7 @@ class TodayViewModel @Inject constructor(
                             homeCards = homeCards,
                             wordOfTheDay = wordOfDay,
                             cinemaCard = cinemaCard,
+                            cinemaCyclesAvailable = cinemaCycleUsed < 3,
                             dateLabel = formatDateLabel(),
                             stats = stats,
                             loading = false,
@@ -118,6 +122,20 @@ class TodayViewModel @Inject constructor(
         viewModelScope.launch {
             cards.addCard(NewCard(headword = word.word, meaning = word.definition ?: ""))
             _state.update { it.copy(wordOfTheDay = it.wordOfTheDay?.copy(isSaved = true)) }
+        }
+    }
+
+    fun cycleCinemaCard() {
+        if (cinemaCycleUsed >= 3) return
+        cinemaCycleUsed += 1
+        viewModelScope.launch {
+            val newCard = computeCinemaCard(cinemaCycleUsed.toLong())
+            _state.update {
+                it.copy(
+                    cinemaCard = newCard,
+                    cinemaCyclesAvailable = cinemaCycleUsed < 3,
+                )
+            }
         }
     }
 
@@ -148,12 +166,12 @@ class TodayViewModel @Inject constructor(
         )
     }
 
-    private suspend fun computeCinemaCard(): CinemaCardUi? {
+    private suspend fun computeCinemaCard(seed: Long = 0L): CinemaCardUi? {
         val studyDay = studyDayOf(Instant.now(), ZoneId.systemDefault(), DEFAULT_STUDY_DAY_START_HOUR)
         val feed = feedRepository.readCachedFeed() ?: defaultFeedLoader.load() ?: return null
         return if (DailyPick.isFactDay(studyDay)) {
             val ids = feed.facts.map { it.id }
-            val pickedId = DailyPick.pickDaily(ids, studyDay, 0L, emptySet()) ?: return null
+            val pickedId = DailyPick.pickDaily(ids, studyDay, seed, emptySet()) ?: return null
             val fact = feed.facts.firstOrNull { it.id == pickedId } ?: return null
             CinemaCardUi(
                 kind = app.reelvocab.feature.today.home.CinemaCardKind.Fact,
@@ -164,7 +182,7 @@ class TodayViewModel @Inject constructor(
             )
         } else {
             val ids = feed.recommendations.map { it.id }
-            val pickedId = DailyPick.pickDaily(ids, studyDay, 0L, emptySet()) ?: return null
+            val pickedId = DailyPick.pickDaily(ids, studyDay, seed, emptySet()) ?: return null
             val rec = feed.recommendations.firstOrNull { it.id == pickedId } ?: return null
             CinemaCardUi(
                 kind = app.reelvocab.feature.today.home.CinemaCardKind.Recommendation,

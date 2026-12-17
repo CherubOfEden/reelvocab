@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.component.ReelButtonStyle
 import app.reelvocab.core.designsystem.component.ReelSpeakButton
@@ -79,15 +80,60 @@ fun GreetingCard(
     dateLabel: String,
     streak: Int,
     reviewedToday: Boolean,
+    onCaptureClick: () -> Unit = {},
+    onAlarmClick: () -> Unit = {},
+    onSettingsClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = ReelTheme.colors
     HomeCard(modifier = modifier) {
-        Text(
-            text = dateLabel,
-            style = ReelTheme.type.caption,
-            color = colors.textTertiary,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = dateLabel,
+                style = ReelTheme.type.caption,
+                color = colors.textTertiary,
+                modifier = Modifier.weight(1f),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.xxs)) {
+                IconButton(
+                    onClick = onCaptureClick,
+                    modifier = Modifier.size(ReelTheme.spacing.minTouchTarget),
+                ) {
+                    Icon(
+                        imageVector = ReelIcons.ScanText,
+                        contentDescription = "Capture",
+                        tint = colors.textSecondary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                IconButton(
+                    onClick = onAlarmClick,
+                    modifier = Modifier.size(ReelTheme.spacing.minTouchTarget),
+                ) {
+                    Icon(
+                        imageVector = ReelIcons.AlarmClock,
+                        contentDescription = "Alarm",
+                        tint = colors.textSecondary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                IconButton(
+                    onClick = onSettingsClick,
+                    modifier = Modifier.size(ReelTheme.spacing.minTouchTarget),
+                ) {
+                    Icon(
+                        imageVector = ReelIcons.Settings2,
+                        contentDescription = "Settings",
+                        tint = colors.textSecondary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
         Spacer(Modifier.height(ReelTheme.spacing.xxs))
         Text(
             text = "Today",

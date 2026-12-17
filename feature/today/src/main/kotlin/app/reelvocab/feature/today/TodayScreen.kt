@@ -1,49 +1,34 @@
 package app.reelvocab.feature.today
 
-import app.reelvocab.core.designsystem.icon.ReelIcons
-import app.reelvocab.core.data.home.HomeCard
-import app.reelvocab.core.data.stats.StudyStats
-import app.reelvocab.feature.today.home.CinemaCardUi
-import app.reelvocab.feature.today.home.WordOfDayUi
-
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
-import app.reelvocab.core.designsystem.component.ReelButton
-import app.reelvocab.core.designsystem.component.ReelRule
-import app.reelvocab.core.designsystem.component.ReelSectionLabel
-import app.reelvocab.core.designsystem.component.ReelButtonStyle
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import app.reelvocab.core.designsystem.component.EmptyState
-import app.reelvocab.core.designsystem.component.StreakRing
-import app.reelvocab.core.designsystem.icon.ReelIcon
-import app.reelvocab.core.designsystem.illustration.ReelIllustration
+import androidx.hilt.navigation.compose.hiltViewModel
+import app.reelvocab.core.data.home.HomeCard
+import app.reelvocab.core.data.stats.StudyStats
 import app.reelvocab.core.designsystem.theme.ReelTheme
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import java.util.Locale
+import app.reelvocab.feature.today.home.AllCaughtUpCard
+import app.reelvocab.feature.today.home.AnnouncementCard
+import app.reelvocab.feature.today.home.BackupNudgeCard
+import app.reelvocab.feature.today.home.CinemaCard
+import app.reelvocab.feature.today.home.CinemaCardUi
+import app.reelvocab.feature.today.home.DailyGoalCard
+import app.reelvocab.feature.today.home.DueWordsCard
+import app.reelvocab.feature.today.home.GamesMenuCard
+import app.reelvocab.feature.today.home.GreetingCard
+import app.reelvocab.feature.today.home.OfflineChipCard
+import app.reelvocab.feature.today.home.OnboardingCard
+import app.reelvocab.feature.today.home.RecentCapturesCard
+import app.reelvocab.feature.today.home.ReminderPromptCard
+import app.reelvocab.feature.today.home.RestoreCard
+import app.reelvocab.feature.today.home.StreakAtRiskCard
+import app.reelvocab.feature.today.home.WordOfTheDayCard
+import app.reelvocab.feature.today.home.WordOfDayUi
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -59,6 +44,7 @@ data class TodayUiState(
     val homeCards: List<HomeCard> = emptyList(),
     val wordOfTheDay: WordOfDayUi? = null,
     val cinemaCard: CinemaCardUi? = null,
+    val cinemaCyclesAvailable: Boolean = true,
     val dateLabel: String = "",
 )
 
@@ -73,210 +59,78 @@ fun TodayScreen(
     onStartReview: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = ReelTheme.colors
-    val dateLabel = remember {
-        LocalDate.now().format(
-            DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(Locale.getDefault()),
-        )
-    }
-    val streakLabel = pluralStringResource(
-        R.plurals.today_streak,
-        state.streakDays,
-        state.streakDays,
-    )
-
+    val viewModel: TodayViewModel = hiltViewModel()
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(
-            start = ReelTheme.spacing.screenH,
-            end = ReelTheme.spacing.screenH,
-            top = ReelTheme.spacing.xl,
-            bottom = ReelTheme.spacing.screenBottom + ReelTheme.spacing.colossal,
+            horizontal = ReelTheme.spacing.l,
+            vertical = ReelTheme.spacing.m,
         ),
-        verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.l),
+        verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
     ) {
-        item {
-            Column {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = dateLabel,
-                        style = ReelTheme.type.caption,
-                        color = colors.textTertiary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.xs)) {
-                        TodayAction(
-                            icon = ReelIcons.PictureInPicture2,
-                            label = stringResource(R.string.today_label_capture),
-                            contentDescription = stringResource(
-                                if (pipActive) {
-                                    R.string.today_pip_on
-                                } else {
-                                    R.string.today_pip_off
-                                },
-                            ),
-                            tint = if (pipActive) colors.accent else colors.textSecondary,
-                            onClick = onTogglePip,
-                        )
-                        TodayAction(
-                            icon = ReelIcons.AlarmClock,
-                            label = stringResource(R.string.today_label_alarm),
-                            contentDescription = stringResource(R.string.today_reminder),
-                            tint = colors.textSecondary,
-                            onClick = onOpenAlarm,
-                        )
-                        TodayAction(
-                            icon = ReelIcons.Settings2,
-                            label = stringResource(R.string.today_label_settings),
-                            contentDescription = stringResource(R.string.today_settings),
-                            tint = colors.textSecondary,
-                            onClick = onOpenSettings,
-                        )
-                    }
-                }
-                Spacer(Modifier.height(ReelTheme.spacing.xs))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = stringResource(R.string.today_title),
-                        style = ReelTheme.type.titleL,
-                        color = colors.textPrimary,
-                    )
-                    StreakRing(
-                        current = state.streakDays,
-                        label = streakLabel,
+        items(
+            items = state.homeCards,
+            key = { it::class.qualifiedName ?: it.hashCode().toString() },
+        ) { card ->
+            when (card) {
+                HomeCard.OfflineChip -> OfflineChipCard()
+                is HomeCard.Greeting -> GreetingCard(
+                    dateLabel = state.dateLabel,
+                    streak = card.streak,
+                    reviewedToday = card.reviewedToday,
+                    onCaptureClick = onTogglePip,
+                    onAlarmClick = onOpenAlarm,
+                    onSettingsClick = onOpenSettings,
+                )
+                HomeCard.Onboarding -> OnboardingCard()
+                HomeCard.RestoreCard -> RestoreCard(onRestore = onOpenSettings)
+                is HomeCard.StreakAtRisk -> StreakAtRiskCard(streak = card.streak)
+                is HomeCard.DueWords -> DueWordsCard(
+                    dueCount = card.dueCount,
+                    next24Hours = card.next24Hours,
+                    onStartReview = onStartReview,
+                )
+                is HomeCard.DailyGoal -> DailyGoalCard(
+                    reviewedToday = card.reviewedToday,
+                    goal = card.goal,
+                )
+                is HomeCard.AllCaughtUp -> AllCaughtUpCard(nextDueAtMs = card.nextDueAtMs)
+                HomeCard.WordOfTheDay -> state.wordOfTheDay?.let { w ->
+                    WordOfTheDayCard(
+                        word = w.word,
+                        level = w.level,
+                        ipa = w.ipa,
+                        shortDefinition = w.definition,
+                        isSaved = w.isSaved,
+                        onSave = viewModel::saveWordOfDay,
                     )
                 }
-            }
-        }
-
-        item {
-            Column {
-                ReelRule()
-                Spacer(Modifier.height(ReelTheme.spacing.xl))
-                ReelSectionLabel(text = stringResource(R.string.today_review_title))
-                Spacer(Modifier.height(ReelTheme.spacing.m))
-                Text(
-                    text = pluralStringResource(
-                        R.plurals.today_due_now,
-                        state.dueCount,
-                        state.dueCount,
-                    ),
-                    style = ReelTheme.type.displayM,
-                    color = if (state.dueCount > 0) colors.accent else colors.textSecondary,
-                )
-                Spacer(Modifier.height(ReelTheme.spacing.s))
-                Text(
-                    text = stringResource(R.string.today_review_body),
-                    style = ReelTheme.type.bodyM,
-                    color = colors.textSecondary,
-                )
-                Spacer(Modifier.height(ReelTheme.spacing.xl))
-                ReelButton(
-                    text = stringResource(R.string.today_review_cta),
-                    onClick = onStartReview,
-                    style = ReelButtonStyle.Secondary,
-                )
-                Spacer(Modifier.height(ReelTheme.spacing.xl))
-            }
-        }
-
-        if (!state.loading && state.cardCount == 0) {
-            item {
-                EmptyState(
-                    title = stringResource(R.string.today_empty_title),
-                    body = stringResource(R.string.today_empty_body),
-                    ctaLabel = stringResource(R.string.today_cta_deck),
-                    onCta = onOpenDeck,
-                    illustration = ReelIllustration.Poster,
-                )
-            }
-        }
-
-        if (!state.loading && state.cardCount > 0) {
-            item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(onClick = onOpenDeck),
-                ) {
-                    ReelRule()
-                    Spacer(Modifier.height(ReelTheme.spacing.l))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.today_deck_title),
-                                style = ReelTheme.type.titleM,
-                                color = colors.textPrimary,
-                            )
-                            Spacer(Modifier.height(ReelTheme.spacing.xs))
-                            Text(
-                                text = pluralStringResource(
-                                    R.plurals.today_deck_count,
-                                    state.cardCount,
-                                    state.cardCount,
-                                ),
-                                style = ReelTheme.type.bodyM,
-                                color = colors.textSecondary,
-                            )
-                        }
-                        ReelIcon(
-                            imageVector = ReelIcons.ChevronRight,
-                            contentDescription = null,
-                            tint = colors.textTertiary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
+                HomeCard.CinemaCard -> state.cinemaCard?.let { c ->
+                    CinemaCard(
+                        kind = c.kind,
+                        title = c.title,
+                        subtitle = c.subtitle,
+                        body = c.body,
+                        listeningPill = c.listeningPill,
+                        onAnother = viewModel::cycleCinemaCard,
+                    )
                 }
-            }
-
-            item {
-                Text(
-                    text = "Due: ${state.stats?.dueCount} · Streak: ${state.stats?.streak} · Total: ${state.stats?.totalWords}",
-                    style = ReelTheme.type.caption,
-                    color = colors.textTertiary,
-                    modifier = Modifier.padding(top = ReelTheme.spacing.m),
+                is HomeCard.RecentCaptures -> RecentCapturesCard(
+                    count = card.count,
+                    onClick = {},
                 )
+                HomeCard.ReminderPrompt -> ReminderPromptCard(
+                    onEnable = onOpenSettings,
+                    onDismiss = {},
+                )
+                HomeCard.BackupNudge -> BackupNudgeCard(
+                    lastBackupAtMs = null,
+                    onBackup = onOpenSettings,
+                    onDismiss = {},
+                )
+                is HomeCard.Announcement -> AnnouncementCard(text = card.text)
+                HomeCard.GamesMenu -> GamesMenuCard()
             }
         }
-    }
-}
-
-@Composable
-private fun TodayAction(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    contentDescription: String,
-    tint: androidx.compose.ui.graphics.Color,
-    onClick: () -> Unit,
-) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        IconButton(onClick = onClick, modifier = Modifier.size(ReelTheme.spacing.minTouchTarget)) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = tint,
-                modifier = Modifier.size(20.dp),
-            )
-        }
-        Text(
-            text = label,
-            style = ReelTheme.type.label,
-            color = ReelTheme.colors.textTertiary,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-        )
     }
 }
