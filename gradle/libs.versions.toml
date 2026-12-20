@@ -17,6 +17,7 @@ mlkitText = "16.0.1"
 mlkitLanguage = "17.0.0"
 coil = "2.7.0"
 junit = "4.13.2"
+work = "2.9.1"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -54,6 +55,9 @@ mlkit-text-recognition = { module = "com.google.mlkit:text-recognition", version
 mlkit-language-id = { module = "com.google.mlkit:language-id", version.ref = "mlkitLanguage" }
 coil-compose = { module = "io.coil-kt:coil-compose", version.ref = "coil" }
 coil-video = { module = "io.coil-kt:coil-video", version.ref = "coil" }
+androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "work" }
+androidx-hilt-work = { group = "androidx.hilt", name = "hilt-work", version = "1.2.0" }
+androidx-hilt-compiler = { group = "androidx.hilt", name = "hilt-compiler", version = "1.2.0" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

@@ -59,3 +59,19 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
         db.execSQL("ALTER TABLE `cards` ADD COLUMN `example` TEXT")
     }
 }
+
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS feed_item (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "item_type TEXT NOT NULL, " +
+                "item_id TEXT NOT NULL, " +
+                "payload_json TEXT NOT NULL, " +
+                "fetched_at_ms INTEGER NOT NULL, " +
+                "valid_from_ms INTEGER NOT NULL, " +
+                "valid_to_ms INTEGER)",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_feed_item_type ON feed_item(item_type)")
+    }
+}

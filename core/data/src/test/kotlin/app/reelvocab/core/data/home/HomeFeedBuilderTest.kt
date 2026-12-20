@@ -1,0 +1,211 @@
+package app.reelvocab.core.data.home
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HomeFeedBuilderTest {
+
+    private fun inputs(
+        isOnline: Boolean = true,
+        deckWordCount: Int = 5,
+        dueCount: Int = 3,
+        dueNext24HoursCount: Int = 2,
+        streak: Int = 1,
+        reviewedToday: Int = 1,
+        currentHourLocal: Int = 10,
+        recentCapturesCount: Int = 0,
+        remindersEnabled: Boolean = true,
+        reminderPromptDismissed: Boolean = false,
+        reminderPromptDismissedForGood: Boolean = false,
+        hasOpenedOnMultipleStudyDays: Boolean = false,
+        backupNudgeDismissed: Boolean = false,
+        lastBackupAtMs: Long? = null,
+        hasWordOfTheDay: Boolean = false,
+        hasCinemaContent: Boolean = false,
+        nextDueAtMs: Long? = null,
+        announcementText: String? = null,
+        goal: Int = 10,
+        nowMs: Long = 0L,
+    ) = HomeFeedInputs(
+        isOnline = isOnline,
+        deckWordCount = deckWordCount,
+        dueCount = dueCount,
+        dueNext24HoursCount = dueNext24HoursCount,
+        streak = streak,
+        reviewedToday = reviewedToday,
+        currentHourLocal = currentHourLocal,
+        recentCapturesCount = recentCapturesCount,
+        remindersEnabled = remindersEnabled,
+        reminderPromptDismissed = reminderPromptDismissed,
+        reminderPromptDismissedForGood = reminderPromptDismissedForGood,
+        hasOpenedOnMultipleStudyDays = hasOpenedOnMultipleStudyDays,
+        backupNudgeDismissed = backupNudgeDismissed,
+        lastBackupAtMs = lastBackupAtMs,
+        hasWordOfTheDay = hasWordOfTheDay,
+        hasCinemaContent = hasCinemaContent,
+        nextDueAtMs = nextDueAtMs,
+        announcementText = announcementText,
+        goal = goal,
+        nowMs = nowMs,
+    )
+
+    private fun build(i: HomeFeedInputs) = HomeFeedBuilder.buildHomeFeed(i)
+
+    @Test
+    fun offlineChip_first_whenNotOnline() {
+        val cards = build(inputs(isOnline = false))
+        assertEquals(HomeCard.OfflineChip, cards.first())
+    }
+
+    @Test
+    fun emptyDeck_withWordAndCinema_hasExpectedCards() {
+        val cards = build(inputs(deckWordCount = 0, hasWordOfTheDay = true, hasCinemaContent = true))
+        assertTrue(cards.contains(HomeCard.Greeting(0, false)))
+        assertTrue(cards.contains(HomeCard.Onboarding))
+        assertTrue(cards.contains(HomeCard.WordOfTheDay))
+        assertTrue(cards.contains(HomeCard.CinemaCard))
+        assertTrue(cards.contains(HomeCard.RestoreCard))
+        assertTrue(cards.contains(HomeCard.GamesMenu))
+        assertFalse(cards.any { it is HomeCard.DueWords })
+        assertFalse(cards.any { it is HomeCard.DailyGoal })
+        assertFalse(cards.any { it is HomeCard.AllCaughtUp })
+    }
+
+    @Test
+    fun emptyDeck_withoutWordOrCinema_hasNoThoseCards() {
+        val cards = build(inputs(deckWordCount = 0, hasWordOfTheDay = false, hasCinemaContent = false))
+        assertFalse(cards.contains(HomeCard.WordOfTheDay))
+        assertFalse(cards.contains(HomeCard.CinemaCard))
+    }
+
+    @Test
+    fun wordsExist_duePositive_hour10_streak2_hasDueAndGoalNoRisk() {
+        val cards = build(inputs(deckWordCount = 5, dueCount = 3, currentHourLocal = 10, streak = 2, reviewedToday = 1))
+        assertTrue(cards.contains(HomeCard.DueWords(3, 2)))
+        assertTrue(cards.any { it is HomeCard.DailyGoal })
+        assertFalse(cards.any { it is HomeCard.StreakAtRisk })
+    }
+
+    @Test
+    fun streakAtRisk_appearsBeforeDueWords() {
+        val cards = build(inputs(deckWordCount = 5, dueCount = 3, streak = 3, reviewedToday = 0, currentHourLocal = 19))
+        val riskIdx = cards.indexOfFirst { it is HomeCard.StreakAtRisk }
+        val dueIdx = cards.indexOfFirst { it is HomeCard.DueWords }
+        assertTrue(riskIdx >= 0)
+        assertTrue(dueIdx >= 0)
+        assertTrue(riskIdx < dueIdx)
+    }
+
+    @Test
+    fun streakAtRisk_notTriggered_atHour17() {
+        val cards = build(inputs(deckWordCount = 5, streak = 3, reviewedToday = 0, currentHourLocal = 17))
+        assertFalse(cards.any { it is HomeCard.StreakAtRisk })
+    }
+
+    @Test
+    fun streakAtRisk_notTriggered_whenStreak2() {
+        val cards = build(inputs(deckWordCount = 5, streak = 2, reviewedToday = 0, currentHourLocal = 19))
+        assertFalse(cards.any { it is HomeCard.StreakAtRisk })
+    }
+
+    @Test
+    fun streakAtRisk_notTriggered_whenReviewedToday() {
+        val cards = build(inputs(deckWordCount = 5, streak = 5, reviewedToday = 1, currentHourLocal = 19))
+        assertFalse(cards.any { it is HomeCard.StreakAtRisk })
+    }
+
+    @Test
+    fun dueZero_reviewedZero_hasAllCaughtUp_noDailyGoal() {
+        val cards = build(inputs(deckWordCount = 5, dueCount = 0, reviewedToday = 0))
+        assertTrue(cards.any { it is HomeCard.AllCaughtUp })
+        assertFalse(cards.any { it is HomeCard.DailyGoal })
+    }
+
+    @Test
+    fun dueZero_reviewedFive_hasAllCaughtUpAndDailyGoal() {
+        val cards = build(inputs(deckWordCount = 5, dueCount = 0, reviewedToday = 5))
+        assertTrue(cards.any { it is HomeCard.AllCaughtUp })
+        assertTrue(cards.contains(HomeCard.DailyGoal(5, 10)))
+    }
+
+    @Test
+    fun recentCaptures_presentWhenPositive_absentWhenZero() {
+        assertTrue(build(inputs(recentCapturesCount = 2)).contains(HomeCard.RecentCaptures(2)))
+        assertFalse(build(inputs(recentCapturesCount = 0)).any { it is HomeCard.RecentCaptures })
+    }
+
+    @Test
+    fun backupNudge_absentAtDeck29() {
+        assertFalse(build(inputs(deckWordCount = 29, lastBackupAtMs = null)).any { it is HomeCard.BackupNudge })
+    }
+
+    @Test
+    fun backupNudge_presentAtDeck30_neverBackedUp() {
+        assertTrue(build(inputs(deckWordCount = 30, lastBackupAtMs = null)).any { it is HomeCard.BackupNudge })
+    }
+
+    @Test
+    fun backupNudge_presentAtDeck30_lastBackup20DaysAgo() {
+        val now = 100L * 24L * 60L * 60L * 1000L
+        val last = now - 20L * 24L * 60L * 60L * 1000L
+        assertTrue(build(inputs(deckWordCount = 30, lastBackupAtMs = last, nowMs = now)).any { it is HomeCard.BackupNudge })
+    }
+
+    @Test
+    fun backupNudge_absentAtDeck30_lastBackup5DaysAgo() {
+        val now = 100L * 24L * 60L * 60L * 1000L
+        val last = now - 5L * 24L * 60L * 60L * 1000L
+        assertFalse(build(inputs(deckWordCount = 30, lastBackupAtMs = last, nowMs = now)).any { it is HomeCard.BackupNudge })
+    }
+
+    @Test
+    fun backupNudge_absentWhenDismissed() {
+        assertFalse(build(inputs(deckWordCount = 30, backupNudgeDismissed = true, lastBackupAtMs = null)).any { it is HomeCard.BackupNudge })
+    }
+
+    @Test
+    fun reminderPrompt_presentWhenRemindersOffAndDeckPositive() {
+        val cards = build(inputs(deckWordCount = 5, remindersEnabled = false))
+        assertTrue(cards.contains(HomeCard.ReminderPrompt))
+    }
+
+    @Test
+    fun reminderPrompt_absentWhenDismissed() {
+        val cards = build(inputs(deckWordCount = 5, remindersEnabled = false, reminderPromptDismissed = true))
+        assertFalse(cards.contains(HomeCard.ReminderPrompt))
+    }
+
+    @Test
+    fun reminderPrompt_absentWhenDismissedForGood() {
+        val cards = build(inputs(deckWordCount = 5, remindersEnabled = false, reminderPromptDismissedForGood = true))
+        assertFalse(cards.contains(HomeCard.ReminderPrompt))
+    }
+
+    @Test
+    fun reminderPrompt_presentForReturningUser_emptyDeck_remindersOff() {
+        val cards = build(
+            inputs(
+                deckWordCount = 0,
+                hasOpenedOnMultipleStudyDays = true,
+                remindersEnabled = false,
+            ),
+        )
+        assertTrue(cards.contains(HomeCard.ReminderPrompt))
+    }
+
+    @Test
+    fun announcement_presentOnlyWhenTextProvided() {
+        assertTrue(build(inputs(announcementText = "Hello")).contains(HomeCard.Announcement("Hello")))
+        assertFalse(build(inputs(announcementText = null)).any { it is HomeCard.Announcement })
+    }
+
+    @Test
+    fun gamesMenu_isAlwaysLast() {
+        val words = build(inputs(deckWordCount = 5, dueCount = 3, announcementText = "Hi"))
+        assertEquals(HomeCard.GamesMenu, words.last())
+        val empty = build(inputs(deckWordCount = 0))
+        assertEquals(HomeCard.GamesMenu, empty.last())
+    }
+}
