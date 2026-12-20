@@ -1,0 +1,33 @@
+# ReelVocab high-value word picker blocklist
+# Reviewed: false — placeholder list, review before shipping
+# One lowercase word per line, alphabetically sorted.
+abuse
+ass
+bitch
+bloody
+bollocks
+bastard
+crap
+cunt
+damn
+dick
+dyke
+fag
+faggot
+hell
+horseshit
+jackass
+jerk
+kike
+motherfucker
+nigga
+nigger
+piss
+prick
+pussy
+shit
+slut
+twat
+whore
+wop
+zog

@@ -14,9 +14,6 @@ interface CardDao {
     @Query("SELECT COUNT(*) FROM cards")
     fun observeCount(): Flow<Int>
 
-    @Query("SELECT * FROM cards WHERE id = :id")
-    suspend fun byId(id: Long): CardEntity?
-
     @Query("SELECT COUNT(*) FROM cards WHERE LOWER(headword) = LOWER(:headword)")
     suspend fun countByHeadword(headword: String): Int
 
@@ -31,6 +28,12 @@ interface CardDao {
 
     @Query("DELETE FROM cards WHERE id = :id")
     suspend fun delete(id: Long)
+
+    @Query("SELECT * FROM cards WHERE id = :id")
+    suspend fun byId(id: Long): CardEntity?
+
+    @Query("SELECT * FROM cards")
+    suspend fun getAll(): List<CardEntity>
 }
 
 @Dao
@@ -73,4 +76,16 @@ interface ReviewDao {
 
     @Query("SELECT * FROM review_logs WHERE card_id = :cardId ORDER BY reviewed_at DESC LIMIT :limit")
     suspend fun history(cardId: Long, limit: Int): List<ReviewLogEntity>
+
+    @Query("SELECT * FROM review_logs")
+    fun observeAllLogs(): Flow<List<ReviewLogEntity>>
+
+    @Query("SELECT COUNT(*) FROM reviews WHERE due_at <= :now")
+    suspend fun dueCount(now: Long): Int
+
+    @Query("SELECT * FROM reviews WHERE due_at <= :now")
+    suspend fun dueAll(now: Long): List<ReviewEntity>
+
+    @Query("SELECT * FROM review_logs")
+    suspend fun getAllLogs(): List<ReviewLogEntity>
 }

@@ -6,6 +6,7 @@ import app.reelvocab.core.data.db.ReviewLogEntity
 import app.reelvocab.core.data.db.toDomain
 import app.reelvocab.core.data.db.toEntity
 import app.reelvocab.core.domain.model.ReviewCard
+import app.reelvocab.core.data.stats.ReviewCommittedBus
 import app.reelvocab.core.domain.model.ReviewGrade
 import app.reelvocab.core.domain.model.ReviewLog
 import app.reelvocab.core.domain.model.ReviewRepository
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.map
 class ReviewRepositoryImpl @Inject constructor(
     private val reviewDao: ReviewDao,
     private val cardDao: CardDao,
+    private val reviewCommittedBus: ReviewCommittedBus,
 ) : ReviewRepository {
 
     override fun observeDueCount(nowEpochMs: Long): Flow<Int> =
@@ -52,6 +54,7 @@ class ReviewRepositoryImpl @Inject constructor(
                 intervalDays = next.intervalDays,
             ),
         )
+        reviewCommittedBus.notifyReviewCommitted()
         return next
     }
 
