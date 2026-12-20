@@ -52,6 +52,21 @@ Feature Editor v2:
 - [ ] N10 polish
 - [ ] N11 make it default
 
+Redesign (Home quality + app shell):
+Plan: docs/work/redesign-plan.md
+- [ ] R0.0 trace
+- [ ] R0.1 seen memory
+- [ ] R0.2 word of the day quality
+- [ ] R0.3 one save pipeline
+- [ ] R0.4 [APK] home UI bugs
+- [ ] R1.0 trace
+- [ ] R1.1 pure logic and tests
+- [ ] R1.2 [APK] fixed header
+- [ ] R1.3 [APK] menu drawer and info pages
+- [ ] R1.4 [APK] notification center
+- [ ] R1.5 [APK] spotlight guide
+- [ ] R1.6 docs
+
 ## Parked
 - Media Editor (parked after M0)
 - ClipCards (Phase 11 — for a separate app)
