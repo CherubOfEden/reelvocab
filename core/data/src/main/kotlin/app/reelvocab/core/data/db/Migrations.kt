@@ -75,3 +75,15 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_feed_item_type ON feed_item(item_type)")
     }
 }
+
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `seen_item` (" +
+                "`id` TEXT NOT NULL, " +
+                "`type` TEXT NOT NULL, " +
+                "`shownAt` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`id`, `type`))",
+        )
+    }
+}

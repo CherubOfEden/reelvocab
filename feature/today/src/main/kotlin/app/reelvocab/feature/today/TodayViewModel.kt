@@ -5,9 +5,16 @@ import androidx.lifecycle.viewModelScope
 import app.reelvocab.core.data.feed.DefaultFeedLoader
 import app.reelvocab.core.data.feed.FeedRefresher
 import app.reelvocab.core.data.feed.FeedRepository
+import app.reelvocab.core.data.home.CinemaCycle
+import app.reelvocab.core.data.home.CinemaDayState
+import app.reelvocab.core.data.home.CinemaSelection
 import app.reelvocab.core.data.home.DailyPick
+import app.reelvocab.core.data.home.HomeDayMemory
 import app.reelvocab.core.data.home.HomeFeedBuilder
 import app.reelvocab.core.data.home.HomeFeedInputs
+import app.reelvocab.core.data.home.HomeMemoryStore
+import app.reelvocab.core.data.home.SeenRepository
+import app.reelvocab.core.data.home.SeenTypes
 import app.reelvocab.core.data.stats.DEFAULT_STUDY_DAY_START_HOUR
 import app.reelvocab.core.data.stats.LocalDictionarySource
 import app.reelvocab.core.data.stats.NetworkMonitor
@@ -23,7 +30,9 @@ import app.reelvocab.feature.today.home.CinemaCardUi
 import app.reelvocab.feature.today.home.WordOfDayUi
 import app.reelvocab.feature.today.home.difficultyToLevel
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -54,12 +63,16 @@ class TodayViewModel @Inject constructor(
     private val feedRepository: FeedRepository,
     private val defaultFeedLoader: DefaultFeedLoader,
     private val dictionaryRepository: DictionaryRepository,
+    private val seenRepository: SeenRepository,
+    private val homeMemoryStore: HomeMemoryStore,
+    private val clock: Clock,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(TodayUiState())
     val state: StateFlow<TodayUiState> = _state.asStateFlow()
 
     private var cinemaCycleUsed: Int = 0
+    private var cinemaState: CinemaDayState? = null
 
     private val stats: StateFlow<app.reelvocab.core.data.stats.StudyStats?> = statsRepository.flow()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
@@ -92,18 +105,22 @@ class TodayViewModel @Inject constructor(
             ) { stats, online, cardsList -> Triple(stats, online, cardsList) }
                 .collectLatest { (stats, online, cardsList) ->
                     val deckWordIds = cardsList.map { it.headword.lowercase() }.toSet()
-                    val wordOfDay = computeWordOfTheDay(deckWordIds)
+                    val nowMs = clock.millis()
+                    val studyDay = currentStudyDay(nowMs)
+                    val memory = homeMemoryStore.read(studyDay)
+                    val wordOfDay = computeWordOfTheDay(deckWordIds, studyDay, memory.wordOfDayId, nowMs)
                     val existingCinema = _state.value.cinemaCard
-                    val cinemaCard = existingCinema ?: computeCinemaCard(0L)
-                    val inputs = buildInputs(stats, online, wordOfDay, cinemaCard)
+                        .takeIf { cinemaState?.studyDay == studyDay }
+                    val cinemaCard = existingCinema ?: computeCinemaCard(studyDay, memory, nowMs)
+                    val inputs = buildInputs(stats, online, wordOfDay, cinemaCard, nowMs)
                     val homeCards = HomeFeedBuilder.buildHomeFeed(inputs)
                     _state.update {
                         it.copy(
                             homeCards = homeCards,
                             wordOfTheDay = wordOfDay,
                             cinemaCard = cinemaCard,
-                            cinemaCyclesAvailable = cinemaCycleUsed < 3,
-                            dateLabel = formatDateLabel(),
+                            cinemaCyclesAvailable = cinemaCycleUsed < CinemaCycle.MAX_CYCLES,
+                            dateLabel = formatDateLabel(nowMs),
                             stats = stats,
                             loading = false,
                         )
@@ -126,14 +143,35 @@ class TodayViewModel @Inject constructor(
     }
 
     fun cycleCinemaCard() {
-        if (cinemaCycleUsed >= 3) return
-        cinemaCycleUsed += 1
+        if (cinemaCycleUsed >= CinemaCycle.MAX_CYCLES) return
         viewModelScope.launch {
-            val newCard = computeCinemaCard(cinemaCycleUsed.toLong())
+            val nowMs = clock.millis()
+            val studyDay = currentStudyDay(nowMs)
+            val memory = homeMemoryStore.read(studyDay)
+            val branch = loadCinemaBranch(studyDay) ?: return@launch
+            val existingState = cinemaState?.takeIf { it.studyDay == studyDay }
+                ?: memory.cinemaState()?.takeIf { it.studyDay == studyDay }
+                ?: return@launch
+            if (existingState.cycleUsed >= CinemaCycle.MAX_CYCLES) return@launch
+            existingState.shownIds.lastOrNull()?.let { shownId ->
+                seenRepository.markSeen(shownId, branch.type, nowMs)
+            }
+            val seenRecords = seenRepository.seenRecords(
+                branch.type,
+                DailyPick.retentionCutoff(nowMs),
+            )
+            val selection = CinemaCycle.another(
+                poolIds = branch.ids,
+                studyDay = studyDay,
+                state = existingState,
+                seenRecords = seenRecords,
+                nowMs = nowMs,
+            )
+            val newCard = applyCinemaSelection(branch, selection, nowMs) ?: return@launch
             _state.update {
                 it.copy(
                     cinemaCard = newCard,
-                    cinemaCyclesAvailable = cinemaCycleUsed < 3,
+                    cinemaCyclesAvailable = cinemaCycleUsed < CinemaCycle.MAX_CYCLES,
                 )
             }
         }
@@ -141,7 +179,7 @@ class TodayViewModel @Inject constructor(
 
     private suspend fun refreshDueCount() {
         try {
-            val due = reviews.observeDueCount(System.currentTimeMillis()).first()
+            val due = reviews.observeDueCount(clock.millis()).first()
             _state.update { it.copy(dueCount = due) }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -150,12 +188,35 @@ class TodayViewModel @Inject constructor(
         }
     }
 
-    private suspend fun computeWordOfTheDay(deckWordIds: Set<String>): WordOfDayUi? {
+    private suspend fun computeWordOfTheDay(
+        deckWordIds: Set<String>,
+        studyDay: LocalDate,
+        savedWordId: String?,
+        nowMs: Long,
+    ): WordOfDayUi? {
         val candidates = localDictionarySource.candidates(limit = 5000)
         if (candidates.isEmpty()) return null
         val blocklist = localDictionarySource.loadBlocklist()
-        val studyDay = studyDayOf(Instant.now(), ZoneId.systemDefault(), DEFAULT_STUDY_DAY_START_HOUR)
-        val picked = pickHighValue(candidates, deckWordIds, emptySet(), blocklist, studyDay, 0L) ?: return null
+        val recentWordIds = seenRepository.seenIds(
+            SeenTypes.WORD_OF_DAY,
+            DailyPick.retentionCutoff(nowMs),
+        )
+        val saved = savedWordId?.let { id ->
+            candidates.firstOrNull { it.word.equals(id, ignoreCase = true) }
+        }
+        val picked = saved ?: pickHighValue(
+            candidates,
+            deckWordIds,
+            recentWordIds,
+            blocklist,
+            studyDay,
+            0L,
+        ) ?: return null
+        if (saved == null) {
+            val wordId = picked.word.lowercase()
+            seenRepository.markSeen(wordId, SeenTypes.WORD_OF_DAY, nowMs)
+            homeMemoryStore.saveWordOfDay(studyDay, wordId)
+        }
         val definition = dictionaryRepository.lookupLocal(picked.word)?.senses?.firstOrNull()?.definition
         return WordOfDayUi(
             word = picked.word,
@@ -166,32 +227,82 @@ class TodayViewModel @Inject constructor(
         )
     }
 
-    private suspend fun computeCinemaCard(seed: Long = 0L): CinemaCardUi? {
-        val studyDay = studyDayOf(Instant.now(), ZoneId.systemDefault(), DEFAULT_STUDY_DAY_START_HOUR)
+    private data class CinemaBranch(
+        val type: String,
+        val ids: List<String>,
+        val cardsById: Map<String, CinemaCardUi>,
+    )
+
+    private suspend fun computeCinemaCard(
+        studyDay: LocalDate,
+        memory: HomeDayMemory,
+        nowMs: Long,
+    ): CinemaCardUi? {
+        val branch = loadCinemaBranch(studyDay) ?: return null
+        val seenRecords = seenRepository.seenRecords(
+            branch.type,
+            DailyPick.retentionCutoff(nowMs),
+        )
+        val savedState = memory.cinemaState()?.takeIf { it.studyDay == studyDay }
+        val selection = CinemaCycle.restore(
+            poolIds = branch.ids,
+            studyDay = studyDay,
+            savedState = savedState,
+            seenRecords = seenRecords,
+            nowMs = nowMs,
+        )
+        return applyCinemaSelection(branch, selection, nowMs)
+    }
+
+    private suspend fun loadCinemaBranch(studyDay: LocalDate): CinemaBranch? {
         val feed = feedRepository.readCachedFeed() ?: defaultFeedLoader.load() ?: return null
         return if (DailyPick.isFactDay(studyDay)) {
-            val ids = feed.facts.map { it.id }
-            val pickedId = DailyPick.pickDaily(ids, studyDay, seed, emptySet()) ?: return null
-            val fact = feed.facts.firstOrNull { it.id == pickedId } ?: return null
-            CinemaCardUi(
-                kind = app.reelvocab.feature.today.home.CinemaCardKind.Fact,
-                title = "Cinema fact",
-                subtitle = fact.category ?: "",
-                body = fact.text,
-                listeningPill = null,
+            val cards = feed.facts.associate { fact ->
+                fact.id to CinemaCardUi(
+                    kind = app.reelvocab.feature.today.home.CinemaCardKind.Fact,
+                    title = "Cinema fact",
+                    subtitle = fact.category ?: "",
+                    body = fact.text,
+                    listeningPill = null,
+                )
+            }
+            CinemaBranch(
+                type = SeenTypes.FACT,
+                ids = feed.facts.map { it.id },
+                cardsById = cards,
             )
         } else {
-            val ids = feed.recommendations.map { it.id }
-            val pickedId = DailyPick.pickDaily(ids, studyDay, seed, emptySet()) ?: return null
-            val rec = feed.recommendations.firstOrNull { it.id == pickedId } ?: return null
-            CinemaCardUi(
-                kind = app.reelvocab.feature.today.home.CinemaCardKind.Recommendation,
-                title = rec.title,
-                subtitle = rec.year.toString(),
-                body = rec.hook,
-                listeningPill = rec.listening,
+            val cards = feed.recommendations.associate { rec ->
+                rec.id to CinemaCardUi(
+                    kind = app.reelvocab.feature.today.home.CinemaCardKind.Recommendation,
+                    title = rec.title,
+                    subtitle = rec.year.toString(),
+                    body = rec.hook,
+                    listeningPill = rec.listening,
+                )
+            }
+            CinemaBranch(
+                type = SeenTypes.RECOMMENDATION,
+                ids = feed.recommendations.map { it.id },
+                cardsById = cards,
             )
         }
+    }
+
+    private suspend fun applyCinemaSelection(
+        branch: CinemaBranch,
+        selection: CinemaSelection,
+        nowMs: Long,
+    ): CinemaCardUi? {
+        val pickedId = selection.pickedId ?: return null
+        if (selection.releasedIds.isNotEmpty()) {
+            seenRepository.forget(branch.type, selection.releasedIds)
+        }
+        seenRepository.markSeen(pickedId, branch.type, nowMs)
+        homeMemoryStore.saveCinema(selection.state)
+        cinemaCycleUsed = selection.state.cycleUsed
+        cinemaState = selection.state
+        return branch.cardsById[pickedId]
     }
 
     private suspend fun buildInputs(
@@ -199,6 +310,7 @@ class TodayViewModel @Inject constructor(
         online: Boolean,
         wordOfDay: WordOfDayUi?,
         cinema: CinemaCardUi?,
+        nowMs: Long,
     ): HomeFeedInputs = HomeFeedInputs(
         isOnline = online,
         deckWordCount = stats.totalWords,
@@ -206,7 +318,7 @@ class TodayViewModel @Inject constructor(
         dueNext24HoursCount = stats.dueCount,
         streak = stats.streak,
         reviewedToday = stats.reviewedToday,
-        currentHourLocal = ZonedDateTime.now().hour,
+        currentHourLocal = ZonedDateTime.ofInstant(Instant.ofEpochMilli(nowMs), ZoneId.systemDefault()).hour,
         recentCapturesCount = 0,
         remindersEnabled = false,
         reminderPromptDismissed = false,
@@ -219,12 +331,15 @@ class TodayViewModel @Inject constructor(
         nextDueAtMs = null,
         announcementText = feedRepository.readCachedFeed()?.announcement?.text?.takeIf { it.isNotBlank() },
         goal = 10,
-        nowMs = System.currentTimeMillis(),
+        nowMs = nowMs,
     )
 
-    private fun formatDateLabel(): String =
+    private fun currentStudyDay(nowMs: Long): LocalDate =
+        studyDayOf(Instant.ofEpochMilli(nowMs), ZoneId.systemDefault(), DEFAULT_STUDY_DAY_START_HOUR)
+
+    private fun formatDateLabel(nowMs: Long): String =
         DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", Locale.getDefault())
-            .format(ZonedDateTime.now())
+            .format(ZonedDateTime.ofInstant(Instant.ofEpochMilli(nowMs), ZoneId.systemDefault()))
 
     private companion object {
         const val DUE_REFRESH_MS = 30_000L

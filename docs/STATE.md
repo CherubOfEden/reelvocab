@@ -54,7 +54,7 @@ Feature Editor v2:
 
 Redesign (Home quality + app shell):
 Plan: docs/work/redesign-plan.md
-- [ ] R0.0 trace
+- [x] R0.0 trace
 - [ ] R0.1 seen memory
 - [ ] R0.2 word of the day quality
 - [ ] R0.3 one save pipeline
