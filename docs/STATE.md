@@ -55,10 +55,10 @@ Feature Editor v2:
 Redesign (Home quality + app shell):
 Plan: docs/work/redesign-plan.md
 - [x] R0.0 trace
-- [ ] R0.1 seen memory
-- [ ] R0.2 word of the day quality
-- [ ] R0.3 one save pipeline
-- [ ] R0.4 [APK] home UI bugs
+- [x] R0.1 seen memory
+- [x] R0.2 word of the day quality
+- [x] R0.3 one save pipeline
+- [x] R0.4 [APK] home UI bugs
 - [ ] R1.0 trace
 - [ ] R1.1 pure logic and tests
 - [ ] R1.2 [APK] fixed header
