@@ -15,7 +15,10 @@ data class CinemaSelection(
 )
 
 object CinemaCycle {
-    const val MAX_CYCLES = 3
+    const val CARDS_PER_DAY = 4
+    const val MAX_CYCLES = CARDS_PER_DAY - 1
+
+    fun canShowAnother(cycleUsed: Int): Boolean = cycleUsed < MAX_CYCLES
 
     fun restore(
         poolIds: List<String>,

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,6 +27,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -199,17 +201,32 @@ fun RestoreCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = ReelTheme.colors
-    HomeCard(modifier = modifier) {
+    val shape = RoundedCornerShape(ReelTheme.radius.input)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = ReelTheme.spacing.minTouchTarget)
+            .clip(shape)
+            .background(colors.surface)
+            .border(ReelTheme.spacing.hairline, colors.strokeSubtle, shape)
+            .clickable(onClick = onRestore)
+            .padding(horizontal = ReelTheme.spacing.l, vertical = ReelTheme.spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(
             text = "Already have a backup? Restore",
-            style = ReelTheme.type.bodyM,
+            style = ReelTheme.type.label,
             color = colors.textPrimary,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.height(ReelTheme.spacing.s))
-        ReelButton(
-            text = "Restore",
-            onClick = onRestore,
-            style = ReelButtonStyle.Ghost,
+        Spacer(Modifier.width(ReelTheme.spacing.xs))
+        Icon(
+            imageVector = ReelIcons.ChevronRight,
+            contentDescription = null,
+            tint = colors.textTertiary,
+            modifier = Modifier.size(ReelTheme.spacing.l),
         )
     }
 }
@@ -418,6 +435,7 @@ fun CinemaCard(
     body: String,
     listeningPill: String?,
     onAnother: () -> Unit,
+    showAnother: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val colors = ReelTheme.colors
@@ -470,12 +488,22 @@ fun CinemaCard(
             modifier = Modifier.fillMaxWidth(),
             contentAlignment = Alignment.CenterEnd,
         ) {
-            ReelButton(
-                text = "Another",
-                onClick = onAnother,
-                style = ReelButtonStyle.Ghost,
-                modifier = Modifier.width(ReelTheme.spacing.colossal),
-            )
+            if (showAnother) {
+                ReelButton(
+                    text = stringResource(R.string.today_cinema_another),
+                    onClick = onAnother,
+                    style = ReelButtonStyle.Ghost,
+                    fillWidth = false,
+                    singleLine = true,
+                )
+            } else {
+                Text(
+                    text = stringResource(R.string.today_cinema_done),
+                    style = ReelTheme.type.bodyM,
+                    color = colors.textSecondary,
+                    textAlign = TextAlign.End,
+                )
+            }
         }
     }
 }

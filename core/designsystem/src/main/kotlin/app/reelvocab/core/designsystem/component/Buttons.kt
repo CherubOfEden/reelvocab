@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.reelvocab.core.designsystem.theme.ReelTheme
@@ -39,12 +40,14 @@ fun ReelButton(
     enabled: Boolean = true,
     leadingIcon: ImageVector? = null,
     loading: Boolean = false,
+    fillWidth: Boolean = true,
+    singleLine: Boolean = false,
 ) {
     val colors = ReelTheme.colors
     val shape = RoundedCornerShape(ReelTheme.radius.input)
     val size = modifier
-        .height(ReelTheme.spacing.controlHeight)
-        .fillMaxWidth()
+        .heightIn(min = ReelTheme.spacing.controlHeight)
+        .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
     val active = enabled && !loading
     val contentPadding = PaddingValues(horizontal = ReelTheme.spacing.xl)
     val flatElevation = ButtonDefaults.buttonElevation(
@@ -70,6 +73,9 @@ fun ReelButton(
             Text(
                 text = text,
                 style = ReelTheme.type.bodyL.copy(fontWeight = FontWeight.SemiBold),
+                maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+                softWrap = !singleLine,
+                overflow = TextOverflow.Clip,
             )
         }
     }

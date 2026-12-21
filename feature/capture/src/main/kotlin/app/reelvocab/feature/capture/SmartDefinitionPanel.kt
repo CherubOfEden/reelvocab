@@ -47,7 +47,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.reelvocab.core.data.translation.TargetLang
 import app.reelvocab.core.data.translation.TranslationClient
@@ -354,7 +353,6 @@ fun SmartDefinitionPanel(
                 text = stringResource(R.string.capture_your_text),
                 style = ReelTheme.type.sectionTitle.copy(
                     fontWeight = FontWeight.Medium,
-                    letterSpacing = 0.8f.em,
                 ),
                 color = colors.textTertiary,
             )
@@ -428,7 +426,6 @@ fun SmartDefinitionPanel(
                     text = stringResource(R.string.capture_definition),
                     style = ReelTheme.type.sectionTitle.copy(
                         fontWeight = FontWeight.Medium,
-                        letterSpacing = 0.8f.em,
                     ),
                     color = colors.textTertiary,
                 )
@@ -470,7 +467,6 @@ fun SmartDefinitionPanel(
                     text = stringResource(R.string.capture_examples),
                     style = ReelTheme.type.sectionTitle.copy(
                         fontWeight = FontWeight.Medium,
-                        letterSpacing = 0.8f.em,
                     ),
                     color = colors.textTertiary,
                 )
@@ -499,7 +495,6 @@ fun SmartDefinitionPanel(
                     text = stringResource(R.string.capture_captured_line),
                     style = ReelTheme.type.sectionTitle.copy(
                         fontWeight = FontWeight.Medium,
-                        letterSpacing = 0.8f.em,
                     ),
                     color = colors.textTertiary,
                 )
@@ -519,7 +514,6 @@ fun SmartDefinitionPanel(
                     text = stringResource(R.string.capture_same_as),
                     style = ReelTheme.type.sectionTitle.copy(
                         fontWeight = FontWeight.Medium,
-                        letterSpacing = 0.8f.em,
                     ),
                     color = colors.textTertiary,
                 )
@@ -545,7 +539,6 @@ fun SmartDefinitionPanel(
                     text = stringResource(R.string.capture_opposite),
                     style = ReelTheme.type.sectionTitle.copy(
                         fontWeight = FontWeight.Medium,
-                        letterSpacing = 0.8f.em,
                     ),
                     color = colors.textTertiary,
                 )
@@ -570,7 +563,6 @@ fun SmartDefinitionPanel(
                 text = stringResource(R.string.capture_translation),
                 style = ReelTheme.type.sectionTitle.copy(
                     fontWeight = FontWeight.Medium,
-                    letterSpacing = 0.8f.em,
                 ),
                 color = colors.textTertiary,
             )

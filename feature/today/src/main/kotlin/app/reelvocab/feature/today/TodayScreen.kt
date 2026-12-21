@@ -11,6 +11,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import app.reelvocab.core.data.home.HomeCard
 import app.reelvocab.core.data.stats.StudyStats
@@ -80,8 +81,10 @@ fun TodayScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                horizontal = ReelTheme.spacing.l,
-                vertical = ReelTheme.spacing.m,
+                start = ReelTheme.spacing.l,
+                top = ReelTheme.spacing.m,
+                end = ReelTheme.spacing.l,
+                bottom = 88.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
         ) {
@@ -132,6 +135,7 @@ fun TodayScreen(
                             body = c.body,
                             listeningPill = c.listeningPill,
                             onAnother = viewModel::cycleCinemaCard,
+                            showAnother = state.cinemaCyclesAvailable,
                         )
                     }
                     is HomeCard.RecentCaptures -> RecentCapturesCard(

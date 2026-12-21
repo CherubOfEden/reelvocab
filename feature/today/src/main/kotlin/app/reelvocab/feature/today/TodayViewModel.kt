@@ -125,7 +125,7 @@ class TodayViewModel @Inject constructor(
                             homeCards = homeCards,
                             wordOfTheDay = wordOfDay,
                             cinemaCard = cinemaCard,
-                            cinemaCyclesAvailable = cinemaCycleUsed < CinemaCycle.MAX_CYCLES,
+                            cinemaCyclesAvailable = CinemaCycle.canShowAnother(cinemaCycleUsed),
                             dateLabel = formatDateLabel(nowMs),
                             stats = stats,
                             loading = false,
@@ -234,7 +234,7 @@ class TodayViewModel @Inject constructor(
             _state.update {
                 it.copy(
                     cinemaCard = newCard,
-                    cinemaCyclesAvailable = cinemaCycleUsed < CinemaCycle.MAX_CYCLES,
+                    cinemaCyclesAvailable = CinemaCycle.canShowAnother(cinemaCycleUsed),
                 )
             }
         }

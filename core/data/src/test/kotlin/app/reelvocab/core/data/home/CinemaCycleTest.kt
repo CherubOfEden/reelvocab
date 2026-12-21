@@ -54,10 +54,21 @@ class CinemaCycleTest {
         }
 
         assertEquals(4, shown.toSet().size)
+        assertEquals(CinemaCycle.CARDS_PER_DAY, shown.toSet().size)
         assertEquals(CinemaCycle.MAX_CYCLES, state.cycleUsed)
+        assertFalse(CinemaCycle.canShowAnother(state.cycleUsed))
         val extra = CinemaCycle.another(pool, day, state, seen, nowMs + 1_000L, seed)
         assertEquals(CinemaCycle.MAX_CYCLES, extra.state.cycleUsed)
         assertEquals(shown.last(), extra.pickedId)
+    }
+
+    @Test
+    fun fourCardsPerDay_thenAnotherUnavailable() {
+        assertTrue(CinemaCycle.canShowAnother(0))
+        assertTrue(CinemaCycle.canShowAnother(1))
+        assertTrue(CinemaCycle.canShowAnother(2))
+        assertFalse(CinemaCycle.canShowAnother(3))
+        assertEquals(4, CinemaCycle.CARDS_PER_DAY)
     }
 
     @Test
