@@ -4,8 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.reelvocab.core.designsystem.component.DictionaryDetailModel
 import app.reelvocab.core.designsystem.component.DictionarySenseModel
+import app.reelvocab.core.data.cards.SaveToDeck
 import app.reelvocab.core.data.enrichment.CloudTranslationService
-import app.reelvocab.core.domain.model.CardRepository
 import app.reelvocab.core.domain.model.DictionaryAiException
 import app.reelvocab.core.domain.model.DictionaryEntry
 import app.reelvocab.core.domain.model.DictionaryRepository
@@ -42,7 +42,7 @@ data class DictionaryUiState(
 @HiltViewModel
 class DictionaryViewModel @Inject constructor(
     private val dictionary: DictionaryRepository,
-    private val cards: CardRepository,
+    private val saveToDeck: SaveToDeck,
     private val enrichment: EnrichmentService,
     private val cloudTranslation: CloudTranslationService,
     private val translation: TranslationService,
@@ -269,7 +269,7 @@ class DictionaryViewModel @Inject constructor(
                         null
                     }
                 }
-                cards.addCard(
+                saveToDeck(
                     NewCard(
                         headword = entry?.lemma ?: detail.headword,
                         meaning = enriched?.definitions?.firstOrNull()?.definition

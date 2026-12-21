@@ -361,6 +361,7 @@ fun MainScaffold(
                     onOpenSettings = { navController.navigate(SettingsRoute) },
                     onOpenDeck = { navController.navigateTab(ReelTab.Deck, currentRoute) },
                     onStartReview = { navController.navigate(ReviewRoute) },
+                    onExploreWord = { navController.navigate(DictionaryRoute) },
                 )
             }
 

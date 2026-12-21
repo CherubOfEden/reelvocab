@@ -1,12 +1,22 @@
 package app.reelvocab.core.data.probe
 
+import android.content.Context
 import android.content.pm.ServiceInfo
+import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
 import android.os.Build
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import kotlinx.coroutines.flow.first
 
 /**
  * Compile-only API probe for Phase 6.
@@ -31,6 +41,11 @@ import java.time.ZonedDateTime
  *   Since minSdk = 29 (Android 10 ships SQLite 3.22), `VACUUM INTO` cannot be used unconditionally
  *   on API 29 without a file-copy fallback (checkpoint WAL + copy DB file).
  */
+private val Context.apiProbeDataStore by preferencesDataStore(
+    name = "api_probe",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
+
 internal object ApiProbe {
 
     // 1. BLOCKER: WorkManager not in gradle/libs.versions.toml or core/data dependencies yet.
@@ -73,4 +88,17 @@ internal object ApiProbe {
     // 9. HTTP client: standard library java.net.HttpURLConnection (no Retrofit/OkHttp/Ktor in project).
     fun probeHttpClient(url: String): HttpURLConnection =
         URL(url).openConnection() as HttpURLConnection
+
+    // 10. DataStore Preferences 1.1.1 (pinned in gradle/libs.versions.toml; same API as app OnboardingStore).
+    fun probeDataStoreHandle(context: Context): DataStore<Preferences> = context.apiProbeDataStore
+
+    suspend fun probeDataStoreRead(context: Context): String? =
+        context.apiProbeDataStore.data.first()[stringPreferencesKey("probe")]
+
+    suspend fun probeDataStoreWrite(context: Context, value: String) {
+        context.apiProbeDataStore.edit { prefs ->
+            prefs[stringPreferencesKey("probe")] = value
+            prefs[intPreferencesKey("probe_count")] = 1
+        }
+    }
 }

@@ -1,11 +1,15 @@
 package app.reelvocab.feature.today.home
 
+import app.reelvocab.core.domain.model.WordClass
+
 data class WordOfDayUi(
     val word: String,
     val level: String?,
     val ipa: String?,
     val definition: String?,
     val isSaved: Boolean,
+    val example: String? = null,
+    val wordClass: WordClass? = null,
 )
 
 data class CinemaCardUi(

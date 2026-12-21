@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,6 +26,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -33,6 +37,7 @@ import app.reelvocab.core.designsystem.component.ReelButtonStyle
 import app.reelvocab.core.designsystem.component.ReelSpeakButton
 import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
+import app.reelvocab.feature.today.R
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -196,17 +201,32 @@ fun RestoreCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = ReelTheme.colors
-    HomeCard(modifier = modifier) {
+    val shape = RoundedCornerShape(ReelTheme.radius.input)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = ReelTheme.spacing.minTouchTarget)
+            .clip(shape)
+            .background(colors.surface)
+            .border(ReelTheme.spacing.hairline, colors.strokeSubtle, shape)
+            .clickable(onClick = onRestore)
+            .padding(horizontal = ReelTheme.spacing.l, vertical = ReelTheme.spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(
             text = "Already have a backup? Restore",
-            style = ReelTheme.type.bodyM,
+            style = ReelTheme.type.label,
             color = colors.textPrimary,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.height(ReelTheme.spacing.s))
-        ReelButton(
-            text = "Restore",
-            onClick = onRestore,
-            style = ReelButtonStyle.Ghost,
+        Spacer(Modifier.width(ReelTheme.spacing.xs))
+        Icon(
+            imageVector = ReelIcons.ChevronRight,
+            contentDescription = null,
+            tint = colors.textTertiary,
+            modifier = Modifier.size(ReelTheme.spacing.l),
         )
     }
 }
@@ -321,7 +341,9 @@ fun WordOfTheDayCard(
     shortDefinition: String?,
     isSaved: Boolean,
     onSave: () -> Unit,
+    onExplore: () -> Unit,
     modifier: Modifier = Modifier,
+    example: String? = null,
 ) {
     val colors = ReelTheme.colors
     HomeCard(modifier = modifier) {
@@ -358,12 +380,35 @@ fun WordOfTheDayCard(
                 color = colors.textPrimary,
             )
         }
+        val exampleText = example?.trim()?.takeIf { it.isNotEmpty() }
+        if (exampleText != null) {
+            Spacer(Modifier.height(ReelTheme.spacing.s))
+            Text(
+                text = "\u201C$exampleText\u201D",
+                style = ReelTheme.type.quote,
+                color = colors.textSecondary,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         Spacer(Modifier.height(ReelTheme.spacing.m))
-        ReelButton(
-            text = if (isSaved) "Saved" else "Save to deck",
-            onClick = onSave,
-            style = if (isSaved) ReelButtonStyle.Ghost else ReelButtonStyle.Secondary,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s),
+        ) {
+            ReelButton(
+                text = if (isSaved) "Saved" else "Save to deck",
+                onClick = onSave,
+                style = if (isSaved) ReelButtonStyle.Ghost else ReelButtonStyle.Secondary,
+                modifier = Modifier.weight(1f),
+            )
+            ReelButton(
+                text = stringResource(R.string.today_word_explore),
+                onClick = onExplore,
+                style = ReelButtonStyle.Ghost,
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }
 
@@ -390,6 +435,7 @@ fun CinemaCard(
     body: String,
     listeningPill: String?,
     onAnother: () -> Unit,
+    showAnother: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val colors = ReelTheme.colors
@@ -442,12 +488,22 @@ fun CinemaCard(
             modifier = Modifier.fillMaxWidth(),
             contentAlignment = Alignment.CenterEnd,
         ) {
-            ReelButton(
-                text = "Another",
-                onClick = onAnother,
-                style = ReelButtonStyle.Ghost,
-                modifier = Modifier.width(ReelTheme.spacing.colossal),
-            )
+            if (showAnother) {
+                ReelButton(
+                    text = stringResource(R.string.today_cinema_another),
+                    onClick = onAnother,
+                    style = ReelButtonStyle.Ghost,
+                    fillWidth = false,
+                    singleLine = true,
+                )
+            } else {
+                Text(
+                    text = stringResource(R.string.today_cinema_done),
+                    style = ReelTheme.type.bodyM,
+                    color = colors.textSecondary,
+                    textAlign = TextAlign.End,
+                )
+            }
         }
     }
 }
@@ -744,8 +800,10 @@ private fun WordOfTheDayCardPreview() {
             level = "B1",
             ipa = "/\u026A\u02C8fem.\u0259r.\u0259l/",
             shortDefinition = "Lasting for a very short time.",
+            example = "Fame in the age of social media is often ephemeral.",
             isSaved = false,
             onSave = {},
+            onExplore = {},
         )
     }
 }
