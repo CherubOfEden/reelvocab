@@ -2,6 +2,7 @@ package app.reelvocab.core.data.stats
 
 import android.content.Context
 import app.reelvocab.core.data.dictionary.DictionaryAsset
+import app.reelvocab.core.domain.model.WordClass
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -13,12 +14,32 @@ class LocalDictionarySource @Inject constructor(
 ) {
     suspend fun candidates(limit: Int = 5000): List<DictionaryCandidate> {
         return dictionaryAsset.read { db ->
+            val highDifficultyCount = db.rawQuery(
+                "SELECT COUNT(*) FROM words WHERE difficulty >= ?",
+                arrayOf(WotdQuality.HIGH_DIFFICULTY_MIN.toString()),
+            ).use { cursor ->
+                if (cursor.moveToFirst()) cursor.getInt(0) else 0
+            }
+            val useHighDifficulty = WotdQuality.useHighDifficulty(highDifficultyCount)
+            val whereClause = if (useHighDifficulty) {
+                "w.difficulty >= ${WotdQuality.HIGH_DIFFICULTY_MIN}"
+            } else {
+                "w.freq_rank BETWEEN ${WotdQuality.RANK_MIN} AND ${WotdQuality.RANK_MAX}"
+            }
+            val orderClause = if (useHighDifficulty) {
+                "COALESCE(w.freq_rank, 2147483647) ASC, w.lemma ASC"
+            } else {
+                "w.freq_rank ASC, w.lemma ASC"
+            }
+
             val list = mutableListOf<DictionaryCandidate>()
             db.rawQuery(
                 """
                 SELECT w.lemma, w.pos, w.ipa, w.freq_rank, w.difficulty,
                        (SELECT COUNT(*) FROM senses s WHERE s.word_id = w.id AND s.example IS NOT NULL AND TRIM(s.example) != '') as has_ex
                 FROM words w
+                WHERE $whereClause
+                ORDER BY $orderClause
                 LIMIT ?
                 """.trimIndent(),
                 arrayOf(limit.toString()),
@@ -46,6 +67,35 @@ class LocalDictionarySource @Inject constructor(
                 }
             }
             list
+        }
+    }
+
+    suspend fun sensesFor(lemma: String): List<WotdSenseCandidate> {
+        return dictionaryAsset.read { db ->
+            val rows = mutableListOf<WotdSenseCandidate>()
+            db.rawQuery(
+                """
+                SELECT w.pos, s.sense_order, s.definition, s.example
+                FROM words w
+                JOIN senses s ON s.word_id = w.id
+                WHERE w.lemma = ?
+                ORDER BY s.sense_order ASC, s.id ASC, w.pos ASC
+                """.trimIndent(),
+                arrayOf(lemma.trim().lowercase()),
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    val definition = cursor.getString(2) ?: continue
+                    rows.add(
+                        WotdSenseCandidate(
+                            wordClass = WordClass.fromStorage(cursor.getString(0)),
+                            senseOrder = cursor.getInt(1),
+                            definition = definition,
+                            example = if (cursor.isNull(3)) null else cursor.getString(3),
+                        ),
+                    )
+                }
+            }
+            rows
         }
     }
 

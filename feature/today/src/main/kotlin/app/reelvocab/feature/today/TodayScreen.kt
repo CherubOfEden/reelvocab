@@ -1,16 +1,22 @@
 package app.reelvocab.feature.today
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import app.reelvocab.core.data.home.HomeCard
 import app.reelvocab.core.data.stats.StudyStats
+import app.reelvocab.core.designsystem.component.DictionaryDetailLabels
+import app.reelvocab.core.designsystem.component.DictionaryDetailModel
+import app.reelvocab.core.designsystem.component.DictionaryDetailSheet
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.feature.today.home.AllCaughtUpCard
 import app.reelvocab.feature.today.home.AnnouncementCard
@@ -46,6 +52,9 @@ data class TodayUiState(
     val cinemaCard: CinemaCardUi? = null,
     val cinemaCyclesAvailable: Boolean = true,
     val dateLabel: String = "",
+    val wordDetail: DictionaryDetailModel? = null,
+    val wordDetailLoading: Boolean = false,
+    val wordDetailMissingWord: String? = null,
 )
 
 @Composable
@@ -57,80 +66,112 @@ fun TodayScreen(
     onOpenSettings: () -> Unit,
     onOpenDeck: () -> Unit,
     onStartReview: () -> Unit,
+    onExploreWord: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val viewModel: TodayViewModel = hiltViewModel()
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            horizontal = ReelTheme.spacing.l,
-            vertical = ReelTheme.spacing.m,
-        ),
-        verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
-    ) {
-        items(
-            items = state.homeCards,
-            key = { it::class.qualifiedName ?: it.hashCode().toString() },
-        ) { card ->
-            when (card) {
-                HomeCard.OfflineChip -> OfflineChipCard()
-                is HomeCard.Greeting -> GreetingCard(
-                    dateLabel = state.dateLabel,
-                    streak = card.streak,
-                    reviewedToday = card.reviewedToday,
-                    onCaptureClick = onTogglePip,
-                    onAlarmClick = onOpenAlarm,
-                    onSettingsClick = onOpenSettings,
-                )
-                HomeCard.Onboarding -> OnboardingCard()
-                HomeCard.RestoreCard -> RestoreCard(onRestore = onOpenSettings)
-                is HomeCard.StreakAtRisk -> StreakAtRiskCard(streak = card.streak)
-                is HomeCard.DueWords -> DueWordsCard(
-                    dueCount = card.dueCount,
-                    next24Hours = card.next24Hours,
-                    onStartReview = onStartReview,
-                )
-                is HomeCard.DailyGoal -> DailyGoalCard(
-                    reviewedToday = card.reviewedToday,
-                    goal = card.goal,
-                )
-                is HomeCard.AllCaughtUp -> AllCaughtUpCard(nextDueAtMs = card.nextDueAtMs)
-                HomeCard.WordOfTheDay -> state.wordOfTheDay?.let { w ->
-                    WordOfTheDayCard(
-                        word = w.word,
-                        level = w.level,
-                        ipa = w.ipa,
-                        shortDefinition = w.definition,
-                        isSaved = w.isSaved,
-                        onSave = viewModel::saveWordOfDay,
+    LaunchedEffect(state.wordDetailMissingWord) {
+        state.wordDetailMissingWord?.let { word ->
+            onExploreWord(word)
+            viewModel.consumeWordDetailMissing()
+        }
+    }
+    Box(modifier = modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                horizontal = ReelTheme.spacing.l,
+                vertical = ReelTheme.spacing.m,
+            ),
+            verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
+        ) {
+            items(
+                items = state.homeCards,
+                key = { it::class.qualifiedName ?: it.hashCode().toString() },
+            ) { card ->
+                when (card) {
+                    HomeCard.OfflineChip -> OfflineChipCard()
+                    is HomeCard.Greeting -> GreetingCard(
+                        dateLabel = state.dateLabel,
+                        streak = card.streak,
+                        reviewedToday = card.reviewedToday,
+                        onCaptureClick = onTogglePip,
+                        onAlarmClick = onOpenAlarm,
+                        onSettingsClick = onOpenSettings,
                     )
-                }
-                HomeCard.CinemaCard -> state.cinemaCard?.let { c ->
-                    CinemaCard(
-                        kind = c.kind,
-                        title = c.title,
-                        subtitle = c.subtitle,
-                        body = c.body,
-                        listeningPill = c.listeningPill,
-                        onAnother = viewModel::cycleCinemaCard,
+                    HomeCard.Onboarding -> OnboardingCard()
+                    HomeCard.RestoreCard -> RestoreCard(onRestore = onOpenSettings)
+                    is HomeCard.StreakAtRisk -> StreakAtRiskCard(streak = card.streak)
+                    is HomeCard.DueWords -> DueWordsCard(
+                        dueCount = card.dueCount,
+                        next24Hours = card.next24Hours,
+                        onStartReview = onStartReview,
                     )
+                    is HomeCard.DailyGoal -> DailyGoalCard(
+                        reviewedToday = card.reviewedToday,
+                        goal = card.goal,
+                    )
+                    is HomeCard.AllCaughtUp -> AllCaughtUpCard(nextDueAtMs = card.nextDueAtMs)
+                    HomeCard.WordOfTheDay -> state.wordOfTheDay?.let { w ->
+                        WordOfTheDayCard(
+                            word = w.word,
+                            level = w.level,
+                            ipa = w.ipa,
+                            shortDefinition = w.definition,
+                            isSaved = w.isSaved,
+                            onSave = viewModel::saveWordOfDay,
+                            onExplore = viewModel::openWordOfDayDetail,
+                        )
+                    }
+                    HomeCard.CinemaCard -> state.cinemaCard?.let { c ->
+                        CinemaCard(
+                            kind = c.kind,
+                            title = c.title,
+                            subtitle = c.subtitle,
+                            body = c.body,
+                            listeningPill = c.listeningPill,
+                            onAnother = viewModel::cycleCinemaCard,
+                        )
+                    }
+                    is HomeCard.RecentCaptures -> RecentCapturesCard(
+                        count = card.count,
+                        onClick = {},
+                    )
+                    HomeCard.ReminderPrompt -> ReminderPromptCard(
+                        onEnable = onOpenSettings,
+                        onDismiss = {},
+                    )
+                    HomeCard.BackupNudge -> BackupNudgeCard(
+                        lastBackupAtMs = null,
+                        onBackup = onOpenSettings,
+                        onDismiss = {},
+                    )
+                    is HomeCard.Announcement -> AnnouncementCard(text = card.text)
+                    HomeCard.GamesMenu -> GamesMenuCard()
                 }
-                is HomeCard.RecentCaptures -> RecentCapturesCard(
-                    count = card.count,
-                    onClick = {},
-                )
-                HomeCard.ReminderPrompt -> ReminderPromptCard(
-                    onEnable = onOpenSettings,
-                    onDismiss = {},
-                )
-                HomeCard.BackupNudge -> BackupNudgeCard(
-                    lastBackupAtMs = null,
-                    onBackup = onOpenSettings,
-                    onDismiss = {},
-                )
-                is HomeCard.Announcement -> AnnouncementCard(text = card.text)
-                HomeCard.GamesMenu -> GamesMenuCard()
             }
+        }
+
+        if (state.wordDetailLoading || state.wordDetail != null) {
+            DictionaryDetailSheet(
+                model = state.wordDetail,
+                loading = state.wordDetailLoading,
+                labels = DictionaryDetailLabels(
+                    title = stringResource(R.string.review_dictionary_title),
+                    definitions = stringResource(R.string.review_definitions),
+                    synonyms = stringResource(R.string.review_synonyms),
+                    antonyms = stringResource(R.string.review_antonyms),
+                    notFound = stringResource(R.string.review_not_found),
+                    loading = stringResource(R.string.review_lookup),
+                    close = stringResource(R.string.review_close),
+                    playPronunciation = stringResource(R.string.review_play),
+                    translate = stringResource(R.string.review_translate),
+                    translating = stringResource(R.string.review_translating),
+                    translation = stringResource(R.string.review_translation),
+                    translationError = stringResource(R.string.review_translation_error),
+                ),
+                onDismiss = viewModel::closeWordOfDayDetail,
+            )
         }
     }
 }

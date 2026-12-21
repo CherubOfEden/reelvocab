@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -33,6 +34,7 @@ import app.reelvocab.core.designsystem.component.ReelButtonStyle
 import app.reelvocab.core.designsystem.component.ReelSpeakButton
 import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
+import app.reelvocab.feature.today.R
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -321,6 +323,7 @@ fun WordOfTheDayCard(
     shortDefinition: String?,
     isSaved: Boolean,
     onSave: () -> Unit,
+    onExplore: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = ReelTheme.colors
@@ -359,11 +362,23 @@ fun WordOfTheDayCard(
             )
         }
         Spacer(Modifier.height(ReelTheme.spacing.m))
-        ReelButton(
-            text = if (isSaved) "Saved" else "Save to deck",
-            onClick = onSave,
-            style = if (isSaved) ReelButtonStyle.Ghost else ReelButtonStyle.Secondary,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s),
+        ) {
+            ReelButton(
+                text = if (isSaved) "Saved" else "Save to deck",
+                onClick = onSave,
+                style = if (isSaved) ReelButtonStyle.Ghost else ReelButtonStyle.Secondary,
+                modifier = Modifier.weight(1f),
+            )
+            ReelButton(
+                text = stringResource(R.string.today_word_explore),
+                onClick = onExplore,
+                style = ReelButtonStyle.Ghost,
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }
 
@@ -746,6 +761,7 @@ private fun WordOfTheDayCardPreview() {
             shortDefinition = "Lasting for a very short time.",
             isSaved = false,
             onSave = {},
+            onExplore = {},
         )
     }
 }

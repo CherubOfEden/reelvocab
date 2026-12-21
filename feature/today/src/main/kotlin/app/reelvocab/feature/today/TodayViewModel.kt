@@ -20,9 +20,13 @@ import app.reelvocab.core.data.stats.LocalDictionarySource
 import app.reelvocab.core.data.stats.NetworkMonitor
 import app.reelvocab.core.data.stats.StudyStats
 import app.reelvocab.core.data.stats.StudyStatsRepository
+import app.reelvocab.core.data.stats.WotdQuality
 import app.reelvocab.core.data.stats.pickHighValue
 import app.reelvocab.core.data.stats.studyDayOf
+import app.reelvocab.core.designsystem.component.DictionaryDetailModel
+import app.reelvocab.core.designsystem.component.DictionarySenseModel
 import app.reelvocab.core.domain.model.CardRepository
+import app.reelvocab.core.domain.model.DictionaryEntry
 import app.reelvocab.core.domain.model.DictionaryRepository
 import app.reelvocab.core.domain.model.NewCard
 import app.reelvocab.core.domain.model.ReviewRepository
@@ -142,6 +146,63 @@ class TodayViewModel @Inject constructor(
         }
     }
 
+    fun openWordOfDayDetail() {
+        val word = _state.value.wordOfTheDay ?: return
+        _state.update {
+            it.copy(
+                wordDetail = null,
+                wordDetailLoading = true,
+                wordDetailMissingWord = null,
+            )
+        }
+        viewModelScope.launch {
+            try {
+                val entry = dictionaryRepository.lookupLocal(word.word)
+                val model = entry?.toWordDetailModel(word.definition)
+                    ?: if (!word.definition.isNullOrBlank()) {
+                        DictionaryDetailModel(
+                            headword = word.word,
+                            fallbackMeaning = word.definition,
+                            isKnown = true,
+                        )
+                    } else {
+                        null
+                    }
+                if (model == null || (model.senses.isEmpty() && model.fallbackMeaning.isNullOrBlank())) {
+                    _state.update {
+                        it.copy(
+                            wordDetail = null,
+                            wordDetailLoading = false,
+                            wordDetailMissingWord = word.word,
+                        )
+                    }
+                } else {
+                    _state.update {
+                        it.copy(wordDetail = model, wordDetailLoading = false)
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _state.update {
+                    it.copy(
+                        wordDetail = null,
+                        wordDetailLoading = false,
+                        wordDetailMissingWord = word.word,
+                    )
+                }
+            }
+        }
+    }
+
+    fun closeWordOfDayDetail() {
+        _state.update { it.copy(wordDetail = null, wordDetailLoading = false) }
+    }
+
+    fun consumeWordDetailMissing() {
+        _state.update { it.copy(wordDetailMissingWord = null) }
+    }
+
     fun cycleCinemaCard() {
         if (cinemaCycleUsed >= CinemaCycle.MAX_CYCLES) return
         viewModelScope.launch {
@@ -217,12 +278,14 @@ class TodayViewModel @Inject constructor(
             seenRepository.markSeen(wordId, SeenTypes.WORD_OF_DAY, nowMs)
             homeMemoryStore.saveWordOfDay(studyDay, wordId)
         }
-        val definition = dictionaryRepository.lookupLocal(picked.word)?.senses?.firstOrNull()?.definition
+        val chosenSense = WotdQuality.pickSense(
+            localDictionarySource.sensesFor(picked.word),
+        ) ?: return null
         return WordOfDayUi(
             word = picked.word,
             level = difficultyToLevel(picked.difficulty),
             ipa = picked.ipa,
-            definition = definition,
+            definition = chosenSense.definition,
             isSaved = picked.word.lowercase() in deckWordIds,
         )
     }
@@ -345,3 +408,23 @@ class TodayViewModel @Inject constructor(
         const val DUE_REFRESH_MS = 30_000L
     }
 }
+
+private fun DictionaryEntry.toWordDetailModel(fallbackMeaning: String?): DictionaryDetailModel =
+    DictionaryDetailModel(
+        headword = lemma,
+        ipa = ipa,
+        partOfSpeech = wordClass?.storageValue,
+        difficulty = difficulty,
+        senses = senses.map { sense ->
+            DictionarySenseModel(
+                definition = sense.definition,
+                example = sense.example,
+                examples = sense.examples,
+            )
+        },
+        synonyms = thesaurus.synonyms,
+        antonyms = thesaurus.antonyms,
+        fallbackMeaning = fallbackMeaning,
+        fallbackWarning = fallbackWarning,
+        isKnown = true,
+    )
