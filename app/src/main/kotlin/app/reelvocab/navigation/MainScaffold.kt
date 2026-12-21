@@ -18,6 +18,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -41,6 +42,7 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -74,9 +76,12 @@ import androidx.navigation.toRoute
 import app.reelvocab.BuildConfig
 import app.reelvocab.R
 import app.reelvocab.core.designsystem.component.ReelRule
+import app.reelvocab.core.designsystem.guide.GuideTargetRegistry
+import app.reelvocab.core.designsystem.guide.LocalGuideTargetRegistry
 import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.data.bubble.BubbleSettings
+import app.reelvocab.core.data.guide.GuideStep
 import app.reelvocab.core.data.shell.MenuDestination
 import app.reelvocab.core.data.shell.MenuItemId
 import app.reelvocab.feature.capture.CapturePreferences
@@ -114,6 +119,8 @@ import app.reelvocab.feature.today.ReviewScreen
 import app.reelvocab.feature.today.TodayRoute
 import app.reelvocab.feature.today.TodayScreen
 import app.reelvocab.feature.today.TodayViewModel
+import app.reelvocab.guide.GuideViewModel
+import app.reelvocab.guide.SpotlightHost
 import app.reelvocab.reminders.FullScreenAlarms
 import app.reelvocab.reminders.ReminderPrefs
 import app.reelvocab.reminders.ReminderTimeFormat
@@ -186,6 +193,9 @@ fun MainScaffold(
     val scope = rememberCoroutineScope()
     val notificationViewModel: NotificationCenterViewModel = hiltViewModel()
     val notificationState by notificationViewModel.state.collectAsStateWithLifecycle()
+    val guideViewModel: GuideViewModel = hiltViewModel()
+    val guideState by guideViewModel.state.collectAsStateWithLifecycle()
+    val guideTargets = remember { GuideTargetRegistry() }
     var reopenDrawerOnHome by rememberSaveable { mutableStateOf(false) }
     var showAlarmPicker by remember { mutableStateOf(false) }
     var wordMode by remember { mutableStateOf(CapturePreferences.wordCaptureMode(context)) }
@@ -242,6 +252,11 @@ fun MainScaffold(
     val isEditorRoute = currentRoute?.contains(EditorRoute::class.qualifiedName ?: "") == true
     val showMiniPlayer = currentRoute?.contains(PlayerRoute::class.qualifiedName ?: "") != true
     val pipActive by CaptureSessionService.runningFlow.collectAsStateWithLifecycle()
+    LaunchedEffect(guideState.active, guideState.step, pipActive) {
+        if (guideState.active && guideState.step == GuideStep.Bubble && pipActive) {
+            guideViewModel.onBubbleTurnedOn()
+        }
+    }
     val playbackController = rememberPlaybackController()
     var nowPlayingUri by remember { mutableStateOf<String?>(null) }
     DisposableEffect(playbackController) {
@@ -316,8 +331,10 @@ fun MainScaffold(
         }
     }
 
-    ModalNavigationDrawer(
-        modifier = modifier.fillMaxSize(),
+    CompositionLocalProvider(LocalGuideTargetRegistry provides guideTargets) {
+        Box(modifier = modifier.fillMaxSize()) {
+            ModalNavigationDrawer(
+        modifier = Modifier.fillMaxSize(),
         drawerState = drawerState,
         gesturesEnabled = showBottomBar && selectedTab == ReelTab.Home,
         drawerContent = {
@@ -604,6 +621,11 @@ fun MainScaffold(
                         } else {
                             null
                         },
+                        onResetGuideState = if (BuildConfig.DEBUG) {
+                            { guideViewModel.resetGuideState() }
+                        } else {
+                            null
+                        },
                         onEnableFloatingCapture = startPip,
                         wordMode = wordMode.toSettingsMode(),
                         onWordModeChange = { mode ->
@@ -736,6 +758,11 @@ fun MainScaffold(
                     MenuInfoPage(
                         menuId = menuId,
                         onBack = { navController.popBackStack() },
+                        onStartGuide = {
+                            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                            navController.navigateTab(ReelTab.Home, currentRoute)
+                            guideViewModel.startGuide()
+                        },
                     )
                 }
 
@@ -748,6 +775,14 @@ fun MainScaffold(
                     }
                 }
             }
+        }
+            }
+            SpotlightHost(
+                state = guideState,
+                targetRegistry = guideTargets,
+                onNext = guideViewModel::next,
+                onSkip = guideViewModel::skip,
+            )
         }
     }
 

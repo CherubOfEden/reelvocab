@@ -14,12 +14,17 @@ private data class MenuInfoContent(
 fun MenuInfoPage(
     menuId: MenuItemId,
     onBack: () -> Unit,
+    onStartGuide: (() -> Unit)? = null,
 ) {
     val content = menuInfoContent(menuId)
+    val startGuideLabel = stringResource(R.string.guide_start)
+    val showStartGuide = menuId == MenuItemId.Guide && onStartGuide != null
     InfoPage(
         title = content.title,
         sections = content.sections,
         onBack = onBack,
+        actionLabel = if (showStartGuide) startGuideLabel else null,
+        onAction = if (showStartGuide) onStartGuide else null,
     )
 }
 

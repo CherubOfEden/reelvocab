@@ -27,3 +27,12 @@
 
 ## R1.4 — Notifications
 - No new external library APIs were added for R1.4. The notification center reuses existing Material3, Compose, Room, Hilt, Coroutines Flow and java.time APIs already verified in earlier slices; no new compile-only probe is required.
+
+## R1.5 — Spotlight guide
+- Compile-only probes added in `app/src/main/kotlin/app/reelvocab/guide/SpotlightApiProbe.kt` (`probeSpotlightLayer`, `probeClearCutout`, `probeTouchBlocking`); never called at runtime.
+- Signatures verified by the probes:
+  - `Modifier.graphicsLayer(compositingStrategy: CompositingStrategy = ...)` with `CompositingStrategy.Offscreen`
+  - `DrawScope.drawRoundRect(color, topLeft, size, cornerRadius, blendMode = BlendMode.Clear)`
+  - `Modifier.semantics { liveRegion = LiveRegionMode.Polite; contentDescription = ... }`
+  - `CompositionLocalProvider(LocalGuideTargetRegistry provides registry)`
+  - `PointerInputScope.awaitPointerEventScope { awaitPointerEvent(); PointerInputChange.consume() }`

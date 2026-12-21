@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import app.reelvocab.R
+import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import kotlinx.serialization.Serializable
@@ -37,6 +38,8 @@ fun InfoPage(
     sections: List<InfoSection>,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
 ) {
     val colors = ReelTheme.colors
     LazyColumn(
@@ -66,6 +69,15 @@ fun InfoPage(
                     style = ReelTheme.type.titleL,
                     color = colors.textPrimary,
                     modifier = Modifier.padding(start = ReelTheme.spacing.xs),
+                )
+            }
+        }
+        if (actionLabel != null && onAction != null) {
+            item {
+                ReelButton(
+                    text = actionLabel,
+                    onClick = onAction,
+                    singleLine = true,
                 )
             }
         }

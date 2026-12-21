@@ -24,6 +24,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.reelvocab.core.designsystem.component.ReelRule
+import app.reelvocab.core.designsystem.guide.GuideTargetId
+import app.reelvocab.core.designsystem.guide.guideTarget
 import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.feature.today.R
@@ -81,6 +83,7 @@ fun HomeHeader(
                     icon = ReelIcons.Grid2x2,
                     contentDescription = stringResource(R.string.today_menu),
                     onClick = onOpenMenu,
+                    modifier = Modifier.guideTarget(GuideTargetId.MENU),
                 )
                 Text(
                     text = stringResource(R.string.today_wordmark),
@@ -107,13 +110,19 @@ fun HomeHeader(
                         ),
                         onClick = onTogglePip,
                         active = pipActive,
+                        modifier = Modifier.guideTarget(GuideTargetId.BUBBLE),
                     )
                     HeaderActionButton(
                         icon = ReelIcons.AlarmClock,
                         contentDescription = stringResource(R.string.today_label_alarm),
                         onClick = onOpenAlarm,
+                        modifier = Modifier.guideTarget(GuideTargetId.ALARM),
                     )
-                    Box(modifier = Modifier.size(ReelTheme.spacing.minTouchTarget)) {
+                    Box(
+                        modifier = Modifier
+                            .guideTarget(GuideTargetId.BELL)
+                            .size(ReelTheme.spacing.minTouchTarget),
+                    ) {
                         HeaderActionButton(
                             icon = ReelIcons.Bell,
                             contentDescription = stringResource(R.string.today_label_notifications),
