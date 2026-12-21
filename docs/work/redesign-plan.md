@@ -28,3 +28,9 @@ Decisions
 D1 Home order after R4: header, due and streak, Movie Line of the day, Discover, Word of the Day, Cinema fact, Restore (new users only), Games. Word of the Day and Cinema fact stay.
 D2 Cinema "Another": 4 cards per study day; after the 4th, replace the button with the text "That's today's four. New ones tomorrow." (strings.xml); never show a dead button.
 D3 (R4) Cinema fact Explore: each fact carries sourceUrl and titleId; Explore shows text fetched from the source (Wikipedia summary or TMDB overview), unchanged and with attribution, never AI-written; facts without a source have no Explore; audit the 62 bundled facts and source or drop each. Verify API terms before coding.
+
+R1 adjustments
+A1 (R1.2) Home must not show the Restore row or the BackupNudge until Phase 6 K ships: add a single constant BACKUP_AVAILABLE = false in one place and gate both on it. R1.3's "Backup and Storage" menu entry is a Coming-soon InfoPage (there is no Backup route).
+A2 (R1.2) AllCaughtUp copy when deck > 0 and dueCount = 0: if newToday > 0 show "<n> new card(s) saved" and "First review tomorrow at <time>" (use the reminder time or the scheduler's actual next due time, not a hard-coded 8:00); otherwise "All caught up". Remove "Capture a word to get started" from this state. Strings in strings.xml with plurals.
+A3 (R1.1) Report what OnboardingStore.onboarding_completed gates today (file:line) and keep it unchanged. Store the guide state (step, completed, skipped) in its own store named guide_state. "New user" for the guide = deck empty and vault empty.
+A4 (R1.2) Header bubble trigger state comes from CaptureSessionService.runningFlow (already collected in MainScaffold). Reuse onTogglePip and startPip(); do not edit the service.
