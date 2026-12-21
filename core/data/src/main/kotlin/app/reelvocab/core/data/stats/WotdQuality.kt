@@ -12,7 +12,7 @@ data class WotdSenseCandidate(
 
 object WotdQuality {
     const val HIGH_DIFFICULTY_MIN = 4
-    const val HIGH_DIFFICULTY_MIN_WORDS = 1500
+    const val MIN_QUALIFIED_WORDS = 1500
     const val RANK_MIN = 8000
     const val RANK_MAX = 40000
 
@@ -26,25 +26,30 @@ object WotdQuality {
         "player who",
     )
 
-    fun useHighDifficulty(highDifficultyWordCount: Int): Boolean =
-        highDifficultyWordCount >= HIGH_DIFFICULTY_MIN_WORDS
+    fun requireExample(qualifiedWordCount: Int): Boolean =
+        qualifiedWordCount >= MIN_QUALIFIED_WORDS
 
-    fun acceptableWotd(candidate: DictionaryCandidate, useHighDifficulty: Boolean = true): Boolean {
+    fun acceptableWotd(candidate: DictionaryCandidate, requireExample: Boolean = true): Boolean {
         if (candidate.isOffensive) return false
         if (candidate.pos?.lowercase()?.contains("proper") == true) return false
-        return if (useHighDifficulty) {
-            (candidate.difficulty ?: 0) >= HIGH_DIFFICULTY_MIN
-        } else {
-            candidate.freqRank?.let { it in RANK_MIN..RANK_MAX } == true
-        }
+        if ((candidate.difficulty ?: 0) < HIGH_DIFFICULTY_MIN) return false
+        val rank = candidate.freqRank ?: return false
+        if (rank !in RANK_MIN..RANK_MAX) return false
+        if (candidate.ipa.isNullOrBlank()) return false
+        if (requireExample && !candidate.hasExample) return false
+        return true
     }
 
-    fun acceptableWotd(entry: DictionaryEntry, useHighDifficulty: Boolean = true): Boolean =
-        if (useHighDifficulty) {
-            (entry.difficulty ?: 0) >= HIGH_DIFFICULTY_MIN
-        } else {
-            entry.frequencyRank?.let { it in RANK_MIN..RANK_MAX } == true
+    fun acceptableWotd(entry: DictionaryEntry, requireExample: Boolean = true): Boolean {
+        if ((entry.difficulty ?: 0) < HIGH_DIFFICULTY_MIN) return false
+        val rank = entry.frequencyRank ?: return false
+        if (rank !in RANK_MIN..RANK_MAX) return false
+        if (entry.ipa.isNullOrBlank()) return false
+        if (requireExample && entry.senses.none { sense -> sense.allExamples.any { it.isNotBlank() } }) {
+            return false
         }
+        return true
+    }
 
     fun pickSense(senses: List<WotdSenseCandidate>): WotdSenseCandidate? {
         val allowed = senses.filterNot { isBlockedSense(it.definition) }

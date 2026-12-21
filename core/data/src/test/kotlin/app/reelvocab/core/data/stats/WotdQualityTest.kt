@@ -1,5 +1,8 @@
 package app.reelvocab.core.data.stats
 
+import app.reelvocab.core.domain.model.DictionaryEntry
+import app.reelvocab.core.domain.model.DictionarySense
+import app.reelvocab.core.domain.model.Thesaurus
 import app.reelvocab.core.domain.model.WordClass
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,15 +16,17 @@ class WotdQualityTest {
     private fun candidate(
         word: String,
         pos: String? = "verb",
+        ipa: String? = "/\u02C8k\u0252n.s\u026A.d\u0259/",
         freqRank: Int? = 15_000,
         difficulty: Int? = 4,
+        hasExample: Boolean = true,
     ) = DictionaryCandidate(
         word = word,
         pos = pos,
-        ipa = null,
+        ipa = ipa,
         freqRank = freqRank,
         difficulty = difficulty,
-        hasExample = true,
+        hasExample = hasExample,
         isIdiomOrPhrase = false,
     )
 
@@ -55,7 +60,20 @@ class WotdQualityTest {
 
     @Test
     fun wordWithNormalSense_isAccepted() {
-        val entry = candidate(word = "consider", pos = "verb", freqRank = 15_000, difficulty = 4)
+        val entry = DictionaryEntry(
+            lemma = "consider",
+            wordClass = WordClass.Verb,
+            ipa = "/k\u0259n\u02C8s\u026A.d\u0259/",
+            frequencyRank = 15_000,
+            difficulty = 4,
+            senses = listOf(
+                DictionarySense(
+                    definition = "think carefully about something",
+                    example = "Consider the options.",
+                ),
+            ),
+            thesaurus = Thesaurus(),
+        )
         assertTrue(WotdQuality.acceptableWotd(entry))
         val sense = WotdQuality.pickSense(
             listOf(
@@ -89,8 +107,25 @@ class WotdQualityTest {
     }
 
     @Test
-    fun highDifficultyQueryMode_usesThresholdAtLeast1500Words() {
-        assertTrue(WotdQuality.useHighDifficulty(1_500))
-        assertFalse(WotdQuality.useHighDifficulty(1_499))
+    fun qualifiedQuery_requiresAtLeast1500WordsForExamples() {
+        assertTrue(WotdQuality.requireExample(1_500))
+        assertFalse(WotdQuality.requireExample(1_499))
+    }
+
+    @Test
+    fun acceptableWotd_requiresAllConditions() {
+        assertTrue(WotdQuality.acceptableWotd(candidate(word = "reliable")))
+        assertFalse(WotdQuality.acceptableWotd(candidate(word = "reliable", difficulty = 3)))
+        assertFalse(WotdQuality.acceptableWotd(candidate(word = "reliable", freqRank = null)))
+        assertFalse(WotdQuality.acceptableWotd(candidate(word = "reliable", freqRank = 7_999)))
+        assertFalse(WotdQuality.acceptableWotd(candidate(word = "reliable", freqRank = 40_001)))
+        assertFalse(WotdQuality.acceptableWotd(candidate(word = "reliable", ipa = null)))
+        assertFalse(WotdQuality.acceptableWotd(candidate(word = "reliable", hasExample = false)))
+        assertTrue(
+            WotdQuality.acceptableWotd(
+                candidate(word = "reliable", hasExample = false),
+                requireExample = false,
+            ),
+        )
     }
 }

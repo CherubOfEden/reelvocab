@@ -14,23 +14,33 @@ class LocalDictionarySource @Inject constructor(
 ) {
     suspend fun candidates(limit: Int = 5000): List<DictionaryCandidate> {
         return dictionaryAsset.read { db ->
-            val highDifficultyCount = db.rawQuery(
-                "SELECT COUNT(*) FROM words WHERE difficulty >= ?",
-                arrayOf(WotdQuality.HIGH_DIFFICULTY_MIN.toString()),
+            val baseWhere = """
+                w.difficulty >= ${WotdQuality.HIGH_DIFFICULTY_MIN}
+                AND w.freq_rank IS NOT NULL
+                AND w.freq_rank BETWEEN ${WotdQuality.RANK_MIN} AND ${WotdQuality.RANK_MAX}
+                AND w.ipa IS NOT NULL
+            """.trimIndent()
+            val hasExampleWhere = """
+                EXISTS (
+                    SELECT 1 FROM senses s
+                    WHERE s.word_id = w.id
+                    AND s.example IS NOT NULL
+                    AND TRIM(s.example) != ''
+                )
+            """.trimIndent()
+            val qualifiedCount = db.rawQuery(
+                "SELECT COUNT(*) FROM words w WHERE $baseWhere AND $hasExampleWhere",
+                null,
             ).use { cursor ->
                 if (cursor.moveToFirst()) cursor.getInt(0) else 0
             }
-            val useHighDifficulty = WotdQuality.useHighDifficulty(highDifficultyCount)
-            val whereClause = if (useHighDifficulty) {
-                "w.difficulty >= ${WotdQuality.HIGH_DIFFICULTY_MIN}"
+            val requireExample = WotdQuality.requireExample(qualifiedCount)
+            val whereClause = if (requireExample) {
+                "$baseWhere AND $hasExampleWhere"
             } else {
-                "w.freq_rank BETWEEN ${WotdQuality.RANK_MIN} AND ${WotdQuality.RANK_MAX}"
+                baseWhere
             }
-            val orderClause = if (useHighDifficulty) {
-                "COALESCE(w.freq_rank, 2147483647) ASC, w.lemma ASC"
-            } else {
-                "w.freq_rank ASC, w.lemma ASC"
-            }
+            val orderClause = "w.freq_rank ASC, w.lemma ASC"
 
             val list = mutableListOf<DictionaryCandidate>()
             db.rawQuery(
