@@ -64,6 +64,7 @@ Plan: docs/work/redesign-plan.md
 - [x] R1.2 [APK] fixed header — 0b254c5
 - [ ] R1.3 [APK] menu drawer and info pages
   - Owner review: Overview, Privacy and Capture methods info texts (info_overview_*, info_privacy_*, info_capture_* in app/src/main/res/values/strings.xml)
+  - Info page texts are first drafts; a content pass is planned once Transcription, Smart Listener and Movies exist.
 - [ ] R1.4 [APK] notification center
 - [ ] R1.5 [APK] spotlight guide
 - [ ] R1.6 docs

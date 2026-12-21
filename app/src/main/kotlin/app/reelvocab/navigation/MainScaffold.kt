@@ -49,6 +49,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -128,6 +129,9 @@ import app.reelvocab.ui.LicensesRoute
 import app.reelvocab.ui.LicensesScreen
 import app.reelvocab.ui.MenuDrawerContent
 import app.reelvocab.ui.MenuInfoPage
+import app.reelvocab.ui.NotificationCenterRoute
+import app.reelvocab.ui.NotificationCenterScreen
+import app.reelvocab.ui.NotificationCenterViewModel
 import kotlin.reflect.KClass
 import kotlin.reflect.typeOf
 import kotlinx.coroutines.delay
@@ -180,6 +184,9 @@ fun MainScaffold(
     val context = LocalContext.current
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    val notificationViewModel: NotificationCenterViewModel = hiltViewModel()
+    val notificationState by notificationViewModel.state.collectAsStateWithLifecycle()
+    var reopenDrawerOnHome by rememberSaveable { mutableStateOf(false) }
     var showAlarmPicker by remember { mutableStateOf(false) }
     var wordMode by remember { mutableStateOf(CapturePreferences.wordCaptureMode(context)) }
     var cropOverlayEnabled by remember {
@@ -200,6 +207,7 @@ fun MainScaffold(
 
     LaunchedEffect(openReviewRequest) {
         if (openReviewRequest) {
+            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
             navController.navigate(ReviewRoute) {
                 launchSingleTop = true
             }
@@ -208,6 +216,7 @@ fun MainScaffold(
     }
     LaunchedEffect(openSettingsRequest) {
         if (openSettingsRequest) {
+            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
             navController.navigate(SettingsRoute) {
                 launchSingleTop = true
             }
@@ -217,6 +226,17 @@ fun MainScaffold(
     val selectedTab = ReelTab.entries.firstOrNull { tab ->
         tab.routeClass.qualifiedName?.let { name -> currentRoute?.contains(name) } == true
     } ?: ReelTab.Home
+
+    val isHomeRoute = currentRoute?.contains(TodayRoute::class.qualifiedName ?: "") == true
+    LaunchedEffect(currentRoute) {
+        val decision = DrawerBackPolicy.onRouteShown(reopenDrawerOnHome, isHomeRoute)
+        if (decision.reopenDrawer) {
+            drawerState.open()
+        }
+        if (decision.clearFlag) {
+            reopenDrawerOnHome = false
+        }
+    }
 
     val isPlayerRoute = currentRoute?.contains(PlayerRoute::class.qualifiedName ?: "") == true
     val isEditorRoute = currentRoute?.contains(EditorRoute::class.qualifiedName ?: "") == true
@@ -310,6 +330,11 @@ fun MainScaffold(
                 MenuDrawerContent(
                     onItemClick = { item ->
                         scope.launch { drawerState.close() }
+                        if (item.destination == MenuDestination.Notes) {
+                            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                        } else {
+                            reopenDrawerOnHome = DrawerBackPolicy.onDrawerEntryClicked()
+                        }
                         when (item.destination) {
                             MenuDestination.InfoPage,
                             MenuDestination.Guide,
@@ -336,13 +361,19 @@ fun MainScaffold(
                     if (showMiniPlayer) {
                         MediaMiniPlayer(
                             controller = playbackController,
-                            onOpen = { route -> navController.navigate(route) },
+                            onOpen = { route ->
+                                reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                                navController.navigate(route)
+                            },
                         )
                     }
                     if (showBottomBar) {
                         ReelBottomBar(
                             selectedTab = selectedTab,
-                            onSelect = { tab -> navController.navigateTab(tab, currentRoute) },
+                            onSelect = { tab ->
+                                reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                                navController.navigateTab(tab, currentRoute)
+                            },
                         )
                     }
                 }
@@ -374,11 +405,28 @@ fun MainScaffold(
                             }
                         },
                         onOpenAlarm = { showAlarmPicker = true },
-                        onOpenSettings = { navController.navigate(SettingsRoute) },
-                        onOpenDeck = { navController.navigateTab(ReelTab.Deck, currentRoute) },
-                        onStartReview = { navController.navigate(ReviewRoute) },
+                        onOpenSettings = {
+                            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                            navController.navigate(SettingsRoute)
+                        },
+                        onOpenDeck = {
+                            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                            navController.navigateTab(ReelTab.Deck, currentRoute)
+                        },
+                        onStartReview = {
+                            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                            navController.navigate(ReviewRoute)
+                        },
                         onOpenMenu = { scope.launch { drawerState.open() } },
-                        onExploreWord = { navController.navigate(DictionaryRoute) },
+                        onOpenNotifications = {
+                            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                            navController.navigate(NotificationCenterRoute)
+                        },
+                        unreadCount = notificationState.unreadCount,
+                        onExploreWord = {
+                            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                            navController.navigate(DictionaryRoute)
+                        },
                     )
                 }
 
@@ -386,11 +434,22 @@ fun MainScaffold(
                     ReviewScreen(onBack = { navController.popBackStack() })
                 }
 
+                composable<NotificationCenterRoute> {
+                    NotificationCenterScreen(
+                        state = notificationState,
+                        onBack = { navController.popBackStack() },
+                        onMarkAllRead = notificationViewModel::markAllRead,
+                    )
+                }
+
                 composable<DeckRoute> { entry ->
                     val route = entry.toRoute<DeckRoute>()
                     DeckScreen(
                         initialFilter = route.filter,
-                        onOpenLibrary = { navController.navigateTab(ReelTab.Library, currentRoute) },
+                        onOpenLibrary = {
+                            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                            navController.navigateTab(ReelTab.Library, currentRoute)
+                        },
                     )
                 }
 
@@ -400,13 +459,20 @@ fun MainScaffold(
 
                 composable<LibraryRoute> {
                     LibraryScreen(
-                        onOpenDeck = { navController.navigateTab(ReelTab.Deck, currentRoute) },
+                        onOpenDeck = {
+                            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                            navController.navigateTab(ReelTab.Deck, currentRoute)
+                        },
                         onEdit = { uri, title, kind ->
+                            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
                             navController.navigate(
                                 EditorRoute(uri = uri, title = title, kind = kind),
                             )
                         },
-                        onPlayMedia = { playerRoute -> navController.navigate(playerRoute) },
+                        onPlayMedia = { playerRoute ->
+                            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                            navController.navigate(playerRoute)
+                        },
                         nowPlayingUri = nowPlayingUri,
                     )
                 }
@@ -438,8 +504,12 @@ fun MainScaffold(
 
                 composable<MediaRoute> {
                     MediaScreen(
-                        onPlay = { playerRoute -> navController.navigate(playerRoute) },
+                        onPlay = { playerRoute ->
+                            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                            navController.navigate(playerRoute)
+                        },
                         onEdit = { uri, title, kind ->
+                            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
                             navController.navigate(
                                 EditorRoute(uri = uri, title = title, kind = kind),
                             )
@@ -493,24 +563,44 @@ fun MainScaffold(
                         ActivityResultContracts.RequestPermission(),
                     ) { }
                     SettingsScreen(
-                        onOpenLicenses = { navController.navigate(LicensesRoute) },
+                        onOpenLicenses = {
+                            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                            navController.navigate(LicensesRoute)
+                        },
                         onOpenDesignSystem = if (BuildConfig.DEBUG) {
-                            { navController.navigate(DesignSystemRoute) }
+                            {
+                                reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                                navController.navigate(DesignSystemRoute)
+                            }
                         } else {
                             null
                         },
                         onOpenDictionaryProbe = if (BuildConfig.DEBUG) {
-                            { navController.navigate(DictionaryProbeRoute) }
+                            {
+                                reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                                navController.navigate(DictionaryProbeRoute)
+                            }
                         } else {
                             null
                         },
                         onOpenDiag = if (BuildConfig.DEBUG) {
-                            { navController.navigate(DiagRoute) }
+                            {
+                                reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                                navController.navigate(DiagRoute)
+                            }
                         } else {
                             null
                         },
                         onOpenDebugStats = if (BuildConfig.DEBUG) {
-                            { navController.navigate(DebugStatsRoute) }
+                            {
+                                reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                                navController.navigate(DebugStatsRoute)
+                            }
+                        } else {
+                            null
+                        },
+                        onAddSampleNotification = if (BuildConfig.DEBUG) {
+                            { notificationViewModel.addSample() }
                         } else {
                             null
                         },

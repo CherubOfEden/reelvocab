@@ -34,3 +34,7 @@ A1 (R1.2) Home must not show the Restore row or the BackupNudge until Phase 6 K 
 A2 (R1.2) AllCaughtUp copy when deck > 0 and dueCount = 0: if newToday > 0 show "<n> new card(s) saved" and "First review tomorrow at <time>" (use the reminder time or the scheduler's actual next due time, not a hard-coded 8:00); otherwise "All caught up". Remove "Capture a word to get started" from this state. Strings in strings.xml with plurals.
 A3 (R1.1) Report what OnboardingStore.onboarding_completed gates today (file:line) and keep it unchanged. Store the guide state (step, completed, skipped) in its own store named guide_state. "New user" for the guide = deck empty and vault empty.
 A4 (R1.2) Header bubble trigger state comes from CaptureSessionService.runningFlow (already collected in MainScaffold). Reuse onTogglePip and startPip(); do not edit the service.
+
+
+Ideas backlog
+S1 Scroll Capture (assisted): the user scrolls, the app captures frames and stitches them; S2 auto-scroll (needs accessibility service and a Google Play policy review before any code).

@@ -103,4 +103,5 @@
     <string name="settings_default_tag">Default</string>
     <string name="settings_save">Save</string>
     <string name="settings_bubble_add_tile_label">Add Quick Settings Tile</string>
+    <string name="settings_debug_add_notification_label">Add sample notification (debug)</string>
 </resources>

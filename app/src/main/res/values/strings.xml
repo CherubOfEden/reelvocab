@@ -272,4 +272,21 @@
     <string name="info_movies_coming_soon">Planned: browse film and show pages with their saved lines and vocabulary.</string>
     <string name="info_backup_storage_coming_soon">Planned: back up and restore your deck, notes and captured media.</string>
     <string name="info_plan_ai_usage_coming_soon">Planned: show your plan and how much AI explanation you have used.</string>
+
+    <string name="notifications_title">Notifications</string>
+    <string name="notifications_mark_all_read">Mark all as read</string>
+    <string name="notifications_empty_title">No notifications</string>
+    <string name="notifications_empty_body">Updates about words due and your streak will appear here.</string>
+    <string name="notifications_empty_cta">Back to Home</string>
+    <string name="notifications_today">Today</string>
+    <string name="notifications_yesterday">Yesterday</string>
+    <string name="notifications_words_due_title">Words ready for review</string>
+    <plurals name="notifications_words_due_body">
+        <item quantity="one">%1$d word is due now.</item>
+        <item quantity="other">%1$d words are due now.</item>
+    </plurals>
+    <string name="notifications_streak_at_risk_title">Your streak is at risk</string>
+    <string name="notifications_streak_at_risk_body">Review one word today to keep your %1$d-day streak.</string>
+    <string name="notification_sample_title">Sample notification</string>
+    <string name="notification_sample_body">Saved from Diagnostics to test the notification center.</string>
 </resources>

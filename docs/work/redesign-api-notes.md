@@ -24,3 +24,6 @@
 - Verified against `material3-android-1.3.1-sources.jar` (`commonMain/androidx/compose/material3/NavigationDrawer.kt`) and compile-only probe `AppShellApiProbe.probeNavigationDrawerItem` (never called at runtime).
 - `@Composable fun NavigationDrawerItem(label: @Composable () -> Unit, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: (@Composable () -> Unit)? = null, badge: (@Composable () -> Unit)? = null, shape: Shape = NavigationDrawerTokens.ActiveIndicatorShape.value, colors: NavigationDrawerItemColors = NavigationDrawerItemDefaults.colors(), interactionSource: MutableInteractionSource? = null)`
 - `@Composable fun NavigationDrawerItemDefaults.colors(selectedContainerColor: Color = ..., unselectedContainerColor: Color = Color.Transparent, selectedIconColor: Color = ..., unselectedIconColor: Color = ..., selectedTextColor: Color = ..., unselectedTextColor: Color = ..., selectedBadgeColor: Color = selectedTextColor, unselectedBadgeColor: Color = unselectedTextColor): NavigationDrawerItemColors`
+
+## R1.4 — Notifications
+- No new external library APIs were added for R1.4. The notification center reuses existing Material3, Compose, Room, Hilt, Coroutines Flow and java.time APIs already verified in earlier slices; no new compile-only probe is required.

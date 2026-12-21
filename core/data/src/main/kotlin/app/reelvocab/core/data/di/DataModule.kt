@@ -10,10 +10,12 @@ import app.reelvocab.core.data.db.FeedItemDao
 import app.reelvocab.core.data.db.FilmDao
 import app.reelvocab.core.data.db.MIGRATION_1_2
 import app.reelvocab.core.data.db.MIGRATION_2_3
+import app.reelvocab.core.data.db.NotificationDao
 import app.reelvocab.core.data.db.MIGRATION_3_4
 import app.reelvocab.core.data.db.MIGRATION_4_5
 import app.reelvocab.core.data.db.MIGRATION_5_6
 import app.reelvocab.core.data.db.MIGRATION_6_7
+import app.reelvocab.core.data.db.MIGRATION_7_8
 import app.reelvocab.core.data.db.ReelDatabase
 import app.reelvocab.core.data.db.ReviewDao
 import app.reelvocab.core.data.db.SeenItemDao
@@ -52,7 +54,7 @@ object DataModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): ReelDatabase =
         Room.databaseBuilder(context, ReelDatabase::class.java, "reelvocab.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
             .build()
 
     @Provides
@@ -72,6 +74,9 @@ object DataModule {
 
     @Provides
     fun provideSeenItemDao(database: ReelDatabase): SeenItemDao = database.seenItemDao()
+
+    @Provides
+    fun provideNotificationDao(database: ReelDatabase): NotificationDao = database.notificationDao()
 }
 
 @Module

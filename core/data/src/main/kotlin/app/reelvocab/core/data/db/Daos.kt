@@ -92,3 +92,21 @@ interface ReviewDao {
     @Query("SELECT * FROM review_logs")
     suspend fun getAllLogs(): List<ReviewLogEntity>
 }
+
+@Dao
+interface NotificationDao {
+    @Query("SELECT * FROM notification_item ORDER BY created_at DESC, id DESC")
+    fun observeAll(): Flow<List<NotificationItemEntity>>
+
+    @Query("SELECT COUNT(*) FROM notification_item WHERE is_read = 0")
+    fun observeUnreadCount(): Flow<Int>
+
+    @Insert
+    suspend fun insert(item: NotificationItemEntity): Long
+
+    @Query("UPDATE notification_item SET is_read = 1 WHERE is_read = 0")
+    suspend fun markAllRead()
+
+    @Query("SELECT COUNT(*) FROM notification_item WHERE type = :type AND created_at >= :startMs AND created_at < :endMs")
+    suspend fun countTypeBetween(type: String, startMs: Long, endMs: Long): Int
+}

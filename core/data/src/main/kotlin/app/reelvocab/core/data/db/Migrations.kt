@@ -87,3 +87,26 @@ val MIGRATION_6_7 = object : Migration(6, 7) {
         )
     }
 }
+
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `notification_item` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`type` TEXT NOT NULL, " +
+                "`title` TEXT NOT NULL, " +
+                "`body` TEXT NOT NULL, " +
+                "`created_at` INTEGER NOT NULL, " +
+                "`is_read` INTEGER NOT NULL, " +
+                "`deep_link` TEXT)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_notification_item_created_at` " +
+                "ON `notification_item` (`created_at`)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_notification_item_is_read` " +
+                "ON `notification_item` (`is_read`)",
+        )
+    }
+}

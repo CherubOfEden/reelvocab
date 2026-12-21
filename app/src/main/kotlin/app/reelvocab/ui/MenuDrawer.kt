@@ -103,7 +103,7 @@ private fun MenuIcon(id: MenuItemId) {
     when (id) {
         MenuItemId.Overview -> DrawableMenuIcon(R.drawable.ic_menu_info, modifier)
         MenuItemId.Privacy -> DrawableMenuIcon(R.drawable.ic_menu_shield, modifier)
-        MenuItemId.Guide -> VectorMenuIcon(ReelIcons.BookOpenText, modifier)
+        MenuItemId.Guide -> DrawableMenuIcon(R.drawable.ic_menu_guide, modifier)
         MenuItemId.CaptureMethods -> VectorMenuIcon(ReelIcons.ScanText, modifier)
         MenuItemId.Transcription -> VectorMenuIcon(ReelIcons.AudioLines, modifier)
         MenuItemId.SmartListener -> VectorMenuIcon(ReelIcons.Mic, modifier)
