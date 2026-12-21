@@ -76,6 +76,8 @@ import app.reelvocab.core.designsystem.component.ReelRule
 import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.data.bubble.BubbleSettings
+import app.reelvocab.core.data.shell.MenuDestination
+import app.reelvocab.core.data.shell.MenuItemId
 import app.reelvocab.feature.capture.CapturePreferences
 import app.reelvocab.feature.capture.BubbleTileService
 import app.reelvocab.feature.capture.CaptureSessionService
@@ -121,8 +123,11 @@ import app.reelvocab.ui.DesignSystemGallery
 import app.reelvocab.ui.DesignSystemRoute
 import app.reelvocab.ui.DictionaryProbeRoute
 import app.reelvocab.ui.DictionaryProbeScreen
+import app.reelvocab.ui.InfoPageRoute
 import app.reelvocab.ui.LicensesRoute
 import app.reelvocab.ui.LicensesScreen
+import app.reelvocab.ui.MenuDrawerContent
+import app.reelvocab.ui.MenuInfoPage
 import kotlin.reflect.KClass
 import kotlin.reflect.typeOf
 import kotlinx.coroutines.delay
@@ -302,16 +307,19 @@ fun MainScaffold(
                 drawerContentColor = ReelTheme.colors.textPrimary,
                 drawerTonalElevation = 0.dp,
             ) {
-                Text(
-                    text = stringResource(R.string.app_name),
-                    style = ReelTheme.type.wordmark,
-                    color = ReelTheme.colors.textPrimary,
-                    modifier = Modifier.padding(
-                        horizontal = ReelTheme.spacing.l,
-                        vertical = ReelTheme.spacing.xl,
-                    ),
+                MenuDrawerContent(
+                    onItemClick = { item ->
+                        scope.launch { drawerState.close() }
+                        when (item.destination) {
+                            MenuDestination.InfoPage,
+                            MenuDestination.Guide,
+                            MenuDestination.Games -> navController.navigate(InfoPageRoute(item.id.name))
+                            MenuDestination.Notes ->
+                                navController.navigateTab(ReelTab.Notes, currentRoute)
+                            MenuDestination.Settings -> navController.navigate(SettingsRoute)
+                        }
+                    },
                 )
-                ReelRule()
             }
         },
     ) {
@@ -629,6 +637,16 @@ fun MainScaffold(
 
                 composable<LicensesRoute> {
                     LicensesScreen(onBack = { navController.popBackStack() })
+                }
+
+                composable<InfoPageRoute> { entry ->
+                    val route = entry.toRoute<InfoPageRoute>()
+                    val menuId = MenuItemId.entries.firstOrNull { it.name == route.page }
+                        ?: MenuItemId.Overview
+                    MenuInfoPage(
+                        menuId = menuId,
+                        onBack = { navController.popBackStack() },
+                    )
                 }
 
                 if (BuildConfig.DEBUG) {

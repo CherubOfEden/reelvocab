@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -79,35 +78,6 @@ fun OfflineChipCard(modifier: Modifier = Modifier) {
             .border(ReelTheme.spacing.hairline, colors.strokeSubtle, shape)
             .padding(horizontal = ReelTheme.spacing.s, vertical = ReelTheme.spacing.xs),
     )
-}
-
-@Composable
-fun GreetingCard(
-    reviewedToday: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val colors = ReelTheme.colors
-    HomeCard(modifier = modifier) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = stringResource(R.string.today_title),
-                style = ReelTheme.type.displayM,
-                color = colors.textPrimary,
-            )
-            if (reviewedToday) {
-                Icon(
-                    imageVector = ReelIcons.Check,
-                    contentDescription = stringResource(R.string.today_reviewed_today),
-                    tint = colors.success,
-                    modifier = Modifier.size(ReelTheme.spacing.l),
-                )
-            }
-        }
-    }
 }
 
 @Composable
@@ -235,21 +205,45 @@ fun DailyGoalCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = ReelTheme.colors
+    val effectiveGoal = goal.coerceAtLeast(1)
+    val reached = reviewedToday >= effectiveGoal
     HomeCard(modifier = modifier) {
-        Text(
-            text = "Today: $reviewedToday / $goal",
-            style = ReelTheme.type.sectionTitle,
-            color = colors.textPrimary,
-        )
-        Spacer(Modifier.height(ReelTheme.spacing.s))
-        LinearProgressIndicator(
-            progress = {
-                (reviewedToday.toFloat() / goal.coerceAtLeast(1)).coerceIn(0f, 1f)
-            },
-            modifier = Modifier.fillMaxWidth(),
-            color = colors.gold,
-            trackColor = colors.strokeSubtle,
-        )
+        if (reached) {
+            Text(
+                text = stringResource(R.string.today_goal_reached),
+                style = ReelTheme.type.sectionTitle,
+                color = colors.gold,
+            )
+        } else {
+            Text(
+                text = stringResource(
+                    R.string.today_goal_progress,
+                    reviewedToday,
+                    effectiveGoal,
+                ),
+                style = ReelTheme.type.sectionTitle,
+                color = colors.textPrimary,
+            )
+            Spacer(Modifier.height(ReelTheme.spacing.s))
+            val shape = RoundedCornerShape(ReelTheme.radius.chip)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(ReelTheme.spacing.xs)
+                    .clip(shape)
+                    .background(colors.strokeSubtle),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(
+                            (reviewedToday.toFloat() / effectiveGoal).coerceIn(0f, 1f),
+                        )
+                        .height(ReelTheme.spacing.xs)
+                        .clip(shape)
+                        .background(colors.gold),
+                )
+            }
+        }
     }
 }
 
@@ -707,14 +701,6 @@ enum class CinemaCardKind { Fact, Recommendation }
 @Composable
 private fun OfflineChipCardPreview() {
     ReelTheme { OfflineChipCard() }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun GreetingCardPreview() {
-    ReelTheme {
-        GreetingCard(reviewedToday = true)
-    }
 }
 
 @Preview(showBackground = true)

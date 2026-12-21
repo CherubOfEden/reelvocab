@@ -205,4 +205,71 @@
     <string name="reminder_due_channel_description">A separate reminder when spaced-repetition cards become due.</string>
     <string name="quick_alarm_format_12">12-hour</string>
     <string name="quick_alarm_format_24">24-hour</string>
+
+    <string name="menu_overview">Overview</string>
+    <string name="menu_privacy">Privacy</string>
+    <string name="menu_guide">Guide</string>
+    <string name="menu_capture_methods">Capture methods</string>
+    <string name="menu_transcription">Transcription</string>
+    <string name="menu_smart_listener">Smart Listener</string>
+    <string name="menu_movies">Movies</string>
+    <string name="menu_games">Games</string>
+    <string name="menu_notes">Notes</string>
+    <string name="menu_backup_storage">Backup and Storage</string>
+    <string name="menu_plan_ai_usage">Plan and AI usage</string>
+    <string name="menu_settings">Settings</string>
+    <string name="menu_help">Help</string>
+    <string name="menu_coming_soon">Coming soon</string>
+
+    <string name="info_overview_what_title">What ReelVocab does</string>
+    <string name="info_overview_what_body">ReelVocab helps you collect words and phrases from films and shows, then remember them with short reviews.</string>
+    <string name="info_overview_day_title">Your day on Home</string>
+    <string name="info_overview_day_body">Home shows words due now, your daily goal, a Word of the Day and a cinema fact. Start a review when words are due; when none are, you are caught up.</string>
+    <string name="info_overview_capture_title">Capturing on your phone</string>
+    <string name="info_overview_capture_body">Turn on the floating capture button, open a video, and tap the button to capture a frame, a line, a phrase or a word. You can also record a clip.</string>
+    <string name="info_overview_saved_title">Where things live</string>
+    <string name="info_overview_saved_body">Your deck holds saved words and reviews, the library keeps captured frames and clips, and notes stay beside your cards.</string>
+
+    <string name="info_privacy_local_title">Stored on your phone</string>
+    <string name="info_privacy_local_body">Your captures, deck, review history and notes are stored on this phone. There is no ReelVocab account and no analytics.</string>
+    <string name="info_privacy_ai_title">AI explanations</string>
+    <string name="info_privacy_ai_body">When you ask for an AI explanation or translation, the text you are looking up is sent through the ReelVocab proxy to AI providers and returned to the app.</string>
+    <string name="info_privacy_lookup_title">Dictionary lookups</string>
+    <string name="info_privacy_lookup_body">A dictionary lookup sends the searched word to the free dictionary API.</string>
+    <string name="info_privacy_audio_title">Audio and transcripts</string>
+    <string name="info_privacy_audio_body">Audio capture records a clip to your library. There is no audio transcription or smart listening feature in the app yet, and audio is not sent for AI explanations.</string>
+
+    <string name="info_capture_lookup_title">Lookup</string>
+    <string name="info_capture_lookup_body">Reads the frame on screen and lets you look up one word. Use it when you want the meaning of a single word you just saw or heard.</string>
+    <string name="info_capture_phrase_title">Phrase</string>
+    <string name="info_capture_phrase_body">Lets you select adjacent words and save them together as one phrase. Use it for idioms, phrasal verbs and short expressions.</string>
+    <string name="info_capture_lines_title">Lines</string>
+    <string name="info_capture_lines_body">Lets you pick one or more subtitle lines. Use it when the whole sentence matters.</string>
+    <string name="info_capture_words_title">Words</string>
+    <string name="info_capture_words_body">Shows the words in the frame so you can choose several quickly. Use it to collect vocabulary from a scene.</string>
+    <string name="info_capture_video_title">Record video</string>
+    <string name="info_capture_video_body">Records a screen clip with internal audio, microphone audio, or both. Use it when you want to keep a short moment and work with it later.</string>
+    <string name="info_capture_audio_title">Record audio</string>
+    <string name="info_capture_audio_body">Records sound only. Use it when you want the dialogue or a line without the picture.</string>
+
+    <string name="info_guide_getting_started_title">Getting started</string>
+    <string name="info_guide_getting_started_body">Open a video, tap the floating button, and capture a word.</string>
+    <string name="info_guide_controls_title">Around the app</string>
+    <string name="info_guide_controls_body">The menu button opens this drawer, the floating button turns capture on or off, the clock sets your reminder, and the bell shows notifications.</string>
+
+    <string name="info_help_capture_title">Capturing a word</string>
+    <string name="info_help_capture_body">Turn on the floating button, open a video, and tap the button. If the floating button does not appear, allow Display over other apps in Android settings.</string>
+    <string name="info_help_reviews_title">Reviews</string>
+    <string name="info_help_reviews_body">Words become due after their first review. Open Home and tap Start review when words are due.</string>
+    <string name="info_help_problems_title">If something goes wrong</string>
+    <string name="info_help_problems_body">Try closing and reopening the app. If a capture fails on a protected app, that app may block screen capture.</string>
+    <string name="info_help_data_title">Your data</string>
+    <string name="info_help_data_body">Your deck, notes and captures stay on this phone. Open Privacy in this menu to see what is sent online.</string>
+
+    <string name="info_games_coming_soon">Games are coming soon: riddles, sentence construction, general knowledge and idioms built from your deck.</string>
+    <string name="info_transcription_coming_soon">Planned: turn captured audio and video into text you can read and save words from.</string>
+    <string name="info_smart_listener_coming_soon">Planned: listen while you watch and suggest words worth keeping without tapping.</string>
+    <string name="info_movies_coming_soon">Planned: browse film and show pages with their saved lines and vocabulary.</string>
+    <string name="info_backup_storage_coming_soon">Planned: back up and restore your deck, notes and captured media.</string>
+    <string name="info_plan_ai_usage_coming_soon">Planned: show your plan and how much AI explanation you have used.</string>
 </resources>

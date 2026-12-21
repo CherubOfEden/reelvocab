@@ -28,7 +28,6 @@ import app.reelvocab.feature.today.home.CinemaCardUi
 import app.reelvocab.feature.today.home.DailyGoalCard
 import app.reelvocab.feature.today.home.DueWordsCard
 import app.reelvocab.feature.today.home.GamesMenuCard
-import app.reelvocab.feature.today.home.GreetingCard
 import app.reelvocab.feature.today.home.HomeHeader
 import app.reelvocab.feature.today.home.OfflineChipCard
 import app.reelvocab.feature.today.home.OnboardingCard
@@ -113,9 +112,6 @@ fun TodayScreen(
                 ) { card ->
                     when (card) {
                         HomeCard.OfflineChip -> OfflineChipCard()
-                        is HomeCard.Greeting -> GreetingCard(
-                            reviewedToday = card.reviewedToday,
-                        )
                         HomeCard.Onboarding -> OnboardingCard()
                         HomeCard.RestoreCard -> RestoreCard(onRestore = onOpenSettings)
                         is HomeCard.StreakAtRisk -> StreakAtRiskCard(streak = card.streak)

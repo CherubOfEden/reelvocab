@@ -64,7 +64,6 @@ class HomeFeedBuilderTest {
     @Test
     fun emptyDeck_withWordAndCinema_hasExpectedCards() {
         val cards = build(inputs(deckWordCount = 0, hasWordOfTheDay = true, hasCinemaContent = true))
-        assertTrue(cards.contains(HomeCard.Greeting(0, false)))
         assertTrue(cards.contains(HomeCard.Onboarding))
         assertTrue(cards.contains(HomeCard.WordOfTheDay))
         assertTrue(cards.contains(HomeCard.CinemaCard))
@@ -86,7 +85,7 @@ class HomeFeedBuilderTest {
     fun wordsExist_duePositive_hour10_streak2_hasDueAndGoalNoRisk() {
         val cards = build(inputs(deckWordCount = 5, dueCount = 3, currentHourLocal = 10, streak = 2, reviewedToday = 1))
         assertTrue(cards.contains(HomeCard.DueWords(3, 2)))
-        assertTrue(cards.any { it is HomeCard.DailyGoal })
+        assertTrue(cards.contains(HomeCard.DailyGoal(1, 4)))
         assertFalse(cards.any { it is HomeCard.StreakAtRisk })
     }
 
@@ -143,7 +142,34 @@ class HomeFeedBuilderTest {
     fun dueZero_reviewedFive_hasAllCaughtUpAndDailyGoal() {
         val cards = build(inputs(deckWordCount = 5, dueCount = 0, reviewedToday = 5))
         assertTrue(cards.any { it is HomeCard.AllCaughtUp })
-        assertTrue(cards.contains(HomeCard.DailyGoal(5, 10)))
+        assertTrue(cards.contains(HomeCard.DailyGoal(5, 5)))
+    }
+
+    @Test
+    fun effectiveDailyGoal_capsAtRemainingWork() {
+        assertEquals(4, effectiveDailyGoal(dailyGoal = 10, reviewedToday = 1, dueNow = 3))
+    }
+
+    @Test
+    fun effectiveDailyGoal_keepsDailyGoalWhenWorkIsHigher() {
+        assertEquals(10, effectiveDailyGoal(dailyGoal = 10, reviewedToday = 8, dueNow = 5))
+    }
+
+    @Test
+    fun effectiveDailyGoal_isNeverZero() {
+        assertEquals(1, effectiveDailyGoal(dailyGoal = 10, reviewedToday = 0, dueNow = 0))
+    }
+
+    @Test
+    fun dailyGoal_duePositive_reviewedZero_usesDueCountAsGoal() {
+        val cards = build(inputs(deckWordCount = 5, dueCount = 3, reviewedToday = 0))
+        assertTrue(cards.contains(HomeCard.DailyGoal(0, 3)))
+    }
+
+    @Test
+    fun dailyGoal_reviewedAboveDailyGoal_keepsDailyGoal() {
+        val cards = build(inputs(deckWordCount = 5, dueCount = 0, reviewedToday = 12, goal = 10))
+        assertTrue(cards.contains(HomeCard.DailyGoal(12, 10)))
     }
 
     @Test

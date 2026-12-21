@@ -4,6 +4,8 @@ import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
@@ -28,6 +30,17 @@ internal object AppShellApiProbe {
             content = {
                 Text("probe")
             },
+        )
+    }
+
+    @Composable
+    fun probeNavigationDrawerItem() {
+        NavigationDrawerItem(
+            label = { Text("probe") },
+            selected = false,
+            onClick = {},
+            icon = { Text("probe") },
+            colors = NavigationDrawerItemDefaults.colors(),
         )
     }
 

@@ -13,7 +13,6 @@ object HomeFeedBuilder {
         }
 
         if (inputs.deckWordCount == 0) {
-            cards += HomeCard.Greeting(streak = 0, reviewedToday = false)
             cards += HomeCard.Onboarding
             if (inputs.hasWordOfTheDay) cards += HomeCard.WordOfTheDay
             if (inputs.hasCinemaContent) cards += HomeCard.CinemaCard
@@ -24,8 +23,6 @@ object HomeFeedBuilder {
             return cards
         }
 
-        cards += HomeCard.Greeting(streak = inputs.streak, reviewedToday = inputs.reviewedToday > 0)
-
         val streakAtRisk = inputs.streak >= 3 &&
             inputs.reviewedToday <= 0 &&
             inputs.currentHourLocal >= 18
@@ -33,13 +30,14 @@ object HomeFeedBuilder {
             cards += HomeCard.StreakAtRisk(inputs.streak)
         }
 
+        val goal = effectiveDailyGoal(inputs.goal, inputs.reviewedToday, inputs.dueCount)
         if (inputs.dueCount > 0) {
             cards += HomeCard.DueWords(inputs.dueCount, inputs.dueNext24HoursCount)
-            cards += HomeCard.DailyGoal(inputs.reviewedToday, inputs.goal)
+            cards += HomeCard.DailyGoal(inputs.reviewedToday, goal)
         } else {
             cards += HomeCard.AllCaughtUp(inputs.nextDueAtMs, inputs.newToday)
             if (inputs.reviewedToday > 0) {
-                cards += HomeCard.DailyGoal(inputs.reviewedToday, inputs.goal)
+                cards += HomeCard.DailyGoal(inputs.reviewedToday, goal)
             }
         }
 

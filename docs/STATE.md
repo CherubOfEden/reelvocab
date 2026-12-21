@@ -60,9 +60,10 @@ Plan: docs/work/redesign-plan.md
 - [x] R0.3 one save pipeline
 - [x] R0.4 [APK] home UI bugs
 - [ ] R1.0 trace
-- [ ] R1.1 pure logic and tests
-- [ ] R1.2 [APK] fixed header
+- [x] R1.1 pure logic and tests — f4a6ef9
+- [x] R1.2 [APK] fixed header — 0b254c5
 - [ ] R1.3 [APK] menu drawer and info pages
+  - Owner review: Overview, Privacy and Capture methods info texts (info_overview_*, info_privacy_*, info_capture_* in app/src/main/res/values/strings.xml)
 - [ ] R1.4 [APK] notification center
 - [ ] R1.5 [APK] spotlight guide
 - [ ] R1.6 docs

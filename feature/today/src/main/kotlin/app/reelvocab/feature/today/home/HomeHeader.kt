@@ -97,7 +97,7 @@ fun HomeHeader(
                         .padding(horizontal = ReelTheme.spacing.xxs),
                 )
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.xxs),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     HeaderActionButton(
@@ -173,21 +173,26 @@ private fun HeaderActionButton(
     val colors = ReelTheme.colors
     IconButton(
         onClick = onClick,
-        modifier = modifier
-            .size(ReelTheme.spacing.minTouchTarget)
-            .clip(CircleShape)
-            .background(colors.elevated)
-            .border(
-                width = ReelTheme.spacing.hairline,
-                color = if (active) colors.gold else colors.strokeSubtle,
-                shape = CircleShape,
-            ),
+        modifier = modifier.size(ReelTheme.spacing.minTouchTarget),
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = if (active) colors.gold else colors.textSecondary,
-            modifier = Modifier.size(22.dp),
-        )
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(colors.elevated)
+                .border(
+                    width = ReelTheme.spacing.hairline,
+                    color = if (active) colors.gold else colors.strokeSubtle,
+                    shape = CircleShape,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = if (active) colors.gold else colors.textSecondary,
+                modifier = Modifier.size(22.dp),
+            )
+        }
     }
 }
