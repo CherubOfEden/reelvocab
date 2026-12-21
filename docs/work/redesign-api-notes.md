@@ -11,3 +11,11 @@
   - `DataStore<Preferences>.edit(transform: suspend (MutablePreferences) -> Unit)`
   - `stringPreferencesKey(name: String): Preferences.Key<String>`
   - `intPreferencesKey(name: String): Preferences.Key<Int>`
+
+## R1.2 — Material3 navigation drawer (Compose BOM 2024.12.01 / material3-android 1.3.1)
+- Verified against `material3-android-1.3.1-sources.jar` (`commonMain/androidx/compose/material3/NavigationDrawer.kt`) and compile-only probes in `app/src/main/kotlin/app/reelvocab/navigation/AppShellApiProbe.kt` (never called at runtime).
+- `enum class DrawerValue { Closed, Open }`
+- `@Composable fun rememberDrawerState(initialValue: DrawerValue, confirmStateChange: (DrawerValue) -> Boolean = { true }): DrawerState`
+- `DrawerState.isOpen: Boolean`; `suspend fun DrawerState.open()`; `suspend fun DrawerState.snapTo(targetValue: DrawerValue)`; `suspend fun DrawerState.close()`
+- `@Composable fun ModalNavigationDrawer(drawerContent: @Composable () -> Unit, modifier: Modifier = Modifier, drawerState: DrawerState = rememberDrawerState(DrawerValue.Closed), gesturesEnabled: Boolean = true, scrimColor: Color = DrawerDefaults.scrimColor, content: @Composable () -> Unit)`
+- `@Composable fun ModalDrawerSheet(drawerState: DrawerState, modifier: Modifier = Modifier, drawerShape: Shape = DrawerDefaults.shape, drawerContainerColor: Color = DrawerDefaults.modalContainerColor, drawerContentColor: Color = contentColorFor(drawerContainerColor), drawerTonalElevation: Dp = DrawerDefaults.ModalDrawerElevation, windowInsets: WindowInsets = DrawerDefaults.windowInsets, content: @Composable ColumnScope.() -> Unit)`

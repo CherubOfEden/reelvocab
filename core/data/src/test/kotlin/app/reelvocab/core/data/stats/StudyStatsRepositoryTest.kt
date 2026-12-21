@@ -30,6 +30,7 @@ class StudyStatsRepositoryTest {
     private class FakeReviewDao(
         private val logs: List<ReviewLogEntity>,
         private val dueCountVal: Int,
+        private val nextDueAtVal: Long? = null,
     ) : ReviewDao {
         override suspend fun due(now: Long, limit: Int) = emptyList<ReviewEntity>()
         override fun observeDueCount(now: Long) = flowOf(dueCountVal)
@@ -40,6 +41,7 @@ class StudyStatsRepositoryTest {
         override suspend fun history(cardId: Long, limit: Int) = logs
         override fun observeAllLogs() = flowOf(logs)
         override suspend fun dueCount(now: Long) = dueCountVal
+        override suspend fun nextDueAt(now: Long) = nextDueAtVal
         override suspend fun dueAll(now: Long) = emptyList<ReviewEntity>()
         override suspend fun getAllLogs() = logs
     }
@@ -56,6 +58,7 @@ class StudyStatsRepositoryTest {
         val repo = StudyStatsRepository(FakeCardDao(emptyList()), FakeReviewDao(emptyList(), 0), clock)
         val stats = repo.currentStats()
         assertEquals(0, stats.dueCount)
+        assertNull(stats.nextDueAtMs)
         assertEquals(0, stats.totalWords)
         assertEquals(0, stats.newToday)
         assertEquals(0, stats.reviewedToday)
@@ -63,6 +66,36 @@ class StudyStatsRepositoryTest {
         assertEquals(0, stats.longest)
         assertEquals(0.0f, stats.goalProgress)
         assertNull(stats.lastReviewAtMs)
+    }
+
+    @Test
+    fun `future next due is returned when nothing is due`() = runBlocking {
+        val clock = FakeClock(Instant.parse("2026-12-02T10:00:00Z"), ZoneId.systemDefault())
+        val now = clock.millis()
+        val nextDueAt = Instant.parse("2026-12-03T08:00:00Z").toEpochMilli()
+        val card = CardEntity(
+            id = 1L,
+            wordId = null,
+            headword = "word1",
+            ipa = null,
+            meaning = "meaning",
+            example = null,
+            wordClass = null,
+            contextLine = null,
+            filmId = null,
+            sourceTitle = null,
+            sourceTimestampMs = null,
+            hasAudio = false,
+            createdAtEpochMs = now
+        )
+        val repo = StudyStatsRepository(
+            FakeCardDao(listOf(card)),
+            FakeReviewDao(emptyList(), 0, nextDueAt),
+            clock,
+        )
+        val stats = repo.currentStats()
+        assertEquals(0, stats.dueCount)
+        assertEquals(nextDueAt, stats.nextDueAtMs ?: -1L)
     }
 
     @Test

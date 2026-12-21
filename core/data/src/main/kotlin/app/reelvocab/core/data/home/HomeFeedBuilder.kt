@@ -17,7 +17,7 @@ object HomeFeedBuilder {
             cards += HomeCard.Onboarding
             if (inputs.hasWordOfTheDay) cards += HomeCard.WordOfTheDay
             if (inputs.hasCinemaContent) cards += HomeCard.CinemaCard
-            cards += HomeCard.RestoreCard
+            if (BACKUP_AVAILABLE) cards += HomeCard.RestoreCard
             inputs.announcementText?.let { cards += HomeCard.Announcement(it) }
             if (reminderPromptEligible(inputs)) cards += HomeCard.ReminderPrompt
             cards += HomeCard.GamesMenu
@@ -37,7 +37,7 @@ object HomeFeedBuilder {
             cards += HomeCard.DueWords(inputs.dueCount, inputs.dueNext24HoursCount)
             cards += HomeCard.DailyGoal(inputs.reviewedToday, inputs.goal)
         } else {
-            cards += HomeCard.AllCaughtUp(inputs.nextDueAtMs)
+            cards += HomeCard.AllCaughtUp(inputs.nextDueAtMs, inputs.newToday)
             if (inputs.reviewedToday > 0) {
                 cards += HomeCard.DailyGoal(inputs.reviewedToday, inputs.goal)
             }
@@ -48,7 +48,7 @@ object HomeFeedBuilder {
         if (inputs.recentCapturesCount > 0) cards += HomeCard.RecentCaptures(inputs.recentCapturesCount)
 
         if (reminderPromptEligible(inputs)) cards += HomeCard.ReminderPrompt
-        if (backupNudgeEligible(inputs)) cards += HomeCard.BackupNudge
+        if (BACKUP_AVAILABLE && backupNudgeEligible(inputs)) cards += HomeCard.BackupNudge
         inputs.announcementText?.let { cards += HomeCard.Announcement(it) }
 
         cards += HomeCard.GamesMenu

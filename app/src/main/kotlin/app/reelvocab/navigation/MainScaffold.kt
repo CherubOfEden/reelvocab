@@ -24,11 +24,12 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -37,6 +38,7 @@ import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -46,6 +48,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -123,6 +126,7 @@ import app.reelvocab.ui.LicensesScreen
 import kotlin.reflect.KClass
 import kotlin.reflect.typeOf
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -169,6 +173,8 @@ fun MainScaffold(
 ) {
     val navController = rememberNavController()
     val context = LocalContext.current
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
     var showAlarmPicker by remember { mutableStateOf(false) }
     var wordMode by remember { mutableStateOf(CapturePreferences.wordCaptureMode(context)) }
     var cropOverlayEnabled by remember {
@@ -285,349 +291,353 @@ fun MainScaffold(
         }
     }
 
-    Scaffold(
+    ModalNavigationDrawer(
         modifier = modifier.fillMaxSize(),
-        containerColor = ReelTheme.colors.base,
-        contentWindowInsets = if (immersivePlayer) {
-            WindowInsets(0, 0, 0, 0)
-        } else {
-            ScaffoldDefaults.contentWindowInsets
-        },
-        bottomBar = {
-            Column {
-                if (showMiniPlayer) {
-                    MediaMiniPlayer(
-                        controller = playbackController,
-                        onOpen = { route -> navController.navigate(route) },
-                    )
-                }
-                if (showBottomBar) {
-                    ReelBottomBar(
-                        selectedTab = selectedTab,
-                        onSelect = { tab -> navController.navigateTab(tab, currentRoute) },
-                    )
-                }
-            }
-        },
-        floatingActionButton = {
-            if (showBottomBar && selectedTab == ReelTab.Home) {
-                FloatingActionButton(
-                    onClick = {
-                        if (pipActive) {
-                            CaptureSessionService.requestCapture(context)
-                        } else {
-                            startPip()
-                        }
-                    },
-                    containerColor = ReelTheme.colors.accent,
-                    contentColor = ReelTheme.colors.onAccent,
-                    shape = CircleShape,
-                ) {
-                    Icon(
-                        imageVector = ReelIcons.ScanText,
-                        contentDescription = stringResource(R.string.capture_fab),
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-            }
-        },
-    ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = TodayRoute,
-            modifier = Modifier.padding(innerPadding),
-            enterTransition = { navEnter },
-            exitTransition = { navExit },
-            popEnterTransition = { navPopEnter },
-            popExitTransition = { navPopExit },
-        ) {
-            composable<TodayRoute> {
-                val todayViewModel: TodayViewModel = hiltViewModel()
-                val todayState by todayViewModel.state.collectAsStateWithLifecycle()
-                LaunchedEffect(Unit) {
-                    todayViewModel.refresh()
-                }
-                TodayScreen(
-                    state = todayState,
-                    pipActive = pipActive,
-                    onTogglePip = {
-                        if (pipActive) {
-                            CaptureSessionService.stop(context)
-                        } else {
-                            startPip()
-                        }
-                    },
-                    onOpenAlarm = { showAlarmPicker = true },
-                    onOpenSettings = { navController.navigate(SettingsRoute) },
-                    onOpenDeck = { navController.navigateTab(ReelTab.Deck, currentRoute) },
-                    onStartReview = { navController.navigate(ReviewRoute) },
-                    onExploreWord = { navController.navigate(DictionaryRoute) },
+        drawerState = drawerState,
+        gesturesEnabled = showBottomBar && selectedTab == ReelTab.Home,
+        drawerContent = {
+            ModalDrawerSheet(
+                drawerState = drawerState,
+                drawerContainerColor = ReelTheme.colors.surface,
+                drawerContentColor = ReelTheme.colors.textPrimary,
+                drawerTonalElevation = 0.dp,
+            ) {
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = ReelTheme.type.wordmark,
+                    color = ReelTheme.colors.textPrimary,
+                    modifier = Modifier.padding(
+                        horizontal = ReelTheme.spacing.l,
+                        vertical = ReelTheme.spacing.xl,
+                    ),
                 )
+                ReelRule()
             }
-
-            composable<ReviewRoute> {
-                ReviewScreen(onBack = { navController.popBackStack() })
-            }
-
-            composable<DeckRoute> { entry ->
-                val route = entry.toRoute<DeckRoute>()
-                DeckScreen(
-                    initialFilter = route.filter,
-                    onOpenLibrary = { navController.navigateTab(ReelTab.Library, currentRoute) },
-                )
-            }
-
-            composable<DictionaryRoute> {
-                DictionaryScreen()
-            }
-
-            composable<LibraryRoute> {
-                LibraryScreen(
-                    onOpenDeck = { navController.navigateTab(ReelTab.Deck, currentRoute) },
-                    onEdit = { uri, title, kind ->
-                        navController.navigate(
-                            EditorRoute(uri = uri, title = title, kind = kind),
+        },
+    ) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = ReelTheme.colors.base,
+            contentWindowInsets = if (immersivePlayer) {
+                WindowInsets(0, 0, 0, 0)
+            } else {
+                ScaffoldDefaults.contentWindowInsets
+            },
+            bottomBar = {
+                Column {
+                    if (showMiniPlayer) {
+                        MediaMiniPlayer(
+                            controller = playbackController,
+                            onOpen = { route -> navController.navigate(route) },
                         )
-                    },
-                    onPlayMedia = { playerRoute -> navController.navigate(playerRoute) },
-                    nowPlayingUri = nowPlayingUri,
-                )
-            }
-
-            composable<EditorRoute> { entry ->
-                val route = entry.toRoute<EditorRoute>()
-                MediaEditorScreen(
-                    route = route,
-                    onBack = { navController.popBackStack() },
-                    onSaved = { navController.popBackStack() },
-                )
-            }
-
-            /*
-            composable<Editor2Route> { entry ->
-                val route = entry.toRoute<Editor2Route>()
-                Editor2Screen(
-                    onBack = { navController.popBackStack() },
-                    uri = route.uri,
-                    contentW = route.width,
-                    contentH = route.height,
-                )
-            }
-            */
-
-            composable<NotesRoute> {
-                NotesScreen()
-            }
-
-            composable<MediaRoute> {
-                MediaScreen(
-                    onPlay = { playerRoute -> navController.navigate(playerRoute) },
-                    onEdit = { uri, title, kind ->
-                        navController.navigate(
-                            EditorRoute(uri = uri, title = title, kind = kind),
-                        )
-                    },
-                    nowPlayingUri = nowPlayingUri,
-                )
-            }
-
-            composable<PlayerRoute>(
-                typeMap = mapOf(typeOf<List<PlayerTrack>>() to PlayerTrackListNavType),
-            ) { entry ->
-                val route = entry.toRoute<PlayerRoute>()
-                PlayerScreen(
-                    route = route,
-                    onBack = { navController.popBackStack() },
-                )
-            }
-
-            composable<SettingsRoute> {
-                val cloudViewModel: CloudSettingsViewModel = hiltViewModel()
-                val cloudState by cloudViewModel.state.collectAsStateWithLifecycle()
-                var reminderEnabled by remember {
-                    mutableStateOf(ReminderPrefs.isEnabled(context))
-                }
-                var reminderHour by remember {
-                    mutableIntStateOf(ReminderPrefs.hour(context))
-                }
-                var reminderMinute by remember {
-                    mutableIntStateOf(ReminderPrefs.minute(context))
-                }
-                var reminderIs24Hour by remember {
-                    mutableStateOf(ReminderPrefs.is24Hour(context))
-                }
-                var fullScreenAlarm by remember {
-                    mutableStateOf(ReminderPrefs.fullScreen(context))
-                }
-                var fullScreenAvailable by remember {
-                    mutableStateOf(FullScreenAlarms.isAllowed(context))
-                }
-                val lifecycleOwner = LocalLifecycleOwner.current
-                DisposableEffect(lifecycleOwner) {
-                    val observer = LifecycleEventObserver { _, event ->
-                        if (event == Lifecycle.Event.ON_RESUME) {
-                            fullScreenAvailable = FullScreenAlarms.isAllowed(context)
-                        }
                     }
-                    lifecycleOwner.lifecycle.addObserver(observer)
-                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                    if (showBottomBar) {
+                        ReelBottomBar(
+                            selectedTab = selectedTab,
+                            onSelect = { tab -> navController.navigateTab(tab, currentRoute) },
+                        )
+                    }
                 }
-                val notificationPermission = rememberLauncherForActivityResult(
-                    ActivityResultContracts.RequestPermission(),
-                ) { }
-                SettingsScreen(
-                    onOpenLicenses = { navController.navigate(LicensesRoute) },
-                    onOpenDesignSystem = if (BuildConfig.DEBUG) {
-                        { navController.navigate(DesignSystemRoute) }
-                    } else {
-                        null
-                    },
-                    onOpenDictionaryProbe = if (BuildConfig.DEBUG) {
-                        { navController.navigate(DictionaryProbeRoute) }
-                    } else {
-                        null
-                    },
-                    onOpenDiag = if (BuildConfig.DEBUG) {
-                        { navController.navigate(DiagRoute) }
-                    } else {
-                        null
-                    },
-                    onOpenDebugStats = if (BuildConfig.DEBUG) {
-                        { navController.navigate(DebugStatsRoute) }
-                    } else {
-                        null
-                    },
-                    onEnableFloatingCapture = startPip,
-                    wordMode = wordMode.toSettingsMode(),
-                    onWordModeChange = { mode ->
-                        val captureMode = mode.toCaptureMode()
-                        CapturePreferences.setWordCaptureMode(context, captureMode)
-                        wordMode = captureMode
-                    },
-                    cropOverlayEnabled = cropOverlayEnabled,
-                    onToggleCropOverlay = {
-                        val enabled = !cropOverlayEnabled
-                        CapturePreferences.setShowCropOverlay(context, enabled)
-                        cropOverlayEnabled = enabled
-                    },
-                    cropStyle = cropStyle,
-                    onCropStyleChange = { style ->
-                        CapturePreferences.setCropStyle(context, style)
-                        cropStyle = style
-                    },
-                    cropMaskEnabled = cropMaskEnabled,
-                    onToggleCropMask = {
-                        val enabled = !cropMaskEnabled
-                        CapturePreferences.setCropMaskEnabled(context, enabled)
-                        cropMaskEnabled = enabled
-                    },
-                    overlayAvailable = Settings.canDrawOverlays(context),
-                    onOpenOverlaySettings = {
-                        runCatching {
-                            context.startActivity(
-                                Intent(
-                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                    Uri.parse("package:${context.packageName}"),
-                                ),
+            },
+        ) { innerPadding ->
+            NavHost(
+                navController = navController,
+                startDestination = TodayRoute,
+                modifier = Modifier.padding(innerPadding),
+                enterTransition = { navEnter },
+                exitTransition = { navExit },
+                popEnterTransition = { navPopEnter },
+                popExitTransition = { navPopExit },
+            ) {
+                composable<TodayRoute> {
+                    val todayViewModel: TodayViewModel = hiltViewModel()
+                    val todayState by todayViewModel.state.collectAsStateWithLifecycle()
+                    LaunchedEffect(Unit) {
+                        todayViewModel.refresh()
+                    }
+                    TodayScreen(
+                        state = todayState,
+                        pipActive = pipActive,
+                        onTogglePip = {
+                            if (pipActive) {
+                                CaptureSessionService.stop(context)
+                            } else {
+                                startPip()
+                            }
+                        },
+                        onOpenAlarm = { showAlarmPicker = true },
+                        onOpenSettings = { navController.navigate(SettingsRoute) },
+                        onOpenDeck = { navController.navigateTab(ReelTab.Deck, currentRoute) },
+                        onStartReview = { navController.navigate(ReviewRoute) },
+                        onOpenMenu = { scope.launch { drawerState.open() } },
+                        onExploreWord = { navController.navigate(DictionaryRoute) },
+                    )
+                }
+
+                composable<ReviewRoute> {
+                    ReviewScreen(onBack = { navController.popBackStack() })
+                }
+
+                composable<DeckRoute> { entry ->
+                    val route = entry.toRoute<DeckRoute>()
+                    DeckScreen(
+                        initialFilter = route.filter,
+                        onOpenLibrary = { navController.navigateTab(ReelTab.Library, currentRoute) },
+                    )
+                }
+
+                composable<DictionaryRoute> {
+                    DictionaryScreen()
+                }
+
+                composable<LibraryRoute> {
+                    LibraryScreen(
+                        onOpenDeck = { navController.navigateTab(ReelTab.Deck, currentRoute) },
+                        onEdit = { uri, title, kind ->
+                            navController.navigate(
+                                EditorRoute(uri = uri, title = title, kind = kind),
                             )
+                        },
+                        onPlayMedia = { playerRoute -> navController.navigate(playerRoute) },
+                        nowPlayingUri = nowPlayingUri,
+                    )
+                }
+
+                composable<EditorRoute> { entry ->
+                    val route = entry.toRoute<EditorRoute>()
+                    MediaEditorScreen(
+                        route = route,
+                        onBack = { navController.popBackStack() },
+                        onSaved = { navController.popBackStack() },
+                    )
+                }
+
+                /*
+                composable<Editor2Route> { entry ->
+                    val route = entry.toRoute<Editor2Route>()
+                    Editor2Screen(
+                        onBack = { navController.popBackStack() },
+                        uri = route.uri,
+                        contentW = route.width,
+                        contentH = route.height,
+                    )
+                }
+                */
+
+                composable<NotesRoute> {
+                    NotesScreen()
+                }
+
+                composable<MediaRoute> {
+                    MediaScreen(
+                        onPlay = { playerRoute -> navController.navigate(playerRoute) },
+                        onEdit = { uri, title, kind ->
+                            navController.navigate(
+                                EditorRoute(uri = uri, title = title, kind = kind),
+                            )
+                        },
+                        nowPlayingUri = nowPlayingUri,
+                    )
+                }
+
+                composable<PlayerRoute>(
+                    typeMap = mapOf(typeOf<List<PlayerTrack>>() to PlayerTrackListNavType),
+                ) { entry ->
+                    val route = entry.toRoute<PlayerRoute>()
+                    PlayerScreen(
+                        route = route,
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+
+                composable<SettingsRoute> {
+                    val cloudViewModel: CloudSettingsViewModel = hiltViewModel()
+                    val cloudState by cloudViewModel.state.collectAsStateWithLifecycle()
+                    var reminderEnabled by remember {
+                        mutableStateOf(ReminderPrefs.isEnabled(context))
+                    }
+                    var reminderHour by remember {
+                        mutableIntStateOf(ReminderPrefs.hour(context))
+                    }
+                    var reminderMinute by remember {
+                        mutableIntStateOf(ReminderPrefs.minute(context))
+                    }
+                    var reminderIs24Hour by remember {
+                        mutableStateOf(ReminderPrefs.is24Hour(context))
+                    }
+                    var fullScreenAlarm by remember {
+                        mutableStateOf(ReminderPrefs.fullScreen(context))
+                    }
+                    var fullScreenAvailable by remember {
+                        mutableStateOf(FullScreenAlarms.isAllowed(context))
+                    }
+                    val lifecycleOwner = LocalLifecycleOwner.current
+                    DisposableEffect(lifecycleOwner) {
+                        val observer = LifecycleEventObserver { _, event ->
+                            if (event == Lifecycle.Event.ON_RESUME) {
+                                fullScreenAvailable = FullScreenAlarms.isAllowed(context)
+                            }
                         }
-                    },
-                    themeMode = themeMode,
-                    onThemeModeChange = onThemeModeChange,
-                    reminderEnabled = reminderEnabled,
-                    reminderHour = reminderHour,
-                    reminderMinute = reminderMinute,
-                    reminderIs24Hour = reminderIs24Hour,
-                    onToggleReminder = {
-                        val enabled = !reminderEnabled
-                        ReminderPrefs.setEnabled(context, enabled)
-                        if (enabled) {
-                            if (
-                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                ContextCompat.checkSelfPermission(
-                                    context,
-                                    Manifest.permission.POST_NOTIFICATIONS,
-                                ) != PackageManager.PERMISSION_GRANTED
-                            ) {
-                                notificationPermission.launch(
-                                    Manifest.permission.POST_NOTIFICATIONS,
+                        lifecycleOwner.lifecycle.addObserver(observer)
+                        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                    }
+                    val notificationPermission = rememberLauncherForActivityResult(
+                        ActivityResultContracts.RequestPermission(),
+                    ) { }
+                    SettingsScreen(
+                        onOpenLicenses = { navController.navigate(LicensesRoute) },
+                        onOpenDesignSystem = if (BuildConfig.DEBUG) {
+                            { navController.navigate(DesignSystemRoute) }
+                        } else {
+                            null
+                        },
+                        onOpenDictionaryProbe = if (BuildConfig.DEBUG) {
+                            { navController.navigate(DictionaryProbeRoute) }
+                        } else {
+                            null
+                        },
+                        onOpenDiag = if (BuildConfig.DEBUG) {
+                            { navController.navigate(DiagRoute) }
+                        } else {
+                            null
+                        },
+                        onOpenDebugStats = if (BuildConfig.DEBUG) {
+                            { navController.navigate(DebugStatsRoute) }
+                        } else {
+                            null
+                        },
+                        onEnableFloatingCapture = startPip,
+                        wordMode = wordMode.toSettingsMode(),
+                        onWordModeChange = { mode ->
+                            val captureMode = mode.toCaptureMode()
+                            CapturePreferences.setWordCaptureMode(context, captureMode)
+                            wordMode = captureMode
+                        },
+                        cropOverlayEnabled = cropOverlayEnabled,
+                        onToggleCropOverlay = {
+                            val enabled = !cropOverlayEnabled
+                            CapturePreferences.setShowCropOverlay(context, enabled)
+                            cropOverlayEnabled = enabled
+                        },
+                        cropStyle = cropStyle,
+                        onCropStyleChange = { style ->
+                            CapturePreferences.setCropStyle(context, style)
+                            cropStyle = style
+                        },
+                        cropMaskEnabled = cropMaskEnabled,
+                        onToggleCropMask = {
+                            val enabled = !cropMaskEnabled
+                            CapturePreferences.setCropMaskEnabled(context, enabled)
+                            cropMaskEnabled = enabled
+                        },
+                        overlayAvailable = Settings.canDrawOverlays(context),
+                        onOpenOverlaySettings = {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(
+                                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                        Uri.parse("package:${context.packageName}"),
+                                    ),
                                 )
                             }
-                            ReminderScheduler.schedule(context)
-                        } else {
-                            ReminderScheduler.cancel(context)
-                        }
-                        reminderEnabled = enabled
-                    },
-                    onReminderTimeChange = { hour, minute, is24Hour ->
-                        ReminderPrefs.setTime(context, hour, minute)
-                        ReminderPrefs.setTimeFormat(
-                            context,
-                            if (is24Hour) {
-                                ReminderTimeFormat.TwentyFourHour
+                        },
+                        themeMode = themeMode,
+                        onThemeModeChange = onThemeModeChange,
+                        reminderEnabled = reminderEnabled,
+                        reminderHour = reminderHour,
+                        reminderMinute = reminderMinute,
+                        reminderIs24Hour = reminderIs24Hour,
+                        onToggleReminder = {
+                            val enabled = !reminderEnabled
+                            ReminderPrefs.setEnabled(context, enabled)
+                            if (enabled) {
+                                if (
+                                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                    ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.POST_NOTIFICATIONS,
+                                    ) != PackageManager.PERMISSION_GRANTED
+                                ) {
+                                    notificationPermission.launch(
+                                        Manifest.permission.POST_NOTIFICATIONS,
+                                    )
+                                }
+                                ReminderScheduler.schedule(context)
                             } else {
-                                ReminderTimeFormat.TwelveHour
-                            },
-                        )
-                        reminderHour = hour
-                        reminderMinute = minute
-                        reminderIs24Hour = is24Hour
-                        if (reminderEnabled) {
-                            ReminderScheduler.schedule(context)
-                        }
-                    },
-                    fullScreenAlarm = fullScreenAlarm,
-                    fullScreenAlarmAvailable = fullScreenAvailable,
-                    onToggleFullScreenAlarm = {
-                        val enabled = !fullScreenAlarm
-                        ReminderPrefs.setFullScreen(context, enabled)
-                        fullScreenAlarm = enabled
-                        fullScreenAvailable = FullScreenAlarms.isAllowed(context)
-                    },
-                    onOpenFullScreenAlarmSettings = {
-                        FullScreenAlarms.settingsIntent(context)?.let { intent ->
-                            runCatching { context.startActivity(intent) }
-                        }
-                    },
-                    appVersion = BuildConfig.VERSION_NAME,
-                    appVersionConfig = BuildConfig.VERSION_CONFIG,
-                    cloud = CloudSettingsUi(enabled = cloudState.enabled),
-                    onCloudChange = { ui ->
-                        cloudViewModel.save(CloudSettingsState(enabled = ui.enabled))
-                    },
-                    bubbleSettings = bubbleSettings,
-                    onBubbleSettingsChange = { settings ->
-                        CapturePreferences.setBubbleSettings(context, settings)
-                        bubbleSettings = settings
-                    },
-                    onRequestAddTile = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        { BubbleTileService.requestAddTile(context) }
-                    } else {
-                        null
-                    },
-                )
-            }
-
-            composable<DiagRoute> {
-                DiagScreen(onBack = { navController.popBackStack() })
-            }
-
-            if (BuildConfig.DEBUG) {
-                composable<DebugStatsRoute> {
-                    DebugStatsScreen()
+                                ReminderScheduler.cancel(context)
+                            }
+                            reminderEnabled = enabled
+                        },
+                        onReminderTimeChange = { hour, minute, is24Hour ->
+                            ReminderPrefs.setTime(context, hour, minute)
+                            ReminderPrefs.setTimeFormat(
+                                context,
+                                if (is24Hour) {
+                                    ReminderTimeFormat.TwentyFourHour
+                                } else {
+                                    ReminderTimeFormat.TwelveHour
+                                },
+                            )
+                            reminderHour = hour
+                            reminderMinute = minute
+                            reminderIs24Hour = is24Hour
+                            if (reminderEnabled) {
+                                ReminderScheduler.schedule(context)
+                            }
+                        },
+                        fullScreenAlarm = fullScreenAlarm,
+                        fullScreenAlarmAvailable = fullScreenAvailable,
+                        onToggleFullScreenAlarm = {
+                            val enabled = !fullScreenAlarm
+                            ReminderPrefs.setFullScreen(context, enabled)
+                            fullScreenAlarm = enabled
+                            fullScreenAvailable = FullScreenAlarms.isAllowed(context)
+                        },
+                        onOpenFullScreenAlarmSettings = {
+                            FullScreenAlarms.settingsIntent(context)?.let { intent ->
+                                runCatching { context.startActivity(intent) }
+                            }
+                        },
+                        appVersion = BuildConfig.VERSION_NAME,
+                        appVersionConfig = BuildConfig.VERSION_CONFIG,
+                        cloud = CloudSettingsUi(enabled = cloudState.enabled),
+                        onCloudChange = { ui ->
+                            cloudViewModel.save(CloudSettingsState(enabled = ui.enabled))
+                        },
+                        bubbleSettings = bubbleSettings,
+                        onBubbleSettingsChange = { settings ->
+                            CapturePreferences.setBubbleSettings(context, settings)
+                            bubbleSettings = settings
+                        },
+                        onRequestAddTile = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            { BubbleTileService.requestAddTile(context) }
+                        } else {
+                            null
+                        },
+                    )
                 }
-            }
 
-            composable<LicensesRoute> {
-                LicensesScreen(onBack = { navController.popBackStack() })
-            }
-
-            if (BuildConfig.DEBUG) {
-                composable<DesignSystemRoute> {
-                    DesignSystemGallery(onBack = { navController.popBackStack() })
+                composable<DiagRoute> {
+                    DiagScreen(onBack = { navController.popBackStack() })
                 }
-                composable<DictionaryProbeRoute> {
-                    DictionaryProbeScreen(onBack = { navController.popBackStack() })
+
+                if (BuildConfig.DEBUG) {
+                    composable<DebugStatsRoute> {
+                        DebugStatsScreen()
+                    }
+                }
+
+                composable<LicensesRoute> {
+                    LicensesScreen(onBack = { navController.popBackStack() })
+                }
+
+                if (BuildConfig.DEBUG) {
+                    composable<DesignSystemRoute> {
+                        DesignSystemGallery(onBack = { navController.popBackStack() })
+                    }
+                    composable<DictionaryProbeRoute> {
+                        DictionaryProbeScreen(onBack = { navController.popBackStack() })
+                    }
                 }
             }
         }

@@ -83,6 +83,9 @@ interface ReviewDao {
     @Query("SELECT COUNT(*) FROM reviews WHERE due_at <= :now")
     suspend fun dueCount(now: Long): Int
 
+    @Query("SELECT MIN(due_at) FROM reviews WHERE due_at > :now")
+    suspend fun nextDueAt(now: Long): Long?
+
     @Query("SELECT * FROM reviews WHERE due_at <= :now")
     suspend fun dueAll(now: Long): List<ReviewEntity>
 
