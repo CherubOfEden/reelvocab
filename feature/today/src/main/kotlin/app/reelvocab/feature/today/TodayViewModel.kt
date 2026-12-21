@@ -2,6 +2,7 @@ package app.reelvocab.feature.today
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.reelvocab.core.data.cards.SaveToDeck
 import app.reelvocab.core.data.feed.DefaultFeedLoader
 import app.reelvocab.core.data.feed.FeedRefresher
 import app.reelvocab.core.data.feed.FeedRepository
@@ -69,6 +70,7 @@ class TodayViewModel @Inject constructor(
     private val dictionaryRepository: DictionaryRepository,
     private val seenRepository: SeenRepository,
     private val homeMemoryStore: HomeMemoryStore,
+    private val saveToDeck: SaveToDeck,
     private val clock: Clock,
 ) : ViewModel() {
 
@@ -141,7 +143,7 @@ class TodayViewModel @Inject constructor(
         val word = _state.value.wordOfTheDay ?: return
         if (word.isSaved) return
         viewModelScope.launch {
-            cards.addCard(NewCard(headword = word.word, meaning = word.definition ?: ""))
+            saveToDeck(word.toNewCard())
             _state.update { it.copy(wordOfTheDay = it.wordOfTheDay?.copy(isSaved = true)) }
         }
     }
@@ -278,15 +280,23 @@ class TodayViewModel @Inject constructor(
             seenRepository.markSeen(wordId, SeenTypes.WORD_OF_DAY, nowMs)
             homeMemoryStore.saveWordOfDay(studyDay, wordId)
         }
-        val chosenSense = WotdQuality.pickSense(
-            localDictionarySource.sensesFor(picked.word),
-        ) ?: return null
+        val senses = localDictionarySource.sensesFor(picked.word)
+        val chosenSense = WotdQuality.pickSense(senses) ?: return null
+        val allowedSenses = senses.filterNot { WotdQuality.isBlockedSense(it.definition) }
+        val example = chosenSense.example
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: allowedSenses.firstNotNullOfOrNull { sense ->
+                sense.example?.trim()?.takeIf { it.isNotEmpty() }
+            }
         return WordOfDayUi(
             word = picked.word,
             level = difficultyToLevel(picked.difficulty),
             ipa = picked.ipa,
             definition = chosenSense.definition,
             isSaved = picked.word.lowercase() in deckWordIds,
+            example = example,
+            wordClass = chosenSense.wordClass,
         )
     }
 
@@ -408,6 +418,16 @@ class TodayViewModel @Inject constructor(
         const val DUE_REFRESH_MS = 30_000L
     }
 }
+
+internal fun WordOfDayUi.toNewCard(): NewCard = NewCard(
+    headword = word,
+    meaning = definition.orEmpty(),
+    example = example,
+    ipa = ipa,
+    wordClass = wordClass,
+    sourceTitle = "Word of the Day",
+    tags = listOf("word-of-day"),
+)
 
 private fun DictionaryEntry.toWordDetailModel(fallbackMeaning: String?): DictionaryDetailModel =
     DictionaryDetailModel(

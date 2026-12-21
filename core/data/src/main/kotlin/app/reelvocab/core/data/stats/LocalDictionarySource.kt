@@ -57,7 +57,7 @@ class LocalDictionarySource @Inject constructor(
                 while (cursor.moveToNext()) {
                     val lemma = cursor.getString(0) ?: continue
                     val pos = cursor.getString(1)
-                    val ipa = cursor.getString(2)
+                    val ipa = cursor.getString(2)?.trim()?.takeIf { it.isNotEmpty() }?.let { "/$it/" }
                     val freq = if (cursor.isNull(3)) null else cursor.getInt(3)
                     val diff = if (cursor.isNull(4)) null else cursor.getInt(4)
                     val hasEx = cursor.getInt(5) > 0

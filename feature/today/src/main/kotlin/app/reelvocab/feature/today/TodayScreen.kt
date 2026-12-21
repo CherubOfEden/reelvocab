@@ -121,6 +121,7 @@ fun TodayScreen(
                             isSaved = w.isSaved,
                             onSave = viewModel::saveWordOfDay,
                             onExplore = viewModel::openWordOfDayDetail,
+                            example = w.example,
                         )
                     }
                     HomeCard.CinemaCard -> state.cinemaCard?.let { c ->

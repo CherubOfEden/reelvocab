@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -325,6 +326,7 @@ fun WordOfTheDayCard(
     onSave: () -> Unit,
     onExplore: () -> Unit,
     modifier: Modifier = Modifier,
+    example: String? = null,
 ) {
     val colors = ReelTheme.colors
     HomeCard(modifier = modifier) {
@@ -359,6 +361,17 @@ fun WordOfTheDayCard(
                 text = shortDefinition,
                 style = ReelTheme.type.bodyM,
                 color = colors.textPrimary,
+            )
+        }
+        val exampleText = example?.trim()?.takeIf { it.isNotEmpty() }
+        if (exampleText != null) {
+            Spacer(Modifier.height(ReelTheme.spacing.s))
+            Text(
+                text = "\u201C$exampleText\u201D",
+                style = ReelTheme.type.quote,
+                color = colors.textSecondary,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         Spacer(Modifier.height(ReelTheme.spacing.m))
@@ -759,6 +772,7 @@ private fun WordOfTheDayCardPreview() {
             level = "B1",
             ipa = "/\u026A\u02C8fem.\u0259r.\u0259l/",
             shortDefinition = "Lasting for a very short time.",
+            example = "Fame in the age of social media is often ephemeral.",
             isSaved = false,
             onSave = {},
             onExplore = {},
