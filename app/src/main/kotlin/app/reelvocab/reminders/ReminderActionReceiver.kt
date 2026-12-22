@@ -6,6 +6,7 @@ import android.content.Intent
 import androidx.core.app.NotificationManagerCompat
 import app.reelvocab.core.data.db.ReminderHistoryDao
 import dagger.hilt.android.AndroidEntryPoint
+import java.time.Clock
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +19,8 @@ class ReminderActionReceiver : BroadcastReceiver() {
 
     @Inject lateinit var historyDao: ReminderHistoryDao
     @Inject lateinit var coordinator: ReminderCoordinator
+    @Inject lateinit var diagnosticsStore: ReminderDiagnosticsStore
+    @Inject lateinit var clock: Clock
 
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
@@ -45,7 +48,12 @@ class ReminderActionReceiver : BroadcastReceiver() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 historyDao.latestIdForType(historyType)?.let { id ->
-                    historyDao.markDismissed(id, System.currentTimeMillis())
+                    historyDao.markDismissed(id, clock.millis())
+                    diagnosticsStore.record(
+                        ReminderDiagnosticKind.TRACKING,
+                        ReminderDiagnosticOutcome.DISMISSED,
+                        historyType,
+                    )
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled

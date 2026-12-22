@@ -390,4 +390,26 @@
     <string name="reminders_full_screen_blocked">Not allowed yet</string>
     <string name="reminders_full_screen_summary">When the reminder fires, ReelVocab can wake the screen and open the reminder review over the lock screen. Android may ask you to allow full-screen alarms.</string>
     <string name="reminders_help">Reminders arrive close to the chosen time, usually within a few minutes, sometimes later when the phone is idle.</string>
+    <string name="reminder_late_tip">Reminders arriving late? Allow ReelVocab to run in the background.</string>
+    <string name="reminder_late_tip_open_settings">Allow in background</string>
+    <string name="reminder_late_tip_dismiss">Dismiss</string>
+    <string name="reminder_diagnostics_title">Reminder diagnostics</string>
+    <string name="reminder_diagnostics_clock_live">Clock: Live</string>
+    <string name="reminder_diagnostics_clock_simulated">Clock: Simulated</string>
+    <string name="reminder_diagnostics_now">Now: %1$s</string>
+    <string name="reminder_diagnostics_works_title">Scheduled works</string>
+    <string name="reminder_diagnostics_work_none">Not scheduled</string>
+    <string name="reminder_diagnostics_work_next">Next: %1$s</string>
+    <string name="reminder_diagnostics_adaptive_title">Adaptive state</string>
+    <string name="reminder_diagnostics_adaptive_ignored">Ignored in a row: %1$d</string>
+    <string name="reminder_diagnostics_adaptive_suggestions">Ignored suggestions: %1$d</string>
+    <string name="reminder_diagnostics_adaptive_backoff">Backoff: %1$s</string>
+    <string name="reminder_diagnostics_suggestions_stopped">Suggestions stopped</string>
+    <string name="reminder_diagnostics_decisions_title">Last 20 decisions</string>
+    <string name="reminder_diagnostics_no_decisions">No decisions yet</string>
+    <string name="reminder_diagnostics_simulate_title">Simulate time</string>
+    <string name="reminder_diagnostics_simulate_hour">Simulate +1 hour</string>
+    <string name="reminder_diagnostics_simulate_day">Simulate +1 day</string>
+    <string name="reminder_diagnostics_clear_clock">Clear simulated time</string>
+    <string name="reminder_diagnostics_refresh">Refresh</string>
 </resources>

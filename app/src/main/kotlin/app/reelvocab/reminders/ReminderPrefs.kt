@@ -25,6 +25,7 @@ object ReminderPrefs {
     private const val KEY_TIME_EXPLICIT = "reminder_time_explicit"
     private const val KEY_ARMED_SETTINGS = "reminder_armed_settings"
     private const val KEY_ARMED_ZONE = "reminder_armed_zone"
+    private const val KEY_LATE_TIP_DISMISSED = "reminder_late_tip_dismissed"
 
     const val DEFAULT_HOUR = 9
     const val DEFAULT_MINUTE = 0
@@ -114,6 +115,13 @@ object ReminderPrefs {
             else -> twelve
         }
         return String.format(Locale.US, "%d:%02d %s", displayHour, safeMinute, suffix)
+    }
+
+    fun lateTipDismissed(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_LATE_TIP_DISMISSED, false)
+
+    fun dismissLateTip(context: Context) {
+        prefs(context).edit().putBoolean(KEY_LATE_TIP_DISMISSED, true).apply()
     }
 
     fun armedSettingsFingerprint(context: Context): String? =

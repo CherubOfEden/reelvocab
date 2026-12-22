@@ -79,6 +79,7 @@ class ReminderCoordinator @Inject constructor(
     private val reviewCommittedBus: ReviewCommittedBus,
     private val reviewStartedBus: ReviewStartedBus,
     private val clock: Clock,
+    private val diagnosticsStore: ReminderDiagnosticsStore,
 ) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -178,6 +179,11 @@ class ReminderCoordinator @Inject constructor(
         }
         ReminderPrefs.recordArmed(context, settings, zone.id)
         DiagLog.log("REMINDER arm daily=${plan.daily?.delayMs ?: -1} due=${plan.due?.delayMs ?: -1}")
+        recordDecision(
+            ReminderDiagnosticKind.ARM,
+            ReminderDiagnosticOutcome.SCHEDULED,
+            "dailyDelayMs=${plan.daily?.delayMs ?: -1};dueDelayMs=${plan.due?.delayMs ?: -1}",
+        )
         return plan
     }
 
@@ -219,6 +225,11 @@ class ReminderCoordinator @Inject constructor(
         when (decision) {
             is ReminderDecision.Notify -> {
                 if (!ReminderNotifier.canPostNotifications(context)) {
+                    recordDecision(
+                        ReminderDiagnosticKind.DAILY,
+                        ReminderDiagnosticOutcome.SKIP,
+                        "PermissionDenied",
+                    )
                     val plan = arm()
                     DiagLog.log(
                         "REMINDER skip reason=PermissionDenied next=${nextDaily(plan, zone)}",
@@ -255,8 +266,18 @@ class ReminderCoordinator @Inject constructor(
                     suggestionEntry = suggestionEntry,
                 )
                 DiagLog.log("REMINDER notify type=$type count=$count")
+                recordDecision(
+                    ReminderDiagnosticKind.DAILY,
+                    ReminderDiagnosticOutcome.NOTIFY,
+                    if (wasSuggestion) "Suggestion" else "Summary",
+                )
             }
             is ReminderDecision.Skip -> {
+                recordDecision(
+                    ReminderDiagnosticKind.DAILY,
+                    ReminderDiagnosticOutcome.SKIP,
+                    decision.reason.name,
+                )
                 val plan = arm()
                 DiagLog.log(
                     "REMINDER skip reason=${decision.reason} next=${nextDaily(plan, zone)}",
@@ -306,10 +327,20 @@ class ReminderCoordinator @Inject constructor(
                             plannedAtMs = atMs,
                         ),
                     )
+                    recordDecision(
+                        ReminderDiagnosticKind.DUE,
+                        ReminderDiagnosticOutcome.SKIP,
+                        "QuietHours",
+                    )
                     DiagLog.log("DUE skip reason=QuietHours next=${formatInstant(atMs, zone)}")
                     return
                 }
                 if (!ReminderNotifier.canPostNotifications(context)) {
+                    recordDecision(
+                        ReminderDiagnosticKind.DUE,
+                        ReminderDiagnosticOutcome.SKIP,
+                        "PermissionDenied",
+                    )
                     val plan = arm()
                     DiagLog.log(
                         "DUE skip reason=PermissionDenied next=${nextDue(plan, zone)}",
@@ -334,8 +365,18 @@ class ReminderCoordinator @Inject constructor(
                 DiagLog.log(
                     "DUE notify count=${decision.count} next=${nextDue(plan, zone)}",
                 )
+                recordDecision(
+                    ReminderDiagnosticKind.DUE,
+                    ReminderDiagnosticOutcome.NOTIFY,
+                    "DueAlert",
+                )
             }
             is DueAlertDecision.Skip -> {
+                recordDecision(
+                    ReminderDiagnosticKind.DUE,
+                    ReminderDiagnosticOutcome.SKIP,
+                    decision.reason.name,
+                )
                 val retryAt = dueRetryAt(
                     reason = decision.reason,
                     now = now,
@@ -371,6 +412,11 @@ class ReminderCoordinator @Inject constructor(
         val zone = ZoneId.systemDefault()
         val settings = ReminderPrefs.settings(context).validated()
         if (!ReminderNotifier.canPostNotifications(context)) {
+            recordDecision(
+                ReminderDiagnosticKind.TEST_DAILY,
+                ReminderDiagnosticOutcome.SKIP,
+                "PermissionDenied",
+            )
             DiagLog.log("REMINDER test daily skip reason=PermissionDenied")
             return false
         }
@@ -422,6 +468,11 @@ class ReminderCoordinator @Inject constructor(
         )
         if (settings.enabled) arm()
         DiagLog.log("REMINDER test daily type=$type count=$count")
+        recordDecision(
+            ReminderDiagnosticKind.TEST_DAILY,
+            ReminderDiagnosticOutcome.NOTIFY,
+            if (wasSuggestion) "Suggestion" else "Summary",
+        )
         return true
     }
 
@@ -429,6 +480,11 @@ class ReminderCoordinator @Inject constructor(
         val now = clock.instant()
         val settings = ReminderPrefs.settings(context).validated()
         if (!ReminderNotifier.canPostNotifications(context)) {
+            recordDecision(
+                ReminderDiagnosticKind.TEST_DUE,
+                ReminderDiagnosticOutcome.SKIP,
+                "PermissionDenied",
+            )
             DiagLog.log("DUE test skip reason=PermissionDenied")
             return false
         }
@@ -452,6 +508,11 @@ class ReminderCoordinator @Inject constructor(
         ReminderNotifier.postDue(context, count, dueWords)
         if (settings.enabled) arm()
         DiagLog.log("DUE test count=$count")
+        recordDecision(
+            ReminderDiagnosticKind.TEST_DUE,
+            ReminderDiagnosticOutcome.NOTIFY,
+            "DueAlert",
+        )
         return true
     }
 
@@ -484,6 +545,11 @@ class ReminderCoordinator @Inject constructor(
             else -> base
         }
         if (!ReminderNotifier.canPostNotifications(context)) {
+            recordDecision(
+                ReminderDiagnosticKind.SNOOZE,
+                ReminderDiagnosticOutcome.SKIP,
+                "PermissionDenied",
+            )
             DiagLog.log("REMINDER snooze skip reason=PermissionDenied")
             return
         }
@@ -509,6 +575,11 @@ class ReminderCoordinator @Inject constructor(
             suggestionEntry = suggestionEntry,
         )
         DiagLog.log("REMINDER snooze notify")
+        recordDecision(
+            ReminderDiagnosticKind.SNOOZE,
+            ReminderDiagnosticOutcome.NOTIFY,
+            "Snooze",
+        )
     }
 
     fun scheduleSnooze() {
@@ -586,6 +657,11 @@ class ReminderCoordinator @Inject constructor(
         val changed = fingerprint != storedFingerprint || zoneId != storedZone
         if ((!dailyPending && !duePending) || changed) {
             DiagLog.log("REMINDER guardian rearm reason=${if (changed) "changed" else "missing"}")
+            recordDecision(
+                ReminderDiagnosticKind.GUARDIAN,
+                ReminderDiagnosticOutcome.SCHEDULED,
+                if (changed) "Changed" else "Missing",
+            )
             arm()
         }
     }
@@ -690,6 +766,14 @@ class ReminderCoordinator @Inject constructor(
 
     private fun nextDue(plan: ReminderArmPlan, zone: ZoneId): String =
         plan.due?.plannedAtMs?.let { formatInstant(it, zone) } ?: "none"
+
+    private fun recordDecision(kind: String, outcome: String, reason: String) {
+        runCatching {
+            diagnosticsStore.record(kind, outcome, reason)
+        }.onFailure {
+            DiagLog.log("REMINDER diagnostics failed ${it.javaClass.simpleName}")
+        }
+    }
 
     private fun formatInstant(epochMs: Long, zone: ZoneId): String =
         Instant.ofEpochMilli(epochMs).atZone(zone).format(LOG_TIME_FORMAT)

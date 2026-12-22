@@ -147,6 +147,8 @@ import app.reelvocab.ui.MenuInfoPage
 import app.reelvocab.ui.NotificationCenterRoute
 import app.reelvocab.ui.NotificationCenterScreen
 import app.reelvocab.ui.NotificationCenterViewModel
+import app.reelvocab.ui.ReminderDiagnosticsRoute
+import app.reelvocab.ui.ReminderDiagnosticsScreen
 import app.reelvocab.ui.RemindersRoute
 import app.reelvocab.ui.RemindersScreen
 import kotlin.reflect.KClass
@@ -798,6 +800,14 @@ fun MainScaffold(
                         } else {
                             null
                         },
+                        onOpenReminderDiagnostics = if (BuildConfig.DEBUG) {
+                            {
+                                reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                                navController.navigate(ReminderDiagnosticsRoute)
+                            }
+                        } else {
+                            null
+                        },
                         onAddSampleNotification = if (BuildConfig.DEBUG) {
                             { notificationViewModel.addSample() }
                         } else {
@@ -877,6 +887,9 @@ fun MainScaffold(
                 if (BuildConfig.DEBUG) {
                     composable<DebugStatsRoute> {
                         DebugStatsScreen()
+                    }
+                    composable<ReminderDiagnosticsRoute> {
+                        ReminderDiagnosticsScreen()
                     }
                 }
 

@@ -19,6 +19,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.reelvocab.core.common.DiagLog
+import app.reelvocab.core.data.db.ReminderHistoryDao
 import app.reelvocab.core.data.reminders.ReminderReviewTarget
 import app.reelvocab.core.designsystem.component.LoadingState
 import app.reelvocab.core.designsystem.theme.ReelTheme
@@ -27,8 +29,12 @@ import app.reelvocab.data.AppearancePrefs
 import app.reelvocab.feature.settings.ThemeMode
 import app.reelvocab.navigation.MainScaffold
 import app.reelvocab.onboarding.OnboardingScreen
+import app.reelvocab.reminders.ReminderDiagnosticKind
+import app.reelvocab.reminders.ReminderDiagnosticOutcome
+import app.reelvocab.reminders.ReminderDiagnosticsStore
 import app.reelvocab.reminders.ReminderSuggestedWordSaver
 import dagger.hilt.android.AndroidEntryPoint
+import java.time.Clock
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +47,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var suggestedWordSaver: ReminderSuggestedWordSaver
     @Inject lateinit var reviewTarget: ReminderReviewTarget
+    @Inject lateinit var historyDao: ReminderHistoryDao
+    @Inject lateinit var diagnosticsStore: ReminderDiagnosticsStore
+    @Inject lateinit var clock: Clock
 
     private val viewModel: MainViewModel by viewModels()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -134,6 +143,27 @@ class MainActivity : ComponentActivity() {
             pendingSettings = true
             intent.removeExtra(EXTRA_OPEN_SETTINGS)
         }
+        val reminderHistoryType = intent.getStringExtra(EXTRA_REMINDER_HISTORY_TYPE)
+        if (!reminderHistoryType.isNullOrBlank()) {
+            intent.removeExtra(EXTRA_REMINDER_HISTORY_TYPE)
+            scope.launch {
+                val id = runCatching {
+                    historyDao.latestIdForType(reminderHistoryType)
+                }.getOrNull()
+                if (id != null) {
+                    runCatching {
+                        historyDao.markOpened(id, clock.millis())
+                        diagnosticsStore.record(
+                            ReminderDiagnosticKind.TRACKING,
+                            ReminderDiagnosticOutcome.OPENED,
+                            reminderHistoryType,
+                        )
+                    }.onFailure {
+                        DiagLog.log("REMINDER open tracking failed ${it.javaClass.simpleName}")
+                    }
+                }
+            }
+        }
         val suggestedWordId = intent.getStringExtra(EXTRA_SUGGESTED_WORD_ID)
         if (!suggestedWordId.isNullOrBlank()) {
             intent.removeExtra(EXTRA_SUGGESTED_WORD_ID)
@@ -149,5 +179,6 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_OPEN_REVIEW = "app.reelvocab.extra.OPEN_REVIEW"
         const val EXTRA_OPEN_SETTINGS = "app.reelvocab.extra.OPEN_SETTINGS"
         const val EXTRA_SUGGESTED_WORD_ID = "suggested_word_id"
+        const val EXTRA_REMINDER_HISTORY_TYPE = "reminder_history_type"
     }
 }

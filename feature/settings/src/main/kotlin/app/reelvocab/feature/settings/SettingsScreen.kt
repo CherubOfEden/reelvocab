@@ -107,6 +107,7 @@ fun SettingsScreen(
 onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
     onOpenDiag: (() -> Unit)? = null,
     onOpenDebugStats: (() -> Unit)? = null,
+    onOpenReminderDiagnostics: (() -> Unit)? = null,
     onAddSampleNotification: (() -> Unit)? = null,
     onResetGuideState: (() -> Unit)? = null,
     bubbleSettings: BubbleSettings = BubbleSettings(),
@@ -560,6 +561,15 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                     label = "Study stats (debug)",
                     value = null,
                     onClick = onOpenDebugStats,
+                )
+            }
+        }
+        if (onOpenReminderDiagnostics != null) {
+            item {
+                SettingsRow(
+                    label = stringResource(R.string.settings_debug_reminder_diagnostics_label),
+                    value = null,
+                    onClick = onOpenReminderDiagnostics,
                 )
             }
         }

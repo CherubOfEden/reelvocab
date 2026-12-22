@@ -162,6 +162,47 @@ fun RemindersScreen(
                 }
             }
 
+            if (state.showLateTip) {
+                item {
+                    CardSurface {
+                        Text(
+                            text = stringResource(R.string.reminder_late_tip),
+                            style = ReelTheme.type.bodyM,
+                            color = colors.textPrimary,
+                        )
+                        Spacer(Modifier.height(ReelTheme.spacing.s))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s),
+                        ) {
+                            TextButton(
+                                onClick = {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(
+                                                Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS,
+                                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                        )
+                                    }
+                                },
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.reminder_late_tip_open_settings),
+                                    style = ReelTheme.type.label,
+                                    color = colors.accent,
+                                )
+                            }
+                            TextButton(onClick = viewModel::dismissLateTip) {
+                                Text(
+                                    text = stringResource(R.string.reminder_late_tip_dismiss),
+                                    style = ReelTheme.type.label,
+                                    color = colors.textSecondary,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             if (state.showPermissionHelp) {
                 item {
                     CardSurface {

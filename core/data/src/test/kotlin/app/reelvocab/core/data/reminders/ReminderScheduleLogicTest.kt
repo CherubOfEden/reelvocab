@@ -170,6 +170,24 @@ class ReminderScheduleLogicTest {
     }
 
     @Test
+    fun `runtime state counts a dismissed suggestion as ignored`() {
+        val now = localInstant(2026, 12, 1, 10, 0)
+        val rows = listOf(
+            ReminderHistoryEntity(
+                type = ReminderHistoryType.SUGGESTION,
+                plannedAtMs = localInstant(2026, 12, 1, 8, 0).toEpochMilli(),
+                postedAtMs = localInstant(2026, 12, 1, 8, 0).toEpochMilli(),
+                dismissedAtMs = localInstant(2026, 12, 1, 8, 5).toEpochMilli(),
+                wasSuggestion = true,
+            ),
+        )
+
+        val state = reminderRuntimeState(now, lagos, rows)
+
+        assertEquals(AdaptiveState(consecutiveIgnored = 1, ignoredSuggestions = 1), state.adaptiveState)
+    }
+
+    @Test
     fun `runtime state keeps previous study day rows before four in the morning`() {
         val now = localInstant(2026, 12, 2, 3, 0)
         val rows = listOf(

@@ -10,8 +10,10 @@ import app.reelvocab.core.data.reminders.DEFAULT_REMINDER_TIME
 import app.reelvocab.core.data.reminders.NothingDuePolicy
 import app.reelvocab.core.data.reminders.ReminderSettings
 import app.reelvocab.core.data.reminders.ReminderTimeFormat
+import app.reelvocab.core.data.reminders.lateTip
 import app.reelvocab.core.data.reminders.nextReminderTime
 import app.reelvocab.core.data.reminders.reminderRuntimeState
+import app.reelvocab.core.data.reminders.toReminderDelivery
 import app.reelvocab.core.data.reminders.validated
 import app.reelvocab.reminders.EnableDailyReminder
 import app.reelvocab.reminders.EnableDailyReminderResult
@@ -50,6 +52,7 @@ data class RemindersUiState(
     val effectiveIs24Hour: Boolean = false,
     val nextReminderAtMs: Long? = null,
     val slowedDown: Boolean = false,
+    val showLateTip: Boolean = false,
     val permissionStatus: ReminderPermissionStatus = ReminderPermissionStatus.NeedsPermission,
     val showPermissionHelp: Boolean = false,
     val fullScreen: Boolean = true,
@@ -161,7 +164,8 @@ class RemindersViewModel @Inject constructor(
         }
         val now = clock.instant()
         val zone = ZoneId.systemDefault()
-        val runtime = reminderRuntimeState(now, zone, historyDao.recent(HISTORY_READ_LIMIT))
+        val rows = historyDao.recent(HISTORY_READ_LIMIT)
+        val runtime = reminderRuntimeState(now, zone, rows)
         val nextMs = if (settings.enabled) {
             nextReminderTime(
                 now,
@@ -175,6 +179,10 @@ class RemindersViewModel @Inject constructor(
         }
         val slowed = settings.adaptive &&
             runtime.adaptiveState.backoff != AdaptiveBackoff.Normal
+        val showLateTip = lateTip(
+            history = rows.map { it.toReminderDelivery() },
+            dismissed = ReminderPrefs.lateTipDismissed(context),
+        )
         _state.update { current ->
             current.copy(
                 loading = false,
@@ -182,6 +190,7 @@ class RemindersViewModel @Inject constructor(
                 effectiveIs24Hour = ReminderPrefs.is24Hour(context),
                 nextReminderAtMs = nextMs,
                 slowedDown = slowed,
+                showLateTip = showLateTip,
                 permissionStatus = permission,
                 showPermissionHelp = forcePermissionHelp ||
                     (settings.enabled && permission != ReminderPermissionStatus.Allowed),
@@ -296,6 +305,11 @@ class RemindersViewModel @Inject constructor(
                 fullScreenAvailable = FullScreenAlarms.isAllowed(context),
             )
         }
+    }
+
+    fun dismissLateTip() {
+        ReminderPrefs.dismissLateTip(context)
+        _state.update { it.copy(showLateTip = false) }
     }
 
     fun restoreAdaptive() {

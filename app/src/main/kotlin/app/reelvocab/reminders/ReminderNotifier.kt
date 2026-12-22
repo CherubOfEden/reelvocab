@@ -374,6 +374,7 @@ object ReminderNotifier {
         requestCode,
         Intent(context, MainActivity::class.java)
             .putExtra(MainActivity.EXTRA_OPEN_REVIEW, true)
+            .putExtra(MainActivity.EXTRA_REMINDER_HISTORY_TYPE, type.historyType)
             .addFlags(activityFlags()),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
@@ -387,6 +388,10 @@ object ReminderNotifier {
         requestCode,
         Intent(context, MainActivity::class.java)
             .putExtra(MainActivity.EXTRA_SUGGESTED_WORD_ID, wordId)
+            .putExtra(
+                MainActivity.EXTRA_REMINDER_HISTORY_TYPE,
+                ReminderNotificationType.Suggestion.historyType,
+            )
             .addFlags(activityFlags()),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )

@@ -26,3 +26,5 @@
 | WorkManager.enqueueUniqueWork | `(String, ExistingWorkPolicy, OneTimeWorkRequest)` | `ExistingWorkPolicy.REPLACE` |
 | ForegroundInfo | `(int notificationId, Notification, int serviceType)` | `ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC` (API 29+) |
 | @HiltWorker + assisted | `androidx.hilt.work.HiltWorker`, `dagger.assisted.Assisted`, `dagger.assisted.AssistedInject` | types compile; ProbeWorker intentionally NOT annotated |
+| WorkManager.getWorkInfosForUniqueWork | `(String) -> ListenableFuture<List<WorkInfo>>` | `.get()` used on IO dispatcher; `ReminderDiagnosticsApiProbe.probeWorkInfos` |
+| WorkInfo.getNextScheduleTimeMillis | `() -> long` | Added in WorkManager 2.9.0; returns `Long.MAX_VALUE` unless `ENQUEUED`; `ReminderDiagnosticsApiProbe.probeNextScheduleTime` |
