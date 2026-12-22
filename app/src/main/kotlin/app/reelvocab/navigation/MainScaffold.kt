@@ -240,11 +240,16 @@ fun MainScaffold(
     val isHomeRoute = currentRoute?.contains(TodayRoute::class.qualifiedName ?: "") == true
     LaunchedEffect(currentRoute) {
         val decision = DrawerBackPolicy.onRouteShown(reopenDrawerOnHome, isHomeRoute)
-        if (decision.reopenDrawer) {
+        if (decision.reopenDrawer && !guideState.active) {
             drawerState.open()
         }
         if (decision.clearFlag) {
             reopenDrawerOnHome = false
+        }
+    }
+    LaunchedEffect(guideState.active) {
+        if (guideState.active && drawerState.isOpen) {
+            drawerState.close()
         }
     }
 
@@ -330,13 +335,26 @@ fun MainScaffold(
             )
         }
     }
+    val enableReminder: () -> Unit = {
+        ReminderPrefs.setEnabled(context, true)
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        ReminderScheduler.schedule(context)
+    }
 
     CompositionLocalProvider(LocalGuideTargetRegistry provides guideTargets) {
         Box(modifier = modifier.fillMaxSize()) {
             ModalNavigationDrawer(
         modifier = Modifier.fillMaxSize(),
         drawerState = drawerState,
-        gesturesEnabled = showBottomBar && selectedTab == ReelTab.Home,
+        gesturesEnabled = showBottomBar && selectedTab == ReelTab.Home && !guideState.active,
         drawerContent = {
             ModalDrawerSheet(
                 drawerState = drawerState,
@@ -782,6 +800,11 @@ fun MainScaffold(
                 targetRegistry = guideTargets,
                 onNext = guideViewModel::next,
                 onSkip = guideViewModel::skip,
+                onEnableReminder = {
+                    enableReminder()
+                    guideViewModel.onRemindersHandled()
+                },
+                onRemindersDismiss = guideViewModel::onRemindersHandled,
             )
         }
     }

@@ -69,6 +69,17 @@ Plan: docs/work/redesign-plan.md
 - [ ] R1.5 [APK] spotlight guide
 - [ ] R1.6 docs
 
+Phase 6 reminders:
+Plan: docs/work/phase6-plan.md
+- [ ] Rem0 trace
+- [ ] Rem1 pure logic and tests
+- [ ] Rem2 scheduling
+- [ ] Rem3 notifications
+- [ ] Rem4 [APK] settings UI
+- [ ] Rem5 [APK] tracking and diagnostics
+- [ ] Rem6 [APK] checks
+- [ ] Rem7 docs and logs
+
 ## Parked
 - Media Editor (parked after M0)
 - ClipCards (Phase 11 — for a separate app)

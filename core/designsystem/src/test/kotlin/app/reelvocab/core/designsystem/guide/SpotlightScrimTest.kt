@@ -109,6 +109,60 @@ class SpotlightScrimTest {
         assertTrue(rects.covers(1000f, 300f))
     }
 
+
+    @Test
+    fun `circle cutout uses the larger target side plus the extra radius`() {
+        val target = ScrimRect(100f, 120f, 148f, 160f)
+
+        val hole = cutoutBounds(
+            target = target,
+            shape = GuideTargetShape.Circle,
+            roundedPadding = 8f,
+            circleExtraRadius = 6f,
+        )
+
+        assertEquals(60f, hole.width, 0.01f)
+        assertEquals(60f, hole.height, 0.01f)
+        assertEquals(124f, hole.centerX, 0.01f)
+        assertEquals(140f, hole.centerY, 0.01f)
+        assertEquals(94f, hole.left, 0.01f)
+        assertEquals(154f, hole.right, 0.01f)
+        assertEquals(110f, hole.top, 0.01f)
+        assertEquals(170f, hole.bottom, 0.01f)
+    }
+
+    @Test
+    fun `rounded rectangle cutout adds padding on every side`() {
+        val target = ScrimRect(100f, 120f, 148f, 168f)
+        val hole = cutoutBounds(
+            target = target,
+            shape = GuideTargetShape.RoundedRect,
+            roundedPadding = 8f,
+            circleExtraRadius = 6f,
+        )
+
+        assertEquals(ScrimRect(92f, 112f, 156f, 176f), hole)
+    }
+
+    @Test
+    fun `circle cutout scrim panels open the target area`() {
+        val root = ScrimRect(0f, 0f, 1080f, 2400f)
+        val target = ScrimRect(400f, 80f, 448f, 128f)
+
+        val rects = computeScrimRects(
+            root = root,
+            target = target,
+            shape = GuideTargetShape.Circle,
+            roundedPadding = 8f,
+            circleExtraRadius = 6f,
+        )
+
+        assertFalse(rects.covers(424f, 104f))
+        assertTrue(rects.covers(390f, 104f))
+        assertTrue(rects.covers(424f, 70f))
+        assertEquals(0f, rects.overlapArea(), 0.01f)
+    }
+
     private fun ScrimRects.totalArea(): Float = top.area + bottom.area + left.area + right.area
 
     private fun ScrimRects.overlapArea(): Float {

@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
 
 data class GuideUiState(
     val active: Boolean = false,
-    val step: GuideStep = GuideStep.Menu,
+    val step: GuideStep = GuideStep.Bubble,
 )
 
 private data class GuideSnapshot(
@@ -64,13 +64,17 @@ class GuideViewModel @Inject constructor(
 
     fun next() {
         val step = _state.value.step
-        if (step == GuideStep.Menu || step == GuideStep.Alarm || step == GuideStep.Bell) {
+        if (step == GuideStep.Alarm || step == GuideStep.Bell) {
             advanceFrom(step)
         }
     }
 
     fun onBubbleTurnedOn() {
         advanceFrom(GuideStep.Bubble)
+    }
+
+    fun onRemindersHandled() {
+        advanceFrom(GuideStep.Reminders)
     }
 
     fun skip() {
@@ -88,7 +92,7 @@ class GuideViewModel @Inject constructor(
         awaitingReset = true
         captureBaseline = null
         persistedState = GuideState()
-        _state.value = GuideUiState(active = true, step = GuideStep.Menu)
+        _state.value = GuideUiState(active = true, step = GuideStep.Bubble)
         persist(GuideState())
     }
 
@@ -101,7 +105,7 @@ class GuideViewModel @Inject constructor(
         autoChecked = knownCounts
         val shouldShow = knownCounts && isNewUserForGuide(deck ?: 0, vault ?: 0)
         awaitingReset = shouldShow
-        _state.value = GuideUiState(active = shouldShow, step = GuideStep.Menu)
+        _state.value = GuideUiState(active = shouldShow, step = GuideStep.Bubble)
         persist(GuideState())
     }
 
@@ -134,14 +138,14 @@ class GuideViewModel @Inject constructor(
                     active = true,
                     step = snapshot.guide.currentStep,
                 )
-                if (snapshot.guide.currentStep == GuideStep.FirstCapture) {
+                if (snapshot.guide.currentStep == GuideStep.Final) {
                     captureBaseline = CaptureBaseline(snapshot.deckCount, snapshot.vaultCount)
                 }
             }
         }
 
         val active = _state.value
-        if (!active.active || active.step != GuideStep.FirstCapture) return
+        if (!active.active || active.step != GuideStep.Final) return
 
         val baseline = captureBaseline ?: CaptureBaseline(
             deckCount = snapshot.deckCount,
@@ -165,7 +169,7 @@ class GuideViewModel @Inject constructor(
             _state.value = current.copy(active = false)
         } else {
             _state.value = current.copy(step = next.currentStep)
-            if (next.currentStep == GuideStep.FirstCapture) {
+            if (next.currentStep == GuideStep.Final) {
                 captureBaseline = CaptureBaseline(
                     deckCount = latestDeckCount ?: 0,
                     vaultCount = latestVaultCount ?: 0,
@@ -177,7 +181,7 @@ class GuideViewModel @Inject constructor(
 
     private fun completeGuide() {
         val completed = persistedState
-            .copy(currentStep = GuideStep.FirstCapture, completed = false, skipped = false)
+            .copy(currentStep = GuideStep.Final, completed = false, skipped = false)
             .advance()
         persistedState = completed
         captureBaseline = null

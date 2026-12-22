@@ -36,5 +36,9 @@ A3 (R1.1) Report what OnboardingStore.onboarding_completed gates today (file:lin
 A4 (R1.2) Header bubble trigger state comes from CaptureSessionService.runningFlow (already collected in MainScaffold). Reuse onTogglePip and startPip(); do not edit the service.
 
 
+Content backlog
+WOTD curated list: replace the rule-based sense choice (archaic sense for 'troll') with a reviewed list of about 1,000 words with one modern sense and one modern example each, generated once offline and reviewed by the owner.
+
 Ideas backlog
 S1 Scroll Capture (assisted): the user scrolls, the app captures frames and stitches them; S2 auto-scroll (needs accessibility service and a Google Play policy review before any code).
+Per-method Try it: Practice page with sample text and image plus step instructions (after R2); interactive coach marks later.

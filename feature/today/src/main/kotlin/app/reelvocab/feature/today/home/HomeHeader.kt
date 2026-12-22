@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.reelvocab.core.designsystem.component.ReelRule
 import app.reelvocab.core.designsystem.guide.GuideTargetId
+import app.reelvocab.core.designsystem.guide.GuideTargetShape
 import app.reelvocab.core.designsystem.guide.guideTarget
 import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
@@ -83,7 +84,7 @@ fun HomeHeader(
                     icon = ReelIcons.Grid2x2,
                     contentDescription = stringResource(R.string.today_menu),
                     onClick = onOpenMenu,
-                    modifier = Modifier.guideTarget(GuideTargetId.MENU),
+                    modifier = Modifier,
                 )
                 Text(
                     text = stringResource(R.string.today_wordmark),
@@ -110,17 +111,17 @@ fun HomeHeader(
                         ),
                         onClick = onTogglePip,
                         active = pipActive,
-                        modifier = Modifier.guideTarget(GuideTargetId.BUBBLE),
+                        modifier = Modifier.guideTarget(GuideTargetId.BUBBLE, GuideTargetShape.Circle),
                     )
                     HeaderActionButton(
                         icon = ReelIcons.AlarmClock,
                         contentDescription = stringResource(R.string.today_label_alarm),
                         onClick = onOpenAlarm,
-                        modifier = Modifier.guideTarget(GuideTargetId.ALARM),
+                        modifier = Modifier.guideTarget(GuideTargetId.ALARM, GuideTargetShape.Circle),
                     )
                     Box(
                         modifier = Modifier
-                            .guideTarget(GuideTargetId.BELL)
+                            .guideTarget(GuideTargetId.BELL, GuideTargetShape.Circle)
                             .size(ReelTheme.spacing.minTouchTarget),
                     ) {
                         HeaderActionButton(

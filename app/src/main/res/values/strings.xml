@@ -295,9 +295,11 @@
     <string name="guide_skip">Skip guide</string>
     <string name="guide_step_of">Step %1$d of %2$d</string>
     <string name="guide_step_a11y">Guide step %1$d of %2$d. %3$s</string>
-    <string name="guide_step_menu">Tap the menu button to reach notes, guides, settings and more.</string>
     <string name="guide_step_bubble">Tap the floating bubble button to turn on capture. Allow overlay access if Android asks.</string>
     <string name="guide_step_alarm">Set the time you want ReelVocab to remind you to review.</string>
     <string name="guide_step_bell">The bell shows words due and warns you when your streak is at risk.</string>
-    <string name="guide_step_capture">Open any video, tap the bubble and capture a word</string>
+    <string name="guide_step_reminders">Turn on a daily reminder so your words come back at the right time.</string>
+    <string name="guide_step_reminders_enable">Turn on daily reminder</string>
+    <string name="guide_step_reminders_not_now">Not now</string>
+    <string name="guide_step_final">The menu (top left) has your guides, notes and settings. Open any video, tap the bubble and capture a word.</string>
 </resources>

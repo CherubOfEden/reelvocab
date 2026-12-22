@@ -48,17 +48,21 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.reelvocab.R
 import app.reelvocab.core.data.guide.GuideStep
+import app.reelvocab.core.data.guide.guideSteps
 import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.component.ReelButtonStyle
 import app.reelvocab.core.designsystem.guide.GuideTargetId
 import app.reelvocab.core.designsystem.guide.GuideTargetRegistry
+import app.reelvocab.core.designsystem.guide.GuideTargetShape
 import app.reelvocab.core.designsystem.guide.ScrimRect
 import app.reelvocab.core.designsystem.guide.computeScrimRects
+import app.reelvocab.core.designsystem.guide.cutoutBounds
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import kotlin.math.roundToInt
 
 private const val SCRIM_ALPHA = 0.82f
 private val HOLE_PADDING = 8.dp
+private val CIRCLE_EXTRA_RADIUS = 6.dp
 private val HOLE_CORNER = 24.dp
 
 @Composable
@@ -67,6 +71,8 @@ fun SpotlightHost(
     targetRegistry: GuideTargetRegistry,
     onNext: () -> Unit,
     onSkip: () -> Unit,
+    onEnableReminder: () -> Unit,
+    onRemindersDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     BackHandler(enabled = state.active) { onSkip() }
@@ -78,13 +84,15 @@ fun SpotlightHost(
     val density = LocalDensity.current
     val step = state.step
     val targetId = step.targetId()
-    val targetBounds = if (targetId != null) targetRegistry[targetId] else null
+    val target = if (targetId != null) targetRegistry[targetId] else null
+    val shape = target?.shape ?: GuideTargetShape.RoundedRect
 
     var rootBounds by remember { mutableStateOf(ScrimRect(0f, 0f, 0f, 0f)) }
     val paddingPx = with(density) { HOLE_PADDING.toPx() }
+    val circleExtraPx = with(density) { CIRCLE_EXTRA_RADIUS.toPx() }
     val cornerPx = with(density) { HOLE_CORNER.toPx() }
 
-    val localTarget = targetBounds?.let { rect ->
+    val localTarget = target?.rect?.let { rect ->
         ScrimRect(
             left = rect.left - rootBounds.left,
             top = rect.top - rootBounds.top,
@@ -92,13 +100,18 @@ fun SpotlightHost(
             bottom = rect.bottom - rootBounds.top,
         )
     }
-    val paddedTarget = localTarget?.inflate(paddingPx)
     val root = ScrimRect(0f, 0f, rootBounds.width, rootBounds.height)
-    val hole = if (step == GuideStep.FirstCapture || paddedTarget == null) {
-        ScrimRect(0f, 0f, 0f, 0f)
+    val cutout = if (step == GuideStep.Final || localTarget == null) {
+        null
     } else {
-        paddedTarget
+        cutoutBounds(
+            target = localTarget,
+            shape = shape,
+            roundedPadding = paddingPx,
+            circleExtraRadius = circleExtraPx,
+        )
     }
+    val hole = cutout ?: ScrimRect(0f, 0f, 0f, 0f)
     val panels = computeScrimRects(root, hole)
 
     val cardAlpha = remember { Animatable(1f) }
@@ -114,16 +127,19 @@ fun SpotlightHost(
         }
     }
 
+    val visibleSteps = guideSteps()
+    val stepNumber = visibleSteps.indexOf(step).let { if (it >= 0) it + 1 else 1 }
+    val stepCount = visibleSteps.size
     val stepText = stringResource(step.textRes())
-    val stepCount = stringResource(
+    val stepLabel = stringResource(
         R.string.guide_step_of,
-        step.ordinal + 1,
-        GuideStep.entries.size,
+        stepNumber,
+        stepCount,
     )
     val cardLabel = stringResource(
         R.string.guide_step_a11y,
-        step.ordinal + 1,
-        GuideStep.entries.size,
+        stepNumber,
+        stepCount,
         stepText,
     )
 
@@ -141,14 +157,23 @@ fun SpotlightHost(
                 .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen),
         ) {
             drawRect(color = colors.scrim.copy(alpha = SCRIM_ALPHA))
-            if (step != GuideStep.FirstCapture && paddedTarget != null) {
-                drawRoundRect(
-                    color = Color.Transparent,
-                    topLeft = Offset(paddedTarget.left, paddedTarget.top),
-                    size = Size(paddedTarget.width, paddedTarget.height),
-                    cornerRadius = CornerRadius(cornerPx, cornerPx),
-                    blendMode = BlendMode.Clear,
-                )
+            if (cutout != null) {
+                if (shape == GuideTargetShape.Circle) {
+                    drawCircle(
+                        color = Color.Transparent,
+                        radius = cutout.width / 2f,
+                        center = Offset(cutout.centerX, cutout.centerY),
+                        blendMode = BlendMode.Clear,
+                    )
+                } else {
+                    drawRoundRect(
+                        color = Color.Transparent,
+                        topLeft = Offset(cutout.left, cutout.top),
+                        size = Size(cutout.width, cutout.height),
+                        cornerRadius = CornerRadius(cornerPx, cornerPx),
+                        blendMode = BlendMode.Clear,
+                    )
+                }
             }
         }
 
@@ -183,7 +208,7 @@ fun SpotlightHost(
                 },
         ) {
             Text(
-                text = stepCount,
+                text = stepLabel,
                 style = ReelTheme.type.sectionLabel,
                 color = colors.accent,
             )
@@ -194,7 +219,21 @@ fun SpotlightHost(
                 color = colors.textPrimary,
             )
             Spacer(Modifier.height(ReelTheme.spacing.l))
-            if (step.showNext()) {
+            if (step == GuideStep.Reminders) {
+                ReelButton(
+                    text = stringResource(R.string.guide_step_reminders_enable),
+                    onClick = onEnableReminder,
+                    singleLine = true,
+                )
+                Spacer(Modifier.height(ReelTheme.spacing.s))
+                ReelButton(
+                    text = stringResource(R.string.guide_step_reminders_not_now),
+                    onClick = onRemindersDismiss,
+                    style = ReelButtonStyle.Ghost,
+                    singleLine = true,
+                )
+                Spacer(Modifier.height(ReelTheme.spacing.s))
+            } else if (step.showNext()) {
                 ReelButton(
                     text = stringResource(R.string.guide_next),
                     onClick = onNext,
@@ -236,22 +275,21 @@ private fun Modifier.blockTouches(): Modifier = pointerInput(Unit) {
 }
 
 private fun GuideStep.targetId(): GuideTargetId? = when (this) {
-    GuideStep.Menu -> GuideTargetId.MENU
     GuideStep.Bubble -> GuideTargetId.BUBBLE
     GuideStep.Alarm -> GuideTargetId.ALARM
     GuideStep.Bell -> GuideTargetId.BELL
-    GuideStep.FirstCapture -> null
+    GuideStep.Reminders, GuideStep.Final -> null
 }
 
 private fun GuideStep.showNext(): Boolean = when (this) {
-    GuideStep.Menu, GuideStep.Alarm, GuideStep.Bell -> true
-    GuideStep.Bubble, GuideStep.FirstCapture -> false
+    GuideStep.Alarm, GuideStep.Bell -> true
+    GuideStep.Bubble, GuideStep.Reminders, GuideStep.Final -> false
 }
 
 private fun GuideStep.textRes(): Int = when (this) {
-    GuideStep.Menu -> R.string.guide_step_menu
     GuideStep.Bubble -> R.string.guide_step_bubble
     GuideStep.Alarm -> R.string.guide_step_alarm
     GuideStep.Bell -> R.string.guide_step_bell
-    GuideStep.FirstCapture -> R.string.guide_step_capture
+    GuideStep.Reminders -> R.string.guide_step_reminders
+    GuideStep.Final -> R.string.guide_step_final
 }

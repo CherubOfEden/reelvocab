@@ -13,6 +13,8 @@ data class ScrimRect(
     val height: Float get() = (bottom - top).coerceAtLeast(0f)
     val area: Float get() = width * height
     val isEmpty: Boolean get() = width <= 0f || height <= 0f
+    val centerX: Float get() = (left + right) / 2f
+    val centerY: Float get() = (top + bottom) / 2f
 
     fun inflate(by: Float): ScrimRect = ScrimRect(
         left = left - by,
@@ -34,6 +36,35 @@ data class ScrimRects(
     val bottom: ScrimRect,
     val left: ScrimRect,
     val right: ScrimRect,
+)
+
+fun cutoutBounds(
+    target: ScrimRect,
+    shape: GuideTargetShape,
+    roundedPadding: Float,
+    circleExtraRadius: Float,
+): ScrimRect = when (shape) {
+    GuideTargetShape.Circle -> {
+        val radius = maxOf(target.width, target.height) / 2f + circleExtraRadius.coerceAtLeast(0f)
+        ScrimRect(
+            left = target.centerX - radius,
+            top = target.centerY - radius,
+            right = target.centerX + radius,
+            bottom = target.centerY + radius,
+        )
+    }
+    GuideTargetShape.RoundedRect -> target.inflate(roundedPadding.coerceAtLeast(0f))
+}
+
+fun computeScrimRects(
+    root: ScrimRect,
+    target: ScrimRect,
+    shape: GuideTargetShape,
+    roundedPadding: Float,
+    circleExtraRadius: Float,
+): ScrimRects = computeScrimRects(
+    root = root,
+    hole = cutoutBounds(target, shape, roundedPadding, circleExtraRadius),
 )
 
 fun computeScrimRects(root: ScrimRect, hole: ScrimRect): ScrimRects {

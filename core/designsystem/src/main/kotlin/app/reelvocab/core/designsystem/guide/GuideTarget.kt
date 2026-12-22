@@ -12,32 +12,45 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 
 enum class GuideTargetId {
-    MENU,
     BUBBLE,
     ALARM,
     BELL,
 }
 
+enum class GuideTargetShape {
+    Circle,
+    RoundedRect,
+}
+
+data class GuideTarget(
+    val rect: Rect,
+    val shape: GuideTargetShape,
+)
+
 @Stable
 class GuideTargetRegistry {
-    private val bounds = mutableStateMapOf<GuideTargetId, Rect>()
+    private val targets = mutableStateMapOf<GuideTargetId, GuideTarget>()
 
-    operator fun get(id: GuideTargetId): Rect? = bounds[id]
+    operator fun get(id: GuideTargetId): GuideTarget? = targets[id]
 
-    fun update(id: GuideTargetId, rect: Rect) {
-        if (bounds[id] != rect) {
-            bounds[id] = rect
+    fun update(id: GuideTargetId, rect: Rect, shape: GuideTargetShape) {
+        val target = GuideTarget(rect, shape)
+        if (targets[id] != target) {
+            targets[id] = target
         }
     }
 
     fun remove(id: GuideTargetId) {
-        bounds.remove(id)
+        targets.remove(id)
     }
 }
 
 val LocalGuideTargetRegistry = compositionLocalOf<GuideTargetRegistry?> { null }
 
-fun Modifier.guideTarget(id: GuideTargetId): Modifier = composed {
+fun Modifier.guideTarget(
+    id: GuideTargetId,
+    shape: GuideTargetShape = GuideTargetShape.RoundedRect,
+): Modifier = composed {
     val registry = LocalGuideTargetRegistry.current
     if (registry == null) {
         this
@@ -47,7 +60,7 @@ fun Modifier.guideTarget(id: GuideTargetId): Modifier = composed {
         }
         onGloballyPositioned { coordinates ->
             if (coordinates.isAttached) {
-                registry.update(id, coordinates.boundsInRoot())
+                registry.update(id, coordinates.boundsInRoot(), shape)
             }
         }
     }
