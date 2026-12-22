@@ -232,12 +232,24 @@ fun RemindersScreen(
 
             if (state.slowedDown) {
                 item {
-                    CardSurface(onClick = { viewModel.restoreAdaptive() }) {
-                        Text(
-                            text = stringResource(R.string.reminders_slowed_help),
-                            style = ReelTheme.type.bodyM,
-                            color = colors.secondary,
-                        )
+                    CardSurface {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.reminders_slowed_help),
+                                style = ReelTheme.type.bodyM,
+                                color = colors.secondary,
+                                modifier = Modifier.weight(1f),
+                            )
+                            ReelButton(
+                                text = "Restore",
+                                onClick = viewModel::restoreAdaptive,
+                                style = ReelButtonStyle.Secondary,
+                            )
+                        }
                     }
                 }
             }
@@ -444,20 +456,22 @@ fun RemindersScreen(
                 }
             }
 
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s)) {
-                    ReelButton(
-                        text = stringResource(R.string.reminders_test_reminder),
-                        onClick = viewModel::sendTestReminder,
-                        enabled = !state.testing,
-                        style = ReelButtonStyle.Secondary,
-                    )
-                    ReelButton(
-                        text = stringResource(R.string.reminders_test_due_alert),
-                        onClick = viewModel::sendTestDueAlert,
-                        enabled = !state.testing,
-                        style = ReelButtonStyle.Secondary,
-                    )
+            if (app.reelvocab.BuildConfig.DEBUG) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s)) {
+                        ReelButton(
+                            text = stringResource(R.string.reminders_test_reminder),
+                            onClick = viewModel::sendTestReminder,
+                            enabled = !state.testing,
+                            style = ReelButtonStyle.Secondary,
+                        )
+                        ReelButton(
+                            text = stringResource(R.string.reminders_test_due_alert),
+                            onClick = viewModel::sendTestDueAlert,
+                            enabled = !state.testing,
+                            style = ReelButtonStyle.Secondary,
+                        )
+                    }
                 }
             }
 
