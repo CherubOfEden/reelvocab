@@ -102,6 +102,7 @@ fun SettingsScreen(
     onOpenReminders: (() -> Unit)? = null,
     appVersion: String = "",
     appVersionConfig: Int = 0,
+    appBuildSha: String = "",
     cloud: CloudSettingsUi = CloudSettingsUi(),
 onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
     onOpenDiag: (() -> Unit)? = null,
@@ -525,6 +526,14 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                     label = stringResource(R.string.settings_version_label),
                     value = appVersion,
                 )
+            }
+            if (appBuildSha.isNotEmpty()) {
+                item {
+                    SettingsRow(
+                        label = stringResource(R.string.settings_build_label),
+                        value = appBuildSha,
+                    )
+                }
             }
             if (appVersionConfig > 0) {
                 item {

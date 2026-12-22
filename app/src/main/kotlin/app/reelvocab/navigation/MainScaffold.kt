@@ -675,6 +675,7 @@ fun MainScaffold(
                         },
                         appVersion = BuildConfig.VERSION_NAME,
                         appVersionConfig = BuildConfig.VERSION_CONFIG,
+                        appBuildSha = BuildConfig.BUILD_SHA.take(7),
                         cloud = CloudSettingsUi(enabled = cloudState.enabled),
                         onCloudChange = { ui ->
                             cloudViewModel.save(CloudSettingsState(enabled = ui.enabled))
