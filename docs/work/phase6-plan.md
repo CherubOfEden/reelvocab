@@ -58,3 +58,11 @@ Rem5 [APK] TRACKING AND DIAGNOSTICS: record opened (content intent) and dismisse
 Rem6 [APK] CHECKS: restart the phone and confirm the next reminder still arrives; change the time zone (automatic time zone off, pick another zone, then back); screen off for 30 minutes; battery saver on; the permission denied then re-granted; quiet hours; the caps; adaptive slowdown and restore; review early and the due notification updates or disappears; 50 words due produce ONE grouped notification; an empty deck gets the suggestion, tapping it saves the word once and opens Review; two reminders never stack; tapping a reminder opens Review directly with the due words. Test card for each.
 Rem7 DOCS AND LOGS: update docs/STATE.md and docs/ai/KNOWLEDGE.md (decisions: WorkManager only, no exact alarms, the study day at 04:00, due alerts capped and grouped, notification taps open Activities directly). Then stop with "Feature reminders is ready for your test; after testing say merge #<PR>".
 PLAN END
+
+## Rem guardrails
+1. One source of truth: either extend ReminderPrefs and ReminderScheduler, or migrate once to a new store whose migration reads the old values (enabled, hour, minute, time format, full-screen). Never leave two stores in use.
+2. Never post two notifications for the same event. When the new scheduling goes live, cancel the legacy alarms (IDs 8201 and 8204) in the same step and do not keep two channels active for the same alert. Test: scheduling twice leaves exactly one pending alarm.
+3. Do not change MorningOverlayService, the morning_overlay channel or the full-screen morning alarm behaviour.
+4. Add a TIMEZONE_CHANGED and TIME_SET receiver that reschedules.
+5. Create one use case enableDailyReminder(defaultTime) that Home and the guide will call later. It handles POST_NOTIFICATIONS (Android 13 and up) and returns Enabled, NeedsPermission or Denied; Denied comes with a message and a button that opens the app's notification settings.
+6. The Rem4 Reminders screen replaces the controls at SettingsScreen.kt:518-565; Settings keeps one row that opens it.
