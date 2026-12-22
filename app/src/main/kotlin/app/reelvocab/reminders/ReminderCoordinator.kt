@@ -138,7 +138,7 @@ class ReminderCoordinator @Inject constructor(
         ReminderNotifier.cancelLegacyNotifications(context)
 
         val stats = statsRepository.currentStats()
-        val rows = historyDao.recent(HISTORY_READ_LIMIT)
+        val rows = historyDao.recentExcludingType(ReminderHistoryType.TEST, HISTORY_READ_LIMIT)
         val runtime = reminderRuntimeState(now, zone, rows)
         val pickedWord = if (stats.totalWords == 0) {
             runCatching { dictionaryRepository.wordOfTheDay()?.lemma }.getOrNull()
@@ -205,7 +205,7 @@ class ReminderCoordinator @Inject constructor(
         val effectivePlannedAt = plannedAtMs ?: now.toEpochMilli()
         val settings = ReminderPrefs.settings(context).validated()
         val stats = statsRepository.currentStats()
-        val rows = historyDao.recent(HISTORY_READ_LIMIT)
+        val rows = historyDao.recentExcludingType(ReminderHistoryType.TEST, HISTORY_READ_LIMIT)
         val runtime = reminderRuntimeState(now, zone, rows)
         val pickedEntry = loadPickedEntry(stats.totalWords, settings)
         val pickedWord = pickedEntry?.lemma
@@ -294,7 +294,7 @@ class ReminderCoordinator @Inject constructor(
         val effectivePlannedAt = plannedAtMs ?: now.toEpochMilli()
         val settings = ReminderPrefs.settings(context).validated()
         val stats = statsRepository.currentStats()
-        val rows = historyDao.recent(HISTORY_READ_LIMIT)
+        val rows = historyDao.recentExcludingType(ReminderHistoryType.TEST, HISTORY_READ_LIMIT)
         val runtime = reminderRuntimeState(now, zone, rows)
         val dailyNext = if (settings.enabled) {
             nextReminderTime(
@@ -413,9 +413,9 @@ class ReminderCoordinator @Inject constructor(
         val settings = ReminderPrefs.settings(context).validated()
         if (!ReminderNotifier.canPostNotifications(context)) {
             recordDecision(
-                ReminderDiagnosticKind.TEST_DAILY,
+                ReminderDiagnosticKind.TEST,
                 ReminderDiagnosticOutcome.SKIP,
-                "PermissionDenied",
+                "DailyPermissionDenied",
             )
             DiagLog.log("REMINDER test daily skip reason=PermissionDenied")
             return false
@@ -445,15 +445,10 @@ class ReminderCoordinator @Inject constructor(
         }
         val wasSuggestion = content is DailyContent.SuggestWord
         val count = (content as? DailyContent.DueSummary)?.count ?: 0
-        val type = if (wasSuggestion) {
-            ReminderHistoryType.SUGGESTION
-        } else {
-            ReminderHistoryType.DAILY
-        }
         val postedAt = clock.millis()
         historyDao.insert(
             ReminderHistoryEntity(
-                type = type,
+                type = ReminderHistoryType.TEST,
                 plannedAtMs = now.toEpochMilli(),
                 postedAtMs = postedAt,
                 wasSuggestion = wasSuggestion,
@@ -465,13 +460,16 @@ class ReminderCoordinator @Inject constructor(
             content = content,
             titleStyle = dailySummaryTitleStyle(studyDayOf(now, zone).toEpochDay()),
             suggestionEntry = suggestionEntry,
+            historyType = ReminderHistoryType.TEST,
         )
         if (settings.enabled) arm()
-        DiagLog.log("REMINDER test daily type=$type count=$count")
+        DiagLog.log(
+            "REMINDER test daily type=${if (wasSuggestion) "suggestion" else "summary"} count=$count",
+        )
         recordDecision(
-            ReminderDiagnosticKind.TEST_DAILY,
+            ReminderDiagnosticKind.TEST,
             ReminderDiagnosticOutcome.NOTIFY,
-            if (wasSuggestion) "Suggestion" else "Summary",
+            if (wasSuggestion) "DailySuggestion" else "DailySummary",
         )
         return true
     }
@@ -481,9 +479,9 @@ class ReminderCoordinator @Inject constructor(
         val settings = ReminderPrefs.settings(context).validated()
         if (!ReminderNotifier.canPostNotifications(context)) {
             recordDecision(
-                ReminderDiagnosticKind.TEST_DUE,
+                ReminderDiagnosticKind.TEST,
                 ReminderDiagnosticOutcome.SKIP,
-                "PermissionDenied",
+                "DuePermissionDenied",
             )
             DiagLog.log("DUE test skip reason=PermissionDenied")
             return false
@@ -499,17 +497,22 @@ class ReminderCoordinator @Inject constructor(
         val postedAt = clock.millis()
         historyDao.insert(
             ReminderHistoryEntity(
-                type = ReminderHistoryType.DUE,
+                type = ReminderHistoryType.TEST,
                 plannedAtMs = now.toEpochMilli(),
                 postedAtMs = postedAt,
                 count = count,
             ),
         )
-        ReminderNotifier.postDue(context, count, dueWords)
+        ReminderNotifier.postDue(
+            context,
+            count,
+            dueWords,
+            historyType = ReminderHistoryType.TEST,
+        )
         if (settings.enabled) arm()
         DiagLog.log("DUE test count=$count")
         recordDecision(
-            ReminderDiagnosticKind.TEST_DUE,
+            ReminderDiagnosticKind.TEST,
             ReminderDiagnosticOutcome.NOTIFY,
             "DueAlert",
         )

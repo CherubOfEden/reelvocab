@@ -8,6 +8,7 @@ import app.reelvocab.core.data.db.ReminderHistoryDao
 import app.reelvocab.core.data.reminders.AdaptiveBackoff
 import app.reelvocab.core.data.reminders.DEFAULT_REMINDER_TIME
 import app.reelvocab.core.data.reminders.NothingDuePolicy
+import app.reelvocab.core.data.reminders.ReminderHistoryType
 import app.reelvocab.core.data.reminders.ReminderSettings
 import app.reelvocab.core.data.reminders.ReminderTimeFormat
 import app.reelvocab.core.data.reminders.lateTip
@@ -164,7 +165,7 @@ class RemindersViewModel @Inject constructor(
         }
         val now = clock.instant()
         val zone = ZoneId.systemDefault()
-        val rows = historyDao.recent(HISTORY_READ_LIMIT)
+        val rows = historyDao.recentExcludingType(ReminderHistoryType.TEST, HISTORY_READ_LIMIT)
         val runtime = reminderRuntimeState(now, zone, rows)
         val nextMs = if (settings.enabled) {
             nextReminderTime(

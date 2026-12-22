@@ -27,6 +27,7 @@ import app.reelvocab.core.data.reminders.REMINDER_SNOOZE_WORK_NAME
 import app.reelvocab.core.data.reminders.REMINDER_WORK_NAME
 import app.reelvocab.core.data.reminders.ReminderDiagnosticDecision
 import app.reelvocab.core.data.reminders.ReminderDiagnosticWork
+import app.reelvocab.core.data.reminders.ReminderHistoryType
 import app.reelvocab.core.data.reminders.reminderRuntimeState
 import app.reelvocab.core.data.stats.DebugMutableClock
 import app.reelvocab.core.designsystem.component.LoadingState
@@ -81,7 +82,7 @@ class ReminderDiagnosticsViewModel @Inject constructor(
             val now = debugClock.instant()
             val zone = ZoneId.systemDefault()
             val rows = withContext(Dispatchers.IO) {
-                historyDao.recent(HISTORY_READ_LIMIT)
+                historyDao.recentExcludingType(ReminderHistoryType.TEST, HISTORY_READ_LIMIT)
             }
             val runtime = reminderRuntimeState(now, zone, rows)
             val works = withContext(Dispatchers.IO) { readWorks() }

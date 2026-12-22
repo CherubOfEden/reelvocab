@@ -84,6 +84,7 @@ object ReminderNotifier {
         context: Context,
         dueCount: Int,
         titleStyle: DailySummaryTitleStyle,
+        historyType: String = ReminderNotificationType.Daily.historyType,
     ) {
         if (!canPostNotifications(context)) return
         ensureChannel(context)
@@ -103,8 +104,8 @@ object ReminderNotifier {
         val body = context.getString(R.string.reminder_review_time, reminderReviewMinutes(dueCount))
         val reviewPending = reviewNowPendingIntent(
             context,
-            ReminderNotificationType.Daily,
             RC_DAILY_REVIEW,
+            historyType,
         )
         val snoozePending = snoozePendingIntent(
             context,
@@ -119,8 +120,8 @@ object ReminderNotifier {
             .setDeleteIntent(
                 deletePendingIntent(
                     context,
-                    ReminderNotificationType.Daily,
                     RC_DAILY_DELETE,
+                    historyType,
                 ),
             )
             .addAction(
@@ -156,6 +157,7 @@ object ReminderNotifier {
         context: Context,
         wordId: String?,
         entry: DictionaryEntry? = null,
+        historyType: String = ReminderNotificationType.Suggestion.historyType,
     ) {
         if (!canPostNotifications(context)) return
         ensureChannel(context)
@@ -178,8 +180,9 @@ object ReminderNotifier {
             context,
             suggestionId,
             RC_SUGGESTION_REVIEW,
+            historyType,
         )
-        val notNowPending = notNowPendingIntent(context, RC_NOT_NOW)
+        val notNowPending = notNowPendingIntent(context, RC_NOT_NOW, historyType)
         val builder = baseBuilder(context, ReminderNotificationType.Suggestion)
             .setContentTitle(word)
             .setContentText(definition)
@@ -188,8 +191,8 @@ object ReminderNotifier {
             .setDeleteIntent(
                 deletePendingIntent(
                     context,
-                    ReminderNotificationType.Suggestion,
                     RC_SUGGESTION_DELETE,
+                    historyType,
                 ),
             )
             .addAction(
@@ -209,7 +212,12 @@ object ReminderNotifier {
     }
 
     @SuppressLint("MissingPermission")
-    fun postDue(context: Context, count: Int, words: List<String>) {
+    fun postDue(
+        context: Context,
+        count: Int,
+        words: List<String>,
+        historyType: String = ReminderNotificationType.Due.historyType,
+    ) {
         if (count <= 0) {
             cancelDue(context)
             return
@@ -244,8 +252,8 @@ object ReminderNotifier {
         }
         val reviewPending = reviewNowPendingIntent(
             context,
-            ReminderNotificationType.Due,
             RC_DUE_REVIEW,
+            historyType,
         )
         val snoozePending = snoozePendingIntent(
             context,
@@ -260,8 +268,8 @@ object ReminderNotifier {
             .setDeleteIntent(
                 deletePendingIntent(
                     context,
-                    ReminderNotificationType.Due,
                     RC_DUE_DELETE,
+                    historyType,
                 ),
             )
             .addAction(
@@ -285,12 +293,23 @@ object ReminderNotifier {
         content: DailyContent,
         titleStyle: DailySummaryTitleStyle,
         suggestionEntry: DictionaryEntry? = null,
+        historyType: String? = null,
     ) {
         when (content) {
             is DailyContent.DueSummary ->
-                postDailySummary(context, content.count, titleStyle)
+                postDailySummary(
+                    context,
+                    content.count,
+                    titleStyle,
+                    historyType ?: ReminderNotificationType.Daily.historyType,
+                )
             is DailyContent.SuggestWord ->
-                postSuggestion(context, content.word, suggestionEntry)
+                postSuggestion(
+                    context,
+                    content.word,
+                    suggestionEntry,
+                    historyType ?: ReminderNotificationType.Suggestion.historyType,
+                )
             is DailyContent.Skip -> Unit
         }
     }
@@ -367,14 +386,14 @@ object ReminderNotifier {
 
     private fun reviewNowPendingIntent(
         context: Context,
-        type: ReminderNotificationType,
         requestCode: Int,
+        historyType: String,
     ): PendingIntent = PendingIntent.getActivity(
         context,
         requestCode,
         Intent(context, MainActivity::class.java)
             .putExtra(MainActivity.EXTRA_OPEN_REVIEW, true)
-            .putExtra(MainActivity.EXTRA_REMINDER_HISTORY_TYPE, type.historyType)
+            .putExtra(MainActivity.EXTRA_REMINDER_HISTORY_TYPE, historyType)
             .addFlags(activityFlags()),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
@@ -383,15 +402,13 @@ object ReminderNotifier {
         context: Context,
         wordId: String,
         requestCode: Int,
+        historyType: String,
     ): PendingIntent = PendingIntent.getActivity(
         context,
         requestCode,
         Intent(context, MainActivity::class.java)
             .putExtra(MainActivity.EXTRA_SUGGESTED_WORD_ID, wordId)
-            .putExtra(
-                MainActivity.EXTRA_REMINDER_HISTORY_TYPE,
-                ReminderNotificationType.Suggestion.historyType,
-            )
+            .putExtra(MainActivity.EXTRA_REMINDER_HISTORY_TYPE, historyType)
             .addFlags(activityFlags()),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
@@ -411,33 +428,33 @@ object ReminderNotifier {
 
     private fun deletePendingIntent(
         context: Context,
-        type: ReminderNotificationType,
         requestCode: Int,
+        historyType: String,
     ): PendingIntent = PendingIntent.getBroadcast(
         context,
         requestCode,
         Intent(context, ReminderActionReceiver::class.java)
             .setAction(ReminderActionReceiver.ACTION_DISMISSED)
-            .putExtra(ReminderActionReceiver.EXTRA_HISTORY_TYPE, type.historyType),
+            .putExtra(ReminderActionReceiver.EXTRA_HISTORY_TYPE, historyType),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    private fun notNowPendingIntent(context: Context, requestCode: Int): PendingIntent =
-        PendingIntent.getBroadcast(
-            context,
-            requestCode,
-            Intent(context, ReminderActionReceiver::class.java)
-                .setAction(ReminderActionReceiver.ACTION_NOT_NOW)
-                .putExtra(
-                    ReminderActionReceiver.EXTRA_NOTIFICATION_ID,
-                    ReminderNotificationType.Suggestion.notificationId,
-                )
-                .putExtra(
-                    ReminderActionReceiver.EXTRA_HISTORY_TYPE,
-                    ReminderNotificationType.Suggestion.historyType,
-                ),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
+    private fun notNowPendingIntent(
+        context: Context,
+        requestCode: Int,
+        historyType: String,
+    ): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        requestCode,
+        Intent(context, ReminderActionReceiver::class.java)
+            .setAction(ReminderActionReceiver.ACTION_NOT_NOW)
+            .putExtra(
+                ReminderActionReceiver.EXTRA_NOTIFICATION_ID,
+                ReminderNotificationType.Suggestion.notificationId,
+            )
+            .putExtra(ReminderActionReceiver.EXTRA_HISTORY_TYPE, historyType),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
 
     private fun activityFlags(): Int =
         Intent.FLAG_ACTIVITY_NEW_TASK or

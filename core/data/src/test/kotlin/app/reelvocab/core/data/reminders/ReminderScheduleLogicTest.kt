@@ -203,4 +203,27 @@ class ReminderScheduleLogicTest {
         assertEquals(1, state.todaysCount)
         assertTrue(state.adaptiveState.consecutiveIgnored == 1)
     }
+
+    @Test
+    fun `runtime state ignores dismissed test notification rows`() {
+        val now = localInstant(2026, 12, 1, 10, 0)
+        val rows = (0 until 5).map { index ->
+            ReminderHistoryEntity(
+                type = ReminderHistoryType.TEST,
+                plannedAtMs = localInstant(2026, 12, 1, 8, index).toEpochMilli(),
+                postedAtMs = localInstant(2026, 12, 1, 8, index).toEpochMilli(),
+                dismissedAtMs = localInstant(2026, 12, 1, 8, index + 1).toEpochMilli(),
+                wasSuggestion = index % 2 == 0,
+                count = if (index % 2 == 0) 0 else 3,
+            )
+        }
+
+        val state = reminderRuntimeState(now, lagos, rows)
+
+        assertEquals(0, state.todaysCount)
+        assertEquals(0, state.alertsToday)
+        assertNull(state.lastReminderAt)
+        assertNull(state.lastAlertAt)
+        assertEquals(AdaptiveState(), state.adaptiveState)
+    }
 }

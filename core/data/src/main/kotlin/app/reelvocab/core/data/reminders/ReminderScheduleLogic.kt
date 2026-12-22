@@ -16,6 +16,7 @@ object ReminderHistoryType {
     const val SUGGESTION = "suggestion"
     const val DUE = "due"
     const val SNOOZE = "snooze"
+    const val TEST = "test"
 }
 
 data class ReminderRuntimeState(
