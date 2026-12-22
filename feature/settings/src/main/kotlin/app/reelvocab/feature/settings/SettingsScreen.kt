@@ -107,9 +107,6 @@ fun SettingsScreen(
 onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
     onOpenDiag: (() -> Unit)? = null,
     onOpenDebugStats: (() -> Unit)? = null,
-    onOpenReminderDiagnostics: (() -> Unit)? = null,
-    onAddSampleNotification: (() -> Unit)? = null,
-    onResetGuideState: (() -> Unit)? = null,
     bubbleSettings: BubbleSettings = BubbleSettings(),
     onBubbleSettingsChange: ((BubbleSettings) -> Unit)? = null,
     onRequestAddTile: (() -> Unit)? = null,
@@ -545,77 +542,12 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                 }
             }
         }
-            if (onOpenDiag != null) {
-            item {
-                SettingsRow(
-                    label = stringResource(R.string.settings_diag_title),
-                    value = null,
-                    onClick = onOpenDiag,
-                )
-            }
-        }
-
-        if (onOpenDebugStats != null) {
-            item {
-                SettingsRow(
-                    label = "Study stats (debug)",
-                    value = null,
-                    onClick = onOpenDebugStats,
-                )
-            }
-        }
-        if (onOpenReminderDiagnostics != null) {
-            item {
-                SettingsRow(
-                    label = stringResource(R.string.settings_debug_reminder_diagnostics_label),
-                    value = null,
-                    onClick = onOpenReminderDiagnostics,
-                )
-            }
-        }
-        if (onAddSampleNotification != null) {
-            item {
-                SettingsRow(
-                    label = stringResource(R.string.settings_debug_add_notification_label),
-                    value = null,
-                    onClick = onAddSampleNotification,
-                )
-            }
-        }
-        if (onResetGuideState != null) {
-            item {
-                SettingsRow(
-                    label = stringResource(R.string.settings_debug_reset_guide_label),
-                    value = null,
-                    onClick = onResetGuideState,
-                )
-            }
-        }
-
         item {
             SettingsRow(
                 label = stringResource(R.string.settings_licenses_label),
                 value = null,
                 onClick = onOpenLicenses,
             )
-        }
-        if (onOpenDesignSystem != null) {
-            item {
-                SettingsRow(
-                    label = stringResource(R.string.settings_design_system_label),
-                    value = null,
-                    onClick = onOpenDesignSystem,
-                )
-            }
-        }
-        if (onOpenDictionaryProbe != null) {
-            item {
-                SettingsRow(
-                    label = stringResource(R.string.settings_dictionary_probe_label),
-                    value = null,
-                    onClick = onOpenDictionaryProbe,
-                )
-            }
         }
 
         item {
@@ -631,6 +563,54 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                     style = ReelTheme.type.bodyM,
                     color = colors.textSecondary,
                 )
+            }
+        }
+
+        val hasDeveloperTools = onOpenDiag != null ||
+            onOpenDebugStats != null ||
+            onOpenDesignSystem != null ||
+            onOpenDictionaryProbe != null
+        if (hasDeveloperTools) {
+            item {
+                SettingsSectionHeader(
+                    text = stringResource(R.string.settings_section_developer_debug),
+                )
+            }
+            if (onOpenDiag != null) {
+                item {
+                    SettingsRow(
+                        label = stringResource(R.string.settings_diag_title),
+                        value = null,
+                        onClick = onOpenDiag,
+                    )
+                }
+            }
+            if (onOpenDebugStats != null) {
+                item {
+                    SettingsRow(
+                        label = "Study stats (debug)",
+                        value = null,
+                        onClick = onOpenDebugStats,
+                    )
+                }
+            }
+            if (onOpenDesignSystem != null) {
+                item {
+                    SettingsRow(
+                        label = stringResource(R.string.settings_design_system_label),
+                        value = null,
+                        onClick = onOpenDesignSystem,
+                    )
+                }
+            }
+            if (onOpenDictionaryProbe != null) {
+                item {
+                    SettingsRow(
+                        label = stringResource(R.string.settings_dictionary_probe_label),
+                        value = null,
+                        onClick = onOpenDictionaryProbe,
+                    )
+                }
             }
         }
     }

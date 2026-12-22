@@ -84,6 +84,7 @@ private sealed interface TimePickerTarget {
 @Composable
 fun RemindersScreen(
     onBack: () -> Unit,
+    onOpenReminderDiagnostics: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val viewModel: RemindersViewModel = hiltViewModel()
@@ -519,6 +520,15 @@ fun RemindersScreen(
                     color = colors.textSecondary,
                     modifier = Modifier.padding(top = ReelTheme.spacing.m),
                 )
+            }
+            if (onOpenReminderDiagnostics != null) {
+                item {
+                    ReelListRow(
+                        label = stringResource(R.string.reminder_diagnostics_title),
+                        value = null,
+                        onClick = onOpenReminderDiagnostics,
+                    )
+                }
             }
         }
     }

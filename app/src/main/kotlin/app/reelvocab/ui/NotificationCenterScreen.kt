@@ -20,6 +20,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.SnackbarDuration
@@ -77,6 +79,7 @@ fun NotificationCenterScreen(
     onUndo: (Long) -> Unit = {},
     onUndoDismissed: (Long) -> Unit = {},
     onItemClick: (NotificationItem) -> Unit = {},
+    onAddSampleNotification: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = ReelTheme.colors
@@ -85,6 +88,7 @@ fun NotificationCenterScreen(
     val deletedMessage = stringResource(R.string.notifications_deleted)
     val clearedMessage = stringResource(R.string.notifications_cleared_all)
     var confirmClearAll by rememberSaveable { mutableStateOf(false) }
+    var menuOpen by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(state.pendingUndo?.token) {
         val pending = state.pendingUndo ?: return@LaunchedEffect
@@ -143,6 +147,35 @@ fun NotificationCenterScreen(
                                 contentDescription = stringResource(R.string.notifications_clear_all),
                                 tint = colors.textSecondary,
                             )
+                        }
+                    }
+                    if (onAddSampleNotification != null) {
+                        Box {
+                            IconButton(onClick = { menuOpen = true }) {
+                                Icon(
+                                    imageVector = ReelIcons.EllipsisVertical,
+                                    contentDescription = stringResource(R.string.notifications_more),
+                                    tint = colors.textSecondary,
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = menuOpen,
+                                onDismissRequest = { menuOpen = false },
+                            ) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            stringResource(
+                                                R.string.notifications_add_sample_debug,
+                                            ),
+                                        )
+                                    },
+                                    onClick = {
+                                        menuOpen = false
+                                        onAddSampleNotification?.invoke()
+                                    },
+                                )
+                            }
                         }
                     }
                 }

@@ -327,6 +327,8 @@
     <string name="notifications_deleted">Notification deleted</string>
     <string name="notifications_cleared_all">All notifications cleared</string>
     <string name="notifications_undo">Undo</string>
+    <string name="notifications_more">More</string>
+    <string name="notifications_add_sample_debug">Add sample notification</string>
     <string name="home_reminder_enabled">Daily reminder on at %1$s</string>
     <string name="home_reminder_change">Change</string>
     <string name="reminder_enable_failed">Could not turn on reminders. Try again.</string>
@@ -343,6 +345,8 @@
     <string name="guide_step_reminders_enable">Turn on daily reminder</string>
     <string name="guide_step_reminders_not_now">Not now</string>
     <string name="guide_step_final">The menu (top left) has your guides, notes and settings. Open any video, tap the bubble and capture a word.</string>
+    <string name="guide_debug_reset_state">Reset guide state</string>
+    <string name="debug_section_title">Debug</string>
 
     <string name="reminders_title">Reminders</string>
     <string name="reminders_master_label">Daily reminders</string>

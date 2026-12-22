@@ -15,16 +15,24 @@ fun MenuInfoPage(
     menuId: MenuItemId,
     onBack: () -> Unit,
     onStartGuide: (() -> Unit)? = null,
+    onResetGuideState: (() -> Unit)? = null,
 ) {
     val content = menuInfoContent(menuId)
     val startGuideLabel = stringResource(R.string.guide_start)
     val showStartGuide = menuId == MenuItemId.Guide && onStartGuide != null
+    val showDebugReset = menuId == MenuItemId.Guide && onResetGuideState != null
     InfoPage(
         title = content.title,
         sections = content.sections,
         onBack = onBack,
         actionLabel = if (showStartGuide) startGuideLabel else null,
         onAction = if (showStartGuide) onStartGuide else null,
+        debugActionLabel = if (showDebugReset) {
+            stringResource(R.string.guide_debug_reset_state)
+        } else {
+            null
+        },
+        onDebugAction = if (showDebugReset) onResetGuideState else null,
     )
 }
 

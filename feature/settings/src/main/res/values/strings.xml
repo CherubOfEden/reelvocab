@@ -105,7 +105,5 @@
     <string name="settings_default_tag">Default</string>
     <string name="settings_save">Save</string>
     <string name="settings_bubble_add_tile_label">Add Quick Settings Tile</string>
-    <string name="settings_debug_add_notification_label">Add sample notification (debug)</string>
-    <string name="settings_debug_reset_guide_label">Reset guide state</string>
-    <string name="settings_debug_reminder_diagnostics_label">Reminder diagnostics</string>
+    <string name="settings_section_developer_debug">Developer (debug)</string>
 </resources>

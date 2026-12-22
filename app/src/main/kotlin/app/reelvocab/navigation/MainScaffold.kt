@@ -654,6 +654,11 @@ fun MainScaffold(
                                 NotificationTarget.None -> Unit
                             }
                         },
+                        onAddSampleNotification = if (BuildConfig.DEBUG) {
+                            { notificationViewModel.addSample() }
+                        } else {
+                            null
+                        },
                     )
                 }
 
@@ -744,7 +749,14 @@ fun MainScaffold(
                 }
 
                 composable<RemindersRoute> {
-                    RemindersScreen(onBack = { navController.popBackStack() })
+                    RemindersScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenReminderDiagnostics = if (BuildConfig.DEBUG) {
+                            { navController.navigate(ReminderDiagnosticsRoute) }
+                        } else {
+                            null
+                        },
+                    )
                 }
 
                 composable<SettingsRoute> {
@@ -797,24 +809,6 @@ fun MainScaffold(
                                 reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
                                 navController.navigate(DebugStatsRoute)
                             }
-                        } else {
-                            null
-                        },
-                        onOpenReminderDiagnostics = if (BuildConfig.DEBUG) {
-                            {
-                                reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
-                                navController.navigate(ReminderDiagnosticsRoute)
-                            }
-                        } else {
-                            null
-                        },
-                        onAddSampleNotification = if (BuildConfig.DEBUG) {
-                            { notificationViewModel.addSample() }
-                        } else {
-                            null
-                        },
-                        onResetGuideState = if (BuildConfig.DEBUG) {
-                            { guideViewModel.resetGuideState() }
                         } else {
                             null
                         },
@@ -908,6 +902,11 @@ fun MainScaffold(
                             reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
                             navController.navigateTab(ReelTab.Home, currentRoute)
                             guideViewModel.startGuide()
+                        },
+                        onResetGuideState = if (BuildConfig.DEBUG) {
+                            { guideViewModel.resetGuideState() }
+                        } else {
+                            null
                         },
                     )
                 }
