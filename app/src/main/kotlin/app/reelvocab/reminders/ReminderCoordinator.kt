@@ -27,22 +27,29 @@ import app.reelvocab.core.data.reminders.ReminderArmPlan
 import app.reelvocab.core.data.reminders.ReminderDecision
 import app.reelvocab.core.data.reminders.ReminderHistory
 import app.reelvocab.core.data.reminders.ReminderHistoryType
+import app.reelvocab.core.data.reminders.NothingDuePolicy
 import app.reelvocab.core.data.reminders.ReminderRuntimeState
 import app.reelvocab.core.data.reminders.ReminderSettings
 import app.reelvocab.core.data.reminders.ReminderSkipReason
 import app.reelvocab.core.data.reminders.ReminderStats
 import app.reelvocab.core.data.reminders.ReminderWorkSpec
+import app.reelvocab.core.data.reminders.ReviewStartedBus
 import app.reelvocab.core.data.reminders.dailyContent
+import app.reelvocab.core.data.reminders.dailySummaryTitleStyle
 import app.reelvocab.core.data.reminders.decide
 import app.reelvocab.core.data.reminders.dueAlertDecision
 import app.reelvocab.core.data.reminders.dueAlertNotificationState
 import app.reelvocab.core.data.reminders.nextReminderTime
 import app.reelvocab.core.data.reminders.reminderArmPlan
 import app.reelvocab.core.data.reminders.reminderRuntimeState
+import app.reelvocab.core.data.reminders.resolveQuietHours
 import app.reelvocab.core.data.reminders.validated
 import app.reelvocab.core.data.stats.ReviewCommittedBus
 import app.reelvocab.core.data.stats.StudyStatsRepository
+import app.reelvocab.core.data.stats.studyDayOf
+import app.reelvocab.core.domain.model.DictionaryEntry
 import app.reelvocab.core.domain.model.DictionaryRepository
+import app.reelvocab.core.domain.model.ReviewRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Clock
 import java.time.Duration
@@ -68,7 +75,9 @@ class ReminderCoordinator @Inject constructor(
     private val historyDao: ReminderHistoryDao,
     private val statsRepository: StudyStatsRepository,
     private val dictionaryRepository: DictionaryRepository,
+    private val reviews: ReviewRepository,
     private val reviewCommittedBus: ReviewCommittedBus,
+    private val reviewStartedBus: ReviewStartedBus,
     private val clock: Clock,
 ) {
 
@@ -83,6 +92,12 @@ class ReminderCoordinator @Inject constructor(
         scope.launch {
             reviewCommittedBus.events.collect {
                 onReviewCommitted()
+            }
+        }
+        scope.launch {
+            reviewStartedBus.events.collect {
+                ReminderNotifier.cancelAll(context)
+                cancelSnooze()
             }
         }
     }
@@ -111,6 +126,13 @@ class ReminderCoordinator @Inject constructor(
         val zone = ZoneId.systemDefault()
         val nowMs = now.toEpochMilli()
 
+        when (ReminderNotifier.permissionStatus(context)) {
+            ReminderPermissionStatus.NeedsPermission ->
+                DiagLog.log("REMINDER permission=NeedsPermission")
+            is ReminderPermissionStatus.Denied ->
+                DiagLog.log("REMINDER permission=Denied")
+            ReminderPermissionStatus.Allowed -> Unit
+        }
         cancelLegacyAlarms()
         ReminderNotifier.cancelLegacyNotifications(context)
 
@@ -179,11 +201,8 @@ class ReminderCoordinator @Inject constructor(
         val stats = statsRepository.currentStats()
         val rows = historyDao.recent(HISTORY_READ_LIMIT)
         val runtime = reminderRuntimeState(now, zone, rows)
-        val pickedWord = if (stats.totalWords == 0) {
-            runCatching { dictionaryRepository.wordOfTheDay()?.lemma }.getOrNull()
-        } else {
-            null
-        }
+        val pickedEntry = loadPickedEntry(stats.totalWords, settings)
+        val pickedWord = pickedEntry?.lemma
         val reminderStats = ReminderStats(
             deckWords = stats.totalWords,
             due = stats.dueCount,
@@ -214,6 +233,11 @@ class ReminderCoordinator @Inject constructor(
                 } else {
                     ReminderHistoryType.DAILY
                 }
+                val suggestionEntry = if (content is DailyContent.SuggestWord) {
+                    resolveSuggestionEntry(content.word, pickedEntry)
+                } else {
+                    null
+                }
                 val postedAt = clock.millis()
                 historyDao.insert(
                     ReminderHistoryEntity(
@@ -224,7 +248,12 @@ class ReminderCoordinator @Inject constructor(
                         count = count,
                     ),
                 )
-                ReminderNotifier.postDaily(context, content)
+                ReminderNotifier.postDailyContent(
+                    context = context,
+                    content = content,
+                    titleStyle = dailySummaryTitleStyle(studyDayOf(now, zone).toEpochDay()),
+                    suggestionEntry = suggestionEntry,
+                )
                 DiagLog.log("REMINDER notify type=$type count=$count")
             }
             is ReminderDecision.Skip -> {
@@ -288,6 +317,10 @@ class ReminderCoordinator @Inject constructor(
                     return
                 }
                 val postedAt = clock.millis()
+                val dueWords = runCatching {
+                    reviews.dueCards(now.toEpochMilli(), MAX_DUE_WORDS)
+                        .map { it.card.headword }
+                }.getOrDefault(emptyList())
                 historyDao.insert(
                     ReminderHistoryEntity(
                         type = ReminderHistoryType.DUE,
@@ -296,7 +329,7 @@ class ReminderCoordinator @Inject constructor(
                         count = decision.count,
                     ),
                 )
-                ReminderNotifier.postDue(context, decision.count)
+                ReminderNotifier.postDue(context, decision.count, dueWords)
                 val plan = arm()
                 DiagLog.log(
                     "DUE notify count=${decision.count} next=${nextDue(plan, zone)}",
@@ -335,13 +368,11 @@ class ReminderCoordinator @Inject constructor(
 
     suspend fun performSnooze() {
         val now = clock.instant()
+        val zone = ZoneId.systemDefault()
         val settings = ReminderPrefs.settings(context).validated()
         val stats = statsRepository.currentStats()
-        val pickedWord = if (stats.totalWords == 0) {
-            runCatching { dictionaryRepository.wordOfTheDay()?.lemma }.getOrNull()
-        } else {
-            null
-        }
+        val pickedEntry = loadPickedEntry(stats.totalWords, settings)
+        val pickedWord = pickedEntry?.lemma
         val content = when (
             val base = dailyContent(
                 deckWords = stats.totalWords,
@@ -361,6 +392,11 @@ class ReminderCoordinator @Inject constructor(
             DiagLog.log("REMINDER snooze skip reason=PermissionDenied")
             return
         }
+        val suggestionEntry = if (content is DailyContent.SuggestWord) {
+            resolveSuggestionEntry(content.word, pickedEntry)
+        } else {
+            null
+        }
         val postedAt = clock.millis()
         historyDao.insert(
             ReminderHistoryEntity(
@@ -371,13 +407,30 @@ class ReminderCoordinator @Inject constructor(
                 count = (content as? DailyContent.DueSummary)?.count ?: 0,
             ),
         )
-        ReminderNotifier.postDaily(context, content)
+        ReminderNotifier.postDailyContent(
+            context = context,
+            content = content,
+            titleStyle = dailySummaryTitleStyle(studyDayOf(now, zone).toEpochDay()),
+            suggestionEntry = suggestionEntry,
+        )
         DiagLog.log("REMINDER snooze notify")
     }
 
     fun scheduleSnooze() {
+        val settings = ReminderPrefs.settings(context).validated()
+        val now = clock.instant()
+        val zone = ZoneId.systemDefault()
+        val target = now.atZone(zone).plusHours(1)
+        val resolved = resolveQuietHours(
+            date = target.toLocalDate(),
+            time = target.toLocalTime(),
+            quietStart = settings.quietStart,
+            quietEnd = settings.quietEnd,
+        )
+        val targetInstant = resolved.atZone(zone).toInstant()
+        val delayMs = Duration.between(now, targetInstant).toMillis().coerceAtLeast(0L)
         val request = OneTimeWorkRequestBuilder<ReminderWorker>()
-            .setInitialDelay(SNOOZE_DELAY_MINUTES, TimeUnit.MINUTES)
+            .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
             .setInputData(workDataOf(ReminderWorker.KEY_SNOOZE to true))
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(
@@ -405,7 +458,11 @@ class ReminderCoordinator @Inject constructor(
         when (val state = dueAlertNotificationState(dueNow)) {
             is DueAlertNotificationState.Update -> {
                 if (ReminderNotifier.isDueNotificationActive(context)) {
-                    ReminderNotifier.postDue(context, state.count)
+                    val dueWords = runCatching {
+                        reviews.dueCards(clock.millis(), MAX_DUE_WORDS)
+                            .map { it.card.headword }
+                    }.getOrDefault(emptyList())
+                    ReminderNotifier.postDue(context, state.count, dueWords)
                 }
             }
             DueAlertNotificationState.Cancel -> ReminderNotifier.cancelDue(context)
@@ -436,6 +493,30 @@ class ReminderCoordinator @Inject constructor(
             DiagLog.log("REMINDER guardian rearm reason=${if (changed) "changed" else "missing"}")
             arm()
         }
+    }
+
+    private suspend fun loadPickedEntry(
+        totalWords: Int,
+        settings: ReminderSettings,
+    ): DictionaryEntry? {
+        if (totalWords > 0 && settings.whenNothingDue != NothingDuePolicy.SuggestWord) {
+            return null
+        }
+        return runCatching { dictionaryRepository.wordOfTheDay() }.getOrNull()
+    }
+
+    private suspend fun resolveSuggestionEntry(
+        word: String?,
+        pickedEntry: DictionaryEntry?,
+    ): DictionaryEntry? {
+        if (word != null) {
+            if (pickedEntry != null && pickedEntry.lemma.equals(word, ignoreCase = true)) {
+                return pickedEntry
+            }
+            return runCatching { dictionaryRepository.lookupLocal(word) }.getOrNull()
+                ?: pickedEntry
+        }
+        return pickedEntry ?: runCatching { dictionaryRepository.wordOfTheDay() }.getOrNull()
     }
 
     private fun dueRetryAt(
@@ -520,7 +601,7 @@ class ReminderCoordinator @Inject constructor(
 
     private companion object {
         const val HISTORY_READ_LIMIT = 100
-        const val SNOOZE_DELAY_MINUTES = 10L
+        const val MAX_DUE_WORDS = 5
         const val REVIEW_DEBOUNCE_MS = 2_000L
         const val GUARDIAN_INTERVAL_HOURS = 6L
         const val GUARDIAN_FLEX_HOURS = 1L

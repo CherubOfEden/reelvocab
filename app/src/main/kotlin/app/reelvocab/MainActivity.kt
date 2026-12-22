@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.reelvocab.core.data.reminders.ReminderReviewTarget
 import app.reelvocab.core.designsystem.component.LoadingState
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.designsystem.tts.ProvideReelSpeaker
@@ -26,12 +27,23 @@ import app.reelvocab.data.AppearancePrefs
 import app.reelvocab.feature.settings.ThemeMode
 import app.reelvocab.navigation.MainScaffold
 import app.reelvocab.onboarding.OnboardingScreen
+import app.reelvocab.reminders.ReminderSuggestedWordSaver
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
+    @Inject lateinit var suggestedWordSaver: ReminderSuggestedWordSaver
+    @Inject lateinit var reviewTarget: ReminderReviewTarget
+
     private val viewModel: MainViewModel by viewModels()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var pendingReview by mutableStateOf(false)
     private var pendingSettings by mutableStateOf(false)
 
@@ -42,10 +54,7 @@ class MainActivity : ComponentActivity() {
         // Check for pending crash dialog from recording crashes
         (application as? ReelVocabApp)?.showPendingCrashDialog(this)
         
-        pendingReview = intent?.getBooleanExtra(EXTRA_OPEN_REVIEW, false) == true
-        pendingSettings = intent?.getBooleanExtra(EXTRA_OPEN_SETTINGS, false) == true
-        intent?.removeExtra(EXTRA_OPEN_REVIEW)
-        intent?.removeExtra(EXTRA_OPEN_SETTINGS)
+        handleIntent(intent)
         setContent {
             var themeMode by remember { mutableStateOf(AppearancePrefs.themeMode(this)) }
             val darkTheme = when (themeMode) {
@@ -107,6 +116,16 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        handleIntent(intent)
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        if (intent == null) return
         if (intent.getBooleanExtra(EXTRA_OPEN_REVIEW, false)) {
             pendingReview = true
             intent.removeExtra(EXTRA_OPEN_REVIEW)
@@ -115,10 +134,20 @@ class MainActivity : ComponentActivity() {
             pendingSettings = true
             intent.removeExtra(EXTRA_OPEN_SETTINGS)
         }
+        val suggestedWordId = intent.getStringExtra(EXTRA_SUGGESTED_WORD_ID)
+        if (!suggestedWordId.isNullOrBlank()) {
+            intent.removeExtra(EXTRA_SUGGESTED_WORD_ID)
+            scope.launch {
+                val cardId = runCatching { suggestedWordSaver.save(suggestedWordId) }.getOrNull()
+                if (cardId != null) reviewTarget.set(cardId)
+                pendingReview = true
+            }
+        }
     }
 
     companion object {
         const val EXTRA_OPEN_REVIEW = "app.reelvocab.extra.OPEN_REVIEW"
         const val EXTRA_OPEN_SETTINGS = "app.reelvocab.extra.OPEN_SETTINGS"
+        const val EXTRA_SUGGESTED_WORD_ID = "suggested_word_id"
     }
 }

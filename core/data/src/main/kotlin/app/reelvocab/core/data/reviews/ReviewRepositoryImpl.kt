@@ -36,6 +36,12 @@ class ReviewRepositoryImpl @Inject constructor(
             ReviewCard(card = card.toDomain(), state = review.toDomain())
         }
 
+    override suspend fun cardForReview(cardId: Long): ReviewCard? {
+        val card = cardDao.byId(cardId) ?: return null
+        val review = reviewDao.byCard(cardId) ?: return null
+        return ReviewCard(card = card.toDomain(), state = review.toDomain())
+    }
+
     override suspend fun grade(
         cardId: Long,
         grade: ReviewGrade,

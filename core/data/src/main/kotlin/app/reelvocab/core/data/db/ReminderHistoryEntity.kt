@@ -33,4 +33,9 @@ interface ReminderHistoryDao {
 
     @androidx.room.Query("SELECT * FROM reminder_history ORDER BY posted_at DESC LIMIT :limit")
     suspend fun recent(limit: Int): List<ReminderHistoryEntity>
+
+    @androidx.room.Query(
+        "SELECT id FROM reminder_history WHERE type = :type ORDER BY posted_at DESC LIMIT 1",
+    )
+    suspend fun latestIdForType(type: String): Long?
 }

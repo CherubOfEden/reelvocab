@@ -3,6 +3,8 @@ package app.reelvocab.feature.today
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.reelvocab.core.common.Tags
+import app.reelvocab.core.data.reminders.ReminderReviewTarget
+import app.reelvocab.core.data.reminders.ReviewStartedBus
 import app.reelvocab.core.designsystem.component.DictionaryDetailModel
 import app.reelvocab.core.designsystem.component.DictionarySenseModel
 import app.reelvocab.core.designsystem.component.TagEditorModel
@@ -45,6 +47,8 @@ class ReviewViewModel @Inject constructor(
     private val cards: CardRepository,
     private val dictionary: DictionaryRepository,
     private val translation: TranslationService,
+    private val reviewTarget: ReminderReviewTarget,
+    private val reviewStartedBus: ReviewStartedBus,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ReviewUiState())
@@ -58,11 +62,21 @@ class ReviewViewModel @Inject constructor(
     fun start() {
         if (started) return
         started = true
+        reviewStartedBus.notifyReviewStarted()
         viewModelScope.launch {
             try {
                 val today = reviews.dueCards(System.currentTimeMillis())
+                val targetId = reviewTarget.consume()
+                val target = targetId?.let { id ->
+                    runCatching { reviews.cardForReview(id) }.getOrNull()
+                }
+                val queue = if (target != null && today.none { it.card.id == target.card.id }) {
+                    listOf(target) + today
+                } else {
+                    today
+                }
                 _state.update {
-                    it.copy(loading = false, queue = today, position = 0, reviewed = 0)
+                    it.copy(loading = false, queue = queue, position = 0, reviewed = 0)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled

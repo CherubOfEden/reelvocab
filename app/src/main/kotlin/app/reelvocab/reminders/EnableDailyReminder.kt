@@ -1,16 +1,9 @@
 package app.reelvocab.reminders
 
-import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
-import android.os.Build
 import android.provider.Settings
-import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import app.reelvocab.R
-import app.reelvocab.core.data.reminders.ReminderSettings
 import app.reelvocab.core.data.reminders.validated
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalTime
@@ -42,17 +35,11 @@ class EnableDailyReminder @Inject constructor(
         }
         ReminderPrefs.saveSettings(context, updated)
 
-        if (
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS,
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            return EnableDailyReminderResult.NeedsPermission
-        }
-        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
-            return deniedResult()
+        when (ReminderNotifier.permissionStatus(context)) {
+            ReminderPermissionStatus.NeedsPermission ->
+                return EnableDailyReminderResult.NeedsPermission
+            is ReminderPermissionStatus.Denied -> return deniedResult()
+            ReminderPermissionStatus.Allowed -> Unit
         }
 
         coordinator.arm()
