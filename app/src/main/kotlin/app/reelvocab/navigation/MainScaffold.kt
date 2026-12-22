@@ -1,6 +1,7 @@
 package app.reelvocab.navigation
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -36,6 +37,10 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -82,6 +87,8 @@ import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.data.bubble.BubbleSettings
 import app.reelvocab.core.data.guide.GuideStep
+import app.reelvocab.core.data.notifications.NotificationTarget
+import app.reelvocab.core.data.notifications.notificationTarget
 import app.reelvocab.core.data.shell.MenuDestination
 import app.reelvocab.core.data.shell.MenuItemId
 import app.reelvocab.feature.capture.CapturePreferences
@@ -121,9 +128,11 @@ import app.reelvocab.feature.today.TodayScreen
 import app.reelvocab.feature.today.TodayViewModel
 import app.reelvocab.guide.GuideViewModel
 import app.reelvocab.guide.SpotlightHost
+import app.reelvocab.reminders.EnableDailyReminderResult
 import app.reelvocab.reminders.ReminderPrefs
 import app.reelvocab.reminders.ReminderTimeFormat
 import app.reelvocab.reminders.ReminderScheduler
+import app.reelvocab.reminders.enableDailyReminder
 import app.reelvocab.ui.CloudSettingsState
 import app.reelvocab.ui.CloudSettingsViewModel
 import app.reelvocab.ui.DesignSystemGallery
@@ -159,6 +168,11 @@ private enum class ReelTab(
     Dictionary(R.string.tab_dictionary, ReelIcons.BookA, DictionaryRoute, DictionaryRoute::class),
     Library(R.string.tab_library, ReelIcons.Library, LibraryRoute, LibraryRoute::class),
     Notes(R.string.tab_notes, ReelIcons.NotebookPen, NotesRoute, NotesRoute::class),
+}
+
+private enum class PendingReminderSource {
+    Home,
+    Guide,
 }
 
 private object PlayerTrackListNavType : NavType<List<PlayerTrack>>(isNullableAllowed = false) {
@@ -210,9 +224,66 @@ fun MainScaffold(
         mutableStateOf(CapturePreferences.cropMaskEnabled(context))
     }
     var bubbleSettings by remember { mutableStateOf(CapturePreferences.bubbleSettings(context)) }
+    var remindersEnabled by remember { mutableStateOf(ReminderPrefs.isEnabled(context)) }
+    var pendingReminderSource by remember { mutableStateOf<PendingReminderSource?>(null) }
+    var retryReminderSource by remember { mutableStateOf<PendingReminderSource?>(null) }
+    var guideReminderMessage by remember { mutableStateOf<String?>(null) }
+    var guideReminderActionLabel by remember { mutableStateOf<String?>(null) }
+    var guideReminderIntent by remember { mutableStateOf<Intent?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val appLifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(appLifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                remindersEnabled = ReminderPrefs.isEnabled(context)
+            }
+        }
+        appLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { appLifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    suspend fun showHomeReminderDenied(
+        message: String,
+        actionLabel: String,
+        settingsIntent: Intent?,
+    ) {
+        val result = snackbarHostState.showSnackbar(
+            message = message,
+            actionLabel = actionLabel,
+            duration = SnackbarDuration.Long,
+        )
+        if (result == SnackbarResult.ActionPerformed) {
+            val intent = settingsIntent ?: notificationSettingsIntent(context)
+            runCatching { context.startActivity(intent) }
+        }
+    }
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
-    ) { }
+    ) { granted ->
+        val source = pendingReminderSource
+        pendingReminderSource = null
+        if (source != null) {
+            if (granted) {
+                retryReminderSource = source
+            } else {
+                val message = context.getString(R.string.reminder_permission_denied)
+                val actionLabel = context.getString(R.string.reminder_open_settings)
+                when (source) {
+                    PendingReminderSource.Home -> scope.launch {
+                        showHomeReminderDenied(
+                            message = message,
+                            actionLabel = actionLabel,
+                            settingsIntent = notificationSettingsIntent(context),
+                        )
+                    }
+                    PendingReminderSource.Guide -> {
+                        guideReminderMessage = message
+                        guideReminderActionLabel = actionLabel
+                        guideReminderIntent = notificationSettingsIntent(context)
+                    }
+                }
+            }
+        }
+    }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
@@ -336,18 +407,93 @@ fun MainScaffold(
             )
         }
     }
-    val enableReminder: () -> Unit = {
-        ReminderPrefs.setEnabled(context, true)
-        if (
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS,
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    val enableHomeReminder: () -> Unit = {
+        scope.launch {
+            val outcome = runCatching { enableDailyReminder(context)() }.getOrNull()
+            when (outcome) {
+                EnableDailyReminderResult.Enabled -> {
+                    remindersEnabled = true
+                    val result = snackbarHostState.showSnackbar(
+                        message = context.getString(
+                            R.string.home_reminder_enabled,
+                            ReminderPrefs.timeLabel(context),
+                        ),
+                        actionLabel = context.getString(R.string.home_reminder_change),
+                        duration = SnackbarDuration.Long,
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                        navController.navigate(RemindersRoute)
+                    }
+                }
+                EnableDailyReminderResult.NeedsPermission -> {
+                    pendingReminderSource = PendingReminderSource.Home
+                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+                is EnableDailyReminderResult.Denied -> {
+                    showHomeReminderDenied(
+                        message = outcome.message,
+                        actionLabel = outcome.actionLabel,
+                        settingsIntent = outcome.settingsIntent,
+                    )
+                }
+                null -> {
+                    showHomeReminderDenied(
+                        message = context.getString(R.string.reminder_enable_failed),
+                        actionLabel = context.getString(R.string.reminder_open_settings),
+                        settingsIntent = notificationSettingsIntent(context),
+                    )
+                }
+            }
         }
-        ReminderScheduler.schedule(context)
+    }
+    val enableGuideReminder: () -> Unit = {
+        scope.launch {
+            val outcome = runCatching { enableDailyReminder(context)() }.getOrNull()
+            when (outcome) {
+                EnableDailyReminderResult.Enabled -> {
+                    guideReminderMessage = null
+                    guideReminderActionLabel = null
+                    guideReminderIntent = null
+                    guideViewModel.onRemindersHandled()
+                }
+                EnableDailyReminderResult.NeedsPermission -> {
+                    pendingReminderSource = PendingReminderSource.Guide
+                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+                is EnableDailyReminderResult.Denied -> {
+                    guideReminderMessage = outcome.message
+                    guideReminderActionLabel = outcome.actionLabel
+                    guideReminderIntent = outcome.settingsIntent
+                }
+                null -> {
+                    guideReminderMessage = context.getString(R.string.reminder_enable_failed)
+                    guideReminderActionLabel = context.getString(R.string.reminder_open_settings)
+                    guideReminderIntent = notificationSettingsIntent(context)
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(retryReminderSource) {
+        when (val source = retryReminderSource) {
+            PendingReminderSource.Home -> {
+                retryReminderSource = null
+                enableHomeReminder()
+            }
+            PendingReminderSource.Guide -> {
+                retryReminderSource = null
+                enableGuideReminder()
+            }
+            null -> Unit
+        }
+    }
+    LaunchedEffect(guideState.active) {
+        if (!guideState.active) {
+            guideReminderMessage = null
+            guideReminderActionLabel = null
+            guideReminderIntent = null
+        }
     }
 
     CompositionLocalProvider(LocalGuideTargetRegistry provides guideTargets) {
@@ -377,6 +523,8 @@ fun MainScaffold(
                             MenuDestination.Games -> navController.navigate(InfoPageRoute(item.id.name))
                             MenuDestination.Notes ->
                                 navController.navigateTab(ReelTab.Notes, currentRoute)
+                            MenuDestination.Reminders ->
+                                navController.navigate(RemindersRoute)
                             MenuDestination.Settings -> navController.navigate(SettingsRoute)
                         }
                     },
@@ -387,6 +535,7 @@ fun MainScaffold(
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = ReelTheme.colors.base,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
             contentWindowInsets = if (immersivePlayer) {
                 WindowInsets(0, 0, 0, 0)
             } else {
@@ -430,6 +579,9 @@ fun MainScaffold(
                     LaunchedEffect(Unit) {
                         todayViewModel.refresh()
                     }
+                    LaunchedEffect(remindersEnabled) {
+                        todayViewModel.setRemindersEnabled(remindersEnabled)
+                    }
                     TodayScreen(
                         state = todayState,
                         pipActive = pipActive,
@@ -458,6 +610,9 @@ fun MainScaffold(
                             reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
                             navController.navigate(NotificationCenterRoute)
                         },
+                        remindersEnabled = remindersEnabled,
+                        onEnableReminders = enableHomeReminder,
+                        onDismissReminderPrompt = todayViewModel::dismissReminderPrompt,
                         unreadCount = notificationState.unreadCount,
                         onExploreWord = {
                             reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
@@ -475,6 +630,28 @@ fun MainScaffold(
                         state = notificationState,
                         onBack = { navController.popBackStack() },
                         onMarkAllRead = notificationViewModel::markAllRead,
+                        onDelete = notificationViewModel::delete,
+                        onClearAll = notificationViewModel::clearAll,
+                        onUndo = notificationViewModel::undo,
+                        onUndoDismissed = notificationViewModel::dismissUndo,
+                        onItemClick = { item ->
+                            notificationViewModel.markRead(item.id)
+                            when (notificationTarget(item.deepLink)) {
+                                NotificationTarget.Review -> {
+                                    reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                                    navController.navigate(ReviewRoute)
+                                }
+                                NotificationTarget.Reminders -> {
+                                    reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                                    navController.navigate(RemindersRoute)
+                                }
+                                NotificationTarget.Settings -> {
+                                    reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                                    navController.navigate(SettingsRoute)
+                                }
+                                NotificationTarget.None -> Unit
+                            }
+                        },
                     )
                 }
 
@@ -738,11 +915,19 @@ fun MainScaffold(
                 targetRegistry = guideTargets,
                 onNext = guideViewModel::next,
                 onSkip = guideViewModel::skip,
-                onEnableReminder = {
-                    enableReminder()
+                onEnableReminder = enableGuideReminder,
+                onRemindersDismiss = {
+                    guideReminderMessage = null
+                    guideReminderActionLabel = null
+                    guideReminderIntent = null
                     guideViewModel.onRemindersHandled()
                 },
-                onRemindersDismiss = guideViewModel::onRemindersHandled,
+                reminderMessage = guideReminderMessage,
+                reminderActionLabel = guideReminderActionLabel,
+                onOpenReminderSettings = {
+                    val intent = guideReminderIntent ?: notificationSettingsIntent(context)
+                    runCatching { context.startActivity(intent) }
+                },
             )
         }
     }
@@ -916,6 +1101,11 @@ private fun NavController.navigateTab(tab: ReelTab, currentRoute: String?) {
         restoreState = true
     }
 }
+
+private fun notificationSettingsIntent(context: Context): Intent =
+    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
 private fun WordCaptureMode.toSettingsMode(): WordMode = when (this) {
     WordCaptureMode.Ask -> WordMode.Ask

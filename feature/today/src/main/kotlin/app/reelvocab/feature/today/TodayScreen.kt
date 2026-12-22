@@ -70,11 +70,19 @@ fun TodayScreen(
     onStartReview: () -> Unit,
     onOpenMenu: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
+    remindersEnabled: Boolean = false,
+    onEnableReminders: () -> Unit = {},
+    onDismissReminderPrompt: () -> Unit = {},
     unreadCount: Int = 0,
     onExploreWord: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val viewModel: TodayViewModel = hiltViewModel()
+    val visibleCards = if (remindersEnabled) {
+        state.homeCards.filterNot { it == HomeCard.ReminderPrompt }
+    } else {
+        state.homeCards
+    }
     LaunchedEffect(state.wordDetailMissingWord) {
         state.wordDetailMissingWord?.let { word ->
             onExploreWord(word)
@@ -107,7 +115,7 @@ fun TodayScreen(
                 verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
             ) {
                 items(
-                    items = state.homeCards,
+                    items = visibleCards,
                     key = { it::class.qualifiedName ?: it.hashCode().toString() },
                 ) { card ->
                     when (card) {
@@ -156,8 +164,8 @@ fun TodayScreen(
                             onClick = {},
                         )
                         HomeCard.ReminderPrompt -> ReminderPromptCard(
-                            onEnable = onOpenSettings,
-                            onDismiss = {},
+                            onEnable = onEnableReminders,
+                            onDismiss = onDismissReminderPrompt,
                         )
                         HomeCard.BackupNudge -> BackupNudgeCard(
                             lastBackupAtMs = null,

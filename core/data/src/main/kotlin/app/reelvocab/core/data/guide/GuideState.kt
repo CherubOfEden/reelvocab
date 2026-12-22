@@ -1,6 +1,6 @@
 package app.reelvocab.core.data.guide
 
-const val REMINDERS_AVAILABLE = false
+const val REMINDERS_AVAILABLE = true
 
 enum class GuideStep {
     Bubble,

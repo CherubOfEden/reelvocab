@@ -243,6 +243,7 @@
     <string name="menu_movies">Movies</string>
     <string name="menu_games">Games</string>
     <string name="menu_notes">Notes</string>
+    <string name="menu_reminders">Reminders</string>
     <string name="menu_backup_storage">Backup and Storage</string>
     <string name="menu_plan_ai_usage">Plan and AI usage</string>
     <string name="menu_settings">Settings</string>
@@ -317,6 +318,18 @@
     <string name="notifications_streak_at_risk_body">Review one word today to keep your %1$d-day streak.</string>
     <string name="notification_sample_title">Sample notification</string>
     <string name="notification_sample_body">Saved from Diagnostics to test the notification center.</string>
+    <string name="notifications_delete">Delete notification</string>
+    <string name="notifications_clear_all">Clear all notifications</string>
+    <string name="notifications_clear_all_confirm_title">Clear all notifications?</string>
+    <string name="notifications_clear_all_confirm_body">This removes every notification from this screen. You can undo right after.</string>
+    <string name="notifications_clear_all_confirm_action">Clear all</string>
+    <string name="notifications_cancel">Cancel</string>
+    <string name="notifications_deleted">Notification deleted</string>
+    <string name="notifications_cleared_all">All notifications cleared</string>
+    <string name="notifications_undo">Undo</string>
+    <string name="home_reminder_enabled">Daily reminder on at %1$s</string>
+    <string name="home_reminder_change">Change</string>
+    <string name="reminder_enable_failed">Could not turn on reminders. Try again.</string>
 
     <string name="guide_start">Start guide</string>
     <string name="guide_next">Next</string>

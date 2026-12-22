@@ -15,6 +15,7 @@ internal fun MenuItemId.labelRes(): Int = when (this) {
     MenuItemId.Movies -> R.string.menu_movies
     MenuItemId.Games -> R.string.menu_games
     MenuItemId.Notes -> R.string.menu_notes
+    MenuItemId.Reminders -> R.string.menu_reminders
     MenuItemId.BackupAndStorage -> R.string.menu_backup_storage
     MenuItemId.PlanAndAiUsage -> R.string.menu_plan_ai_usage
     MenuItemId.Settings -> R.string.menu_settings

@@ -141,6 +141,7 @@ private fun menuInfoContent(menuId: MenuItemId): MenuInfoContent {
             InfoSection(body = stringResource(R.string.info_plan_ai_usage_coming_soon)),
         )
         MenuItemId.Notes -> emptyList()
+        MenuItemId.Reminders -> emptyList()
         MenuItemId.Settings -> emptyList()
     }
     return MenuInfoContent(title = title, sections = sections)

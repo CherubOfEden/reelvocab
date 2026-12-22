@@ -98,14 +98,29 @@ interface NotificationDao {
     @Query("SELECT * FROM notification_item ORDER BY created_at DESC, id DESC")
     fun observeAll(): Flow<List<NotificationItemEntity>>
 
+    @Query("SELECT * FROM notification_item ORDER BY created_at DESC, id DESC")
+    suspend fun getAll(): List<NotificationItemEntity>
+
+    @Query("SELECT * FROM notification_item WHERE id = :id")
+    suspend fun getById(id: Long): NotificationItemEntity?
+
     @Query("SELECT COUNT(*) FROM notification_item WHERE is_read = 0")
     fun observeUnreadCount(): Flow<Int>
 
     @Insert
     suspend fun insert(item: NotificationItemEntity): Long
 
+    @Query("UPDATE notification_item SET is_read = 1 WHERE id = :id")
+    suspend fun markRead(id: Long)
+
     @Query("UPDATE notification_item SET is_read = 1 WHERE is_read = 0")
     suspend fun markAllRead()
+
+    @Query("DELETE FROM notification_item WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM notification_item")
+    suspend fun deleteAll()
 
     @Query("SELECT COUNT(*) FROM notification_item WHERE type = :type AND created_at >= :startMs AND created_at < :endMs")
     suspend fun countTypeBetween(type: String, startMs: Long, endMs: Long): Int

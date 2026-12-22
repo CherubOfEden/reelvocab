@@ -12,7 +12,16 @@ class GuideStateTest {
         var state = GuideState()
         val steps = guideSteps()
         assertEquals(GuideStep.Bubble, state.currentStep)
-        assertEquals(listOf(GuideStep.Bubble, GuideStep.Alarm, GuideStep.Bell, GuideStep.Final), steps)
+        assertEquals(
+            listOf(
+                GuideStep.Bubble,
+                GuideStep.Alarm,
+                GuideStep.Bell,
+                GuideStep.Reminders,
+                GuideStep.Final,
+            ),
+            steps,
+        )
 
         steps.dropLast(1).forEach { step ->
             assertEquals(step, state.currentStep)
@@ -44,7 +53,9 @@ class GuideStateTest {
 
     @Test
     fun `reminders step is included in sequence when available`() {
+        assertEquals(5, guideSteps().size)
         assertEquals(5, guideSteps(remindersAvailable = true).size)
+        assertEquals(GuideStep.Reminders, GuideState().advance().advance().advance().currentStep)
         assertEquals(
             GuideStep.Reminders,
             GuideState(currentStep = GuideStep.Bell).advance(remindersAvailable = true).currentStep,

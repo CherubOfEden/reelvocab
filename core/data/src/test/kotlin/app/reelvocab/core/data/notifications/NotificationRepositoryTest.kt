@@ -28,18 +28,44 @@ class NotificationRepositoryTest {
             )
         }
 
+        override suspend fun getAll(): List<NotificationItemEntity> = rows.value.sortedWith(
+            compareByDescending<NotificationItemEntity> { it.createdAt }.thenByDescending { it.id },
+        )
+
+        override suspend fun getById(id: Long): NotificationItemEntity? =
+            rows.value.firstOrNull { it.id == id }
+
         override fun observeUnreadCount(): Flow<Int> = rows.map { list ->
             list.count { !it.read }
         }
 
         override suspend fun insert(item: NotificationItemEntity): Long {
-            val id = nextId++
+            val id = if (item.id != 0L) {
+                nextId = maxOf(nextId, item.id + 1)
+                item.id
+            } else {
+                nextId++
+            }
             rows.value = rows.value + item.copy(id = id)
             return id
         }
 
+        override suspend fun markRead(id: Long) {
+            rows.value = rows.value.map { item ->
+                if (item.id == id) item.copy(read = true) else item
+            }
+        }
+
         override suspend fun markAllRead() {
             rows.value = rows.value.map { it.copy(read = true) }
+        }
+
+        override suspend fun deleteById(id: Long) {
+            rows.value = rows.value.filterNot { it.id == id }
+        }
+
+        override suspend fun deleteAll() {
+            rows.value = emptyList()
         }
 
         override suspend fun countTypeBetween(type: String, startMs: Long, endMs: Long): Int =
@@ -99,5 +125,41 @@ class NotificationRepositoryTest {
         repository.markAllRead()
         assertEquals(0, repository.unreadCount.first())
         assertTrue(repository.items.first().all { it.read })
+    }
+
+    @Test
+    fun `delete returns the item and restore puts it back`() = runBlocking {
+        val clock = MutableClock(Instant.parse("2026-12-21T10:00:00Z"), ZoneOffset.UTC)
+        val repository = NotificationRepository(FakeNotificationDao(), clock)
+
+        val id = repository.add(NotificationType.WordsDue, "Title", "Body")
+        val deleted = repository.delete(id)
+
+        assertEquals(id, deleted?.id)
+        assertTrue(repository.items.first().isEmpty())
+        assertEquals(0, repository.unreadCount.first())
+
+        repository.restore(deleted!!)
+        assertEquals(listOf(id), repository.items.first().map { it.id })
+        assertEquals(1, repository.unreadCount.first())
+    }
+
+    @Test
+    fun `clear all can be undone and mark read updates one item`() = runBlocking {
+        val clock = MutableClock(Instant.parse("2026-12-21T10:00:00Z"), ZoneOffset.UTC)
+        val repository = NotificationRepository(FakeNotificationDao(), clock)
+
+        val first = repository.add(NotificationType.WordsDue, "One", "Body")
+        val second = repository.add(NotificationType.StreakAtRisk, "Two", "Body")
+        repository.markRead(first)
+        assertEquals(1, repository.unreadCount.first())
+
+        val removed = repository.clearAll()
+        assertEquals(2, removed.size)
+        assertTrue(repository.items.first().isEmpty())
+
+        repository.restore(removed)
+        assertEquals(setOf(first, second), repository.items.first().map { it.id }.toSet())
+        assertEquals(1, repository.unreadCount.first())
     }
 }

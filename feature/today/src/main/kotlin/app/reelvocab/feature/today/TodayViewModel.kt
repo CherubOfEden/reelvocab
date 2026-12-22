@@ -14,6 +14,8 @@ import app.reelvocab.core.data.home.HomeDayMemory
 import app.reelvocab.core.data.home.HomeFeedBuilder
 import app.reelvocab.core.data.home.HomeFeedInputs
 import app.reelvocab.core.data.home.HomeMemoryStore
+import app.reelvocab.core.data.home.ReminderPromptState
+import app.reelvocab.core.data.home.ReminderPromptStore
 import app.reelvocab.core.data.home.SeenRepository
 import app.reelvocab.core.data.home.SeenTypes
 import app.reelvocab.core.data.stats.DEFAULT_STUDY_DAY_START_HOUR
@@ -26,6 +28,7 @@ import app.reelvocab.core.data.stats.pickHighValue
 import app.reelvocab.core.data.stats.studyDayOf
 import app.reelvocab.core.designsystem.component.DictionaryDetailModel
 import app.reelvocab.core.designsystem.component.DictionarySenseModel
+import app.reelvocab.core.domain.model.Card
 import app.reelvocab.core.domain.model.CardRepository
 import app.reelvocab.core.domain.model.DictionaryEntry
 import app.reelvocab.core.domain.model.DictionaryRepository
@@ -70,12 +73,22 @@ class TodayViewModel @Inject constructor(
     private val dictionaryRepository: DictionaryRepository,
     private val seenRepository: SeenRepository,
     private val homeMemoryStore: HomeMemoryStore,
+    private val reminderPromptStore: ReminderPromptStore,
     private val saveToDeck: SaveToDeck,
     private val clock: Clock,
 ) : ViewModel() {
 
+    private data class HomeFeedSnapshot(
+        val stats: StudyStats,
+        val online: Boolean,
+        val cards: List<Card>,
+        val reminderPrompt: ReminderPromptState,
+        val remindersEnabled: Boolean,
+    )
+
     private val _state = MutableStateFlow(TodayUiState())
     val state: StateFlow<TodayUiState> = _state.asStateFlow()
+    private val _remindersEnabled = MutableStateFlow(false)
 
     private var cinemaCycleUsed: Int = 0
     private var cinemaState: CinemaDayState? = null
@@ -108,19 +121,33 @@ class TodayViewModel @Inject constructor(
                 statsRepository.flow(),
                 networkMonitor.isOnline,
                 cards.observeCards(),
-            ) { stats, online, cardsList -> Triple(stats, online, cardsList) }
-                .collectLatest { (stats, online, cardsList) ->
-                    val deckWordIds = cardsList.map { it.headword.lowercase() }.toSet()
-                    val nowMs = clock.millis()
-                    val studyDay = currentStudyDay(nowMs)
-                    val memory = homeMemoryStore.read(studyDay)
-                    val wordOfDay = computeWordOfTheDay(deckWordIds, studyDay, memory.wordOfDayId, nowMs)
-                    val existingCinema = _state.value.cinemaCard
-                        .takeIf { cinemaState?.studyDay == studyDay }
-                    val cinemaCard = existingCinema ?: computeCinemaCard(studyDay, memory, nowMs)
-                    val inputs = buildInputs(stats, online, wordOfDay, cinemaCard, nowMs)
-                    val homeCards = HomeFeedBuilder.buildHomeFeed(inputs)
-                    _state.update {
+                reminderPromptStore.state,
+                _remindersEnabled,
+            ) { stats, online, cardsList, prompt, remindersEnabled ->
+                HomeFeedSnapshot(stats, online, cardsList, prompt, remindersEnabled)
+            }.collectLatest { snapshot ->
+                val stats = snapshot.stats
+                val online = snapshot.online
+                val cardsList = snapshot.cards
+                val deckWordIds = cardsList.map { it.headword.lowercase() }.toSet()
+                val nowMs = clock.millis()
+                val studyDay = currentStudyDay(nowMs)
+                val memory = homeMemoryStore.read(studyDay)
+                val wordOfDay = computeWordOfTheDay(deckWordIds, studyDay, memory.wordOfDayId, nowMs)
+                val existingCinema = _state.value.cinemaCard
+                    .takeIf { cinemaState?.studyDay == studyDay }
+                val cinemaCard = existingCinema ?: computeCinemaCard(studyDay, memory, nowMs)
+                val inputs = buildInputs(
+                    stats = stats,
+                    online = online,
+                    wordOfDay = wordOfDay,
+                    cinema = cinemaCard,
+                    reminderPrompt = snapshot.reminderPrompt,
+                    remindersEnabled = snapshot.remindersEnabled,
+                    nowMs = nowMs,
+                )
+                val homeCards = HomeFeedBuilder.buildHomeFeed(inputs)
+                _state.update {
                         it.copy(
                             homeCards = homeCards,
                             wordOfTheDay = wordOfDay,
@@ -137,6 +164,14 @@ class TodayViewModel @Inject constructor(
 
     fun refresh() {
         viewModelScope.launch { refreshDueCount() }
+    }
+
+    fun setRemindersEnabled(enabled: Boolean) {
+        _remindersEnabled.value = enabled
+    }
+
+    fun dismissReminderPrompt() {
+        viewModelScope.launch { reminderPromptStore.dismiss(clock.millis()) }
     }
 
     fun saveWordOfDay() {
@@ -383,6 +418,8 @@ class TodayViewModel @Inject constructor(
         online: Boolean,
         wordOfDay: WordOfDayUi?,
         cinema: CinemaCardUi?,
+        reminderPrompt: ReminderPromptState,
+        remindersEnabled: Boolean,
         nowMs: Long,
     ): HomeFeedInputs = HomeFeedInputs(
         isOnline = online,
@@ -394,9 +431,9 @@ class TodayViewModel @Inject constructor(
         reviewedToday = stats.reviewedToday,
         currentHourLocal = ZonedDateTime.ofInstant(Instant.ofEpochMilli(nowMs), ZoneId.systemDefault()).hour,
         recentCapturesCount = 0,
-        remindersEnabled = false,
-        reminderPromptDismissed = false,
-        reminderPromptDismissedForGood = false,
+        remindersEnabled = remindersEnabled,
+        reminderPromptDismissed = reminderPrompt.hiddenAt(nowMs),
+        reminderPromptDismissedForGood = reminderPrompt.dismissedForGood,
         hasOpenedOnMultipleStudyDays = false,
         backupNudgeDismissed = false,
         lastBackupAtMs = null,

@@ -73,6 +73,9 @@ fun SpotlightHost(
     onSkip: () -> Unit,
     onEnableReminder: () -> Unit,
     onRemindersDismiss: () -> Unit,
+    reminderMessage: String? = null,
+    reminderActionLabel: String? = null,
+    onOpenReminderSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     BackHandler(enabled = state.active) { onSkip() }
@@ -220,6 +223,24 @@ fun SpotlightHost(
             )
             Spacer(Modifier.height(ReelTheme.spacing.l))
             if (step == GuideStep.Reminders) {
+                if (!reminderMessage.isNullOrBlank()) {
+                    Spacer(Modifier.height(ReelTheme.spacing.s))
+                    Text(
+                        text = reminderMessage,
+                        style = ReelTheme.type.bodyM,
+                        color = colors.textSecondary,
+                    )
+                    if (!reminderActionLabel.isNullOrBlank()) {
+                        Spacer(Modifier.height(ReelTheme.spacing.s))
+                        ReelButton(
+                            text = reminderActionLabel,
+                            onClick = onOpenReminderSettings,
+                            style = ReelButtonStyle.Secondary,
+                            singleLine = true,
+                        )
+                    }
+                    Spacer(Modifier.height(ReelTheme.spacing.s))
+                }
                 ReelButton(
                     text = stringResource(R.string.guide_step_reminders_enable),
                     onClick = onEnableReminder,

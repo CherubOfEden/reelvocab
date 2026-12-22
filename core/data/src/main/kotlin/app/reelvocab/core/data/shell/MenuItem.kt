@@ -10,6 +10,7 @@ enum class MenuItemId {
     Movies,
     Games,
     Notes,
+    Reminders,
     BackupAndStorage,
     PlanAndAiUsage,
     Settings,
@@ -22,6 +23,7 @@ enum class MenuDestination {
     Games,
     Notes,
     Settings,
+    Reminders,
 }
 
 data class MenuItem(
@@ -40,6 +42,7 @@ val defaultMenuItems: List<MenuItem> = listOf(
     MenuItem(MenuItemId.Movies, MenuDestination.InfoPage, comingSoon = true),
     MenuItem(MenuItemId.Games, MenuDestination.Games),
     MenuItem(MenuItemId.Notes, MenuDestination.Notes),
+    MenuItem(MenuItemId.Reminders, MenuDestination.Reminders),
     MenuItem(MenuItemId.BackupAndStorage, MenuDestination.InfoPage, comingSoon = true),
     MenuItem(MenuItemId.PlanAndAiUsage, MenuDestination.InfoPage, comingSoon = true),
     MenuItem(MenuItemId.Settings, MenuDestination.Settings),

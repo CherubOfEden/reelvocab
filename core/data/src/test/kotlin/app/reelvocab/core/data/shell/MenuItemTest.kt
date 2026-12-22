@@ -19,6 +19,7 @@ class MenuItemTest {
                 MenuItemId.Movies,
                 MenuItemId.Games,
                 MenuItemId.Notes,
+                MenuItemId.Reminders,
                 MenuItemId.BackupAndStorage,
                 MenuItemId.PlanAndAiUsage,
                 MenuItemId.Settings,
@@ -34,5 +35,13 @@ class MenuItemTest {
 
         assertEquals(MenuDestination.InfoPage, backup.destination)
         assertTrue(backup.comingSoon)
+    }
+
+    @Test
+    fun `reminders opens the reminder settings screen from the drawer`() {
+        val reminders = defaultMenuItems.single { it.id == MenuItemId.Reminders }
+
+        assertEquals(MenuDestination.Reminders, reminders.destination)
+        assertTrue(!reminders.comingSoon)
     }
 }

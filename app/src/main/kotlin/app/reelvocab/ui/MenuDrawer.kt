@@ -110,6 +110,7 @@ private fun MenuIcon(id: MenuItemId) {
         MenuItemId.Movies -> VectorMenuIcon(ReelIcons.Clapperboard, modifier)
         MenuItemId.Games -> DrawableMenuIcon(R.drawable.ic_menu_gamepad, modifier)
         MenuItemId.Notes -> VectorMenuIcon(ReelIcons.NotebookPen, modifier)
+        MenuItemId.Reminders -> VectorMenuIcon(ReelIcons.AlarmClock, modifier)
         MenuItemId.BackupAndStorage -> VectorMenuIcon(ReelIcons.Save, modifier)
         MenuItemId.PlanAndAiUsage -> VectorMenuIcon(ReelIcons.Layers, modifier)
         MenuItemId.Settings -> VectorMenuIcon(ReelIcons.Settings2, modifier)
