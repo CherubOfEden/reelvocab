@@ -316,14 +316,11 @@ class TodayViewModel @Inject constructor(
             homeMemoryStore.saveWordOfDay(studyDay, wordId)
         }
         val senses = localDictionarySource.sensesFor(picked.word)
-        val chosenSense = WotdQuality.pickSense(senses) ?: return null
         val allowedSenses = senses.filterNot { WotdQuality.isBlockedSense(it.definition) }
-        val example = chosenSense.example
-            ?.trim()
-            ?.takeIf { it.isNotEmpty() }
-            ?: allowedSenses.firstNotNullOfOrNull { sense ->
-                sense.example?.trim()?.takeIf { it.isNotEmpty() }
-            }
+        val chosenSense = allowedSenses.firstOrNull { !it.example.isNullOrBlank() }
+            ?: WotdQuality.pickSense(senses)
+            ?: return null
+        val example = chosenSense.example?.trim()?.takeIf { it.isNotEmpty() }
         return WordOfDayUi(
             word = picked.word,
             level = difficultyToLevel(picked.difficulty),

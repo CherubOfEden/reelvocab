@@ -252,11 +252,12 @@ class DictionaryViewModel @Inject constructor(
         viewModelScope.launch {
             _state.update { it.copy(saving = true) }
             val entry = detailEntry
-            val fallback = detail.senses.firstOrNull()?.definition
+            val bestSense = entry?.pickBestSense()
+            val meaning = bestSense?.definition
+                ?: detail.senses.firstOrNull()?.definition
                 ?: detail.fallbackMeaning
                 ?: detail.headword
-            val example = entry?.senses
-                ?.firstNotNullOfOrNull { sense -> sense.allExamples.firstOrNull() }
+            val example = bestSense?.allExamples?.firstOrNull()
             try {
                 val enriched = if (entry != null) {
                     null
@@ -272,12 +273,10 @@ class DictionaryViewModel @Inject constructor(
                 saveToDeck(
                     NewCard(
                         headword = entry?.lemma ?: detail.headword,
-                        meaning = enriched?.definitions?.firstOrNull()?.definition
-                            ?: fallback,
-                        example = example ?: enriched?.definitions
-                            ?.firstNotNullOfOrNull { sense ->
-                                sense.example?.trim()?.takeIf { it.isNotEmpty() }
-                            },
+                        meaning = enriched?.definitions?.firstOrNull()?.definition ?: meaning,
+                        example = enriched?.definitions
+                            ?.firstNotNullOfOrNull { sense -> sense.example?.trim()?.takeIf { it.isNotEmpty() } }
+                            ?: example,
                         ipa = entry?.ipa ?: enriched?.ipa,
                         wordClass = entry?.wordClass ?: enriched?.wordClass,
                         tags = listOf("dictionary"),

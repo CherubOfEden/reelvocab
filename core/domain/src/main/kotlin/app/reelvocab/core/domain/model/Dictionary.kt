@@ -40,4 +40,7 @@ data class DictionaryEntry(
     val senses: List<DictionarySense>,
     val thesaurus: Thesaurus,
     val fallbackWarning: String? = null,
-)
+) {
+    fun pickBestSense(): DictionarySense? =
+        senses.firstOrNull { it.allExamples.isNotEmpty() } ?: senses.firstOrNull()
+}
