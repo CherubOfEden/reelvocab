@@ -72,7 +72,7 @@ Plan: docs/work/redesign-plan.md
 Phase 6 reminders:
 Plan: docs/work/phase6-plan.md
 - [x] Rem0 trace
-- [ ] Rem1 pure logic and tests
+- [x] Rem1 pure logic and tests
 - [ ] Rem2 scheduling
 - [ ] Rem3 notifications
 - [ ] Rem4 [APK] settings UI
