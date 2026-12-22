@@ -248,7 +248,7 @@ class MorningOverlayService : Service() {
     private fun startForeground() {
         ensureChannel()
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(R.drawable.ic_stat_reelvocab)
             .setContentTitle(getString(R.string.reminder_overlay_kicker))
             .setContentText(getString(R.string.reminder_overlay_waiting))
             .setOngoing(true)

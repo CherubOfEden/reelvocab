@@ -365,7 +365,7 @@ object ReminderNotifier {
         context: Context,
         type: ReminderNotificationType,
     ): NotificationCompat.Builder = NotificationCompat.Builder(context, CHANNEL_ID)
-        .setSmallIcon(R.drawable.ic_notification)
+        .setSmallIcon(R.drawable.ic_stat_reelvocab)
         .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
         .setAutoCancel(true)
         .setOnlyAlertOnce(true)
@@ -375,7 +375,7 @@ object ReminderNotifier {
         context: Context,
         contentIntent: PendingIntent,
     ): Notification = NotificationCompat.Builder(context, CHANNEL_ID)
-        .setSmallIcon(R.drawable.ic_notification)
+        .setSmallIcon(R.drawable.ic_stat_reelvocab)
         .setContentTitle(context.getString(R.string.reminder_public_title))
         .setContentText(context.getString(R.string.reminder_public_text))
         .setContentIntent(contentIntent)
