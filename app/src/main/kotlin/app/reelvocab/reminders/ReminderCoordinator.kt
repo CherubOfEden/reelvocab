@@ -1,0 +1,528 @@
+package app.reelvocab.reminders
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.workDataOf
+import app.reelvocab.core.common.DiagLog
+import app.reelvocab.core.data.db.ReminderHistoryDao
+import app.reelvocab.core.data.db.ReminderHistoryEntity
+import app.reelvocab.core.data.db.ReviewDao
+import app.reelvocab.core.data.reminders.AdaptiveState
+import app.reelvocab.core.data.reminders.DUE_ALERT_WORK_NAME
+import app.reelvocab.core.data.reminders.DailyContent
+import app.reelvocab.core.data.reminders.DueAlertDecision
+import app.reelvocab.core.data.reminders.DueAlertNotificationState
+import app.reelvocab.core.data.reminders.DueAlertSkipReason
+import app.reelvocab.core.data.reminders.REMINDER_GUARDIAN_WORK_NAME
+import app.reelvocab.core.data.reminders.REMINDER_SNOOZE_WORK_NAME
+import app.reelvocab.core.data.reminders.REMINDER_WORK_NAME
+import app.reelvocab.core.data.reminders.ReminderArmPlan
+import app.reelvocab.core.data.reminders.ReminderDecision
+import app.reelvocab.core.data.reminders.ReminderHistory
+import app.reelvocab.core.data.reminders.ReminderHistoryType
+import app.reelvocab.core.data.reminders.ReminderRuntimeState
+import app.reelvocab.core.data.reminders.ReminderSettings
+import app.reelvocab.core.data.reminders.ReminderSkipReason
+import app.reelvocab.core.data.reminders.ReminderStats
+import app.reelvocab.core.data.reminders.ReminderWorkSpec
+import app.reelvocab.core.data.reminders.dailyContent
+import app.reelvocab.core.data.reminders.decide
+import app.reelvocab.core.data.reminders.dueAlertDecision
+import app.reelvocab.core.data.reminders.dueAlertNotificationState
+import app.reelvocab.core.data.reminders.nextReminderTime
+import app.reelvocab.core.data.reminders.reminderArmPlan
+import app.reelvocab.core.data.reminders.reminderRuntimeState
+import app.reelvocab.core.data.reminders.validated
+import app.reelvocab.core.data.stats.ReviewCommittedBus
+import app.reelvocab.core.data.stats.StudyStatsRepository
+import app.reelvocab.core.domain.model.DictionaryRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.concurrent.TimeUnit
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+@Singleton
+class ReminderCoordinator @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val reviewDao: ReviewDao,
+    private val historyDao: ReminderHistoryDao,
+    private val statsRepository: StudyStatsRepository,
+    private val dictionaryRepository: DictionaryRepository,
+    private val reviewCommittedBus: ReviewCommittedBus,
+    private val clock: Clock,
+) {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val armMutex = Mutex()
+    @Volatile private var started = false
+    private var reviewDebounceJob: Job? = null
+
+    fun start() {
+        if (started) return
+        started = true
+        scope.launch {
+            reviewCommittedBus.events.collect {
+                onReviewCommitted()
+            }
+        }
+    }
+
+    fun armAsync() {
+        scope.launch {
+            runCatching { arm() }
+                .onFailure { DiagLog.log("REMINDER arm failed ${it.javaClass.simpleName}") }
+        }
+    }
+
+    fun cancelAllAsync() {
+        scope.launch {
+            runCatching { cancelAll() }
+                .onFailure { DiagLog.log("REMINDER cancel failed ${it.javaClass.simpleName}") }
+        }
+    }
+
+    suspend fun arm(): ReminderArmPlan = armMutex.withLock {
+        armLocked()
+    }
+
+    private suspend fun armLocked(): ReminderArmPlan {
+        val settings = ReminderPrefs.settings(context).validated()
+        val now = clock.instant()
+        val zone = ZoneId.systemDefault()
+        val nowMs = now.toEpochMilli()
+
+        cancelLegacyAlarms()
+        ReminderNotifier.cancelLegacyNotifications(context)
+
+        val stats = statsRepository.currentStats()
+        val rows = historyDao.recent(HISTORY_READ_LIMIT)
+        val runtime = reminderRuntimeState(now, zone, rows)
+        val pickedWord = if (stats.totalWords == 0) {
+            runCatching { dictionaryRepository.wordOfTheDay()?.lemma }.getOrNull()
+        } else {
+            null
+        }
+        val reminderStats = ReminderStats(
+            deckWords = stats.totalWords,
+            due = stats.dueCount,
+            reviewedToday = stats.reviewedToday > 0,
+            streak = stats.streak,
+            pickedWord = pickedWord,
+        )
+        val nextDueAtMs = if (settings.enabled && settings.dueAlerts) {
+            reviewDao.nextDueAt(nowMs)
+        } else {
+            null
+        }
+        val plan = reminderArmPlan(
+            now = now,
+            zone = zone,
+            settings = settings,
+            todaysCount = runtime.todaysCount,
+            adaptiveState = runtime.adaptiveState,
+            nextDueAtMs = nextDueAtMs,
+        )
+        val workManager = WorkManager.getInstance(context)
+        if (settings.enabled) {
+            if (plan.daily != null) enqueueDaily(plan.daily) else workManager.cancelUniqueWork(REMINDER_WORK_NAME)
+            if (plan.due != null) enqueueDue(plan.due) else workManager.cancelUniqueWork(DUE_ALERT_WORK_NAME)
+            ensureGuardian()
+        } else {
+            workManager.cancelUniqueWork(REMINDER_WORK_NAME)
+            workManager.cancelUniqueWork(DUE_ALERT_WORK_NAME)
+            ReminderNotifier.cancelAll(context)
+        }
+        ReminderPrefs.recordArmed(context, settings, zone.id)
+        DiagLog.log("REMINDER arm daily=${plan.daily?.delayMs ?: -1} due=${plan.due?.delayMs ?: -1}")
+        return plan
+    }
+
+    suspend fun cancelAll() = armMutex.withLock {
+        val settings = ReminderPrefs.settings(context).validated()
+        val workManager = WorkManager.getInstance(context)
+        workManager.cancelUniqueWork(REMINDER_WORK_NAME)
+        workManager.cancelUniqueWork(DUE_ALERT_WORK_NAME)
+        workManager.cancelUniqueWork(REMINDER_SNOOZE_WORK_NAME)
+        cancelLegacyAlarms()
+        ReminderNotifier.cancelAll(context)
+        ReminderPrefs.recordArmed(context, settings, ZoneId.systemDefault().id)
+        DiagLog.log("REMINDER cancelled")
+    }
+
+    suspend fun runDaily(plannedAtMs: Long?) {
+        val now = clock.instant()
+        val zone = ZoneId.systemDefault()
+        val effectivePlannedAt = plannedAtMs ?: now.toEpochMilli()
+        val settings = ReminderPrefs.settings(context).validated()
+        val stats = statsRepository.currentStats()
+        val rows = historyDao.recent(HISTORY_READ_LIMIT)
+        val runtime = reminderRuntimeState(now, zone, rows)
+        val pickedWord = if (stats.totalWords == 0) {
+            runCatching { dictionaryRepository.wordOfTheDay()?.lemma }.getOrNull()
+        } else {
+            null
+        }
+        val reminderStats = ReminderStats(
+            deckWords = stats.totalWords,
+            due = stats.dueCount,
+            reviewedToday = stats.reviewedToday > 0,
+            streak = stats.streak,
+            pickedWord = pickedWord,
+        )
+        val history = ReminderHistory(
+            sentToday = runtime.todaysCount,
+            lastReminderAt = runtime.lastReminderAt,
+            adaptiveState = runtime.adaptiveState,
+        )
+        val decision = decide(now, reminderStats, settings, history, zone)
+        when (decision) {
+            is ReminderDecision.Notify -> {
+                if (!ReminderNotifier.canPostNotifications(context)) {
+                    val plan = arm()
+                    DiagLog.log(
+                        "REMINDER skip reason=PermissionDenied next=${nextDaily(plan, zone)}",
+                    )
+                    return
+                }
+                val content = decision.content
+                val wasSuggestion = content is DailyContent.SuggestWord
+                val count = (content as? DailyContent.DueSummary)?.count ?: 0
+                val type = if (wasSuggestion) {
+                    ReminderHistoryType.SUGGESTION
+                } else {
+                    ReminderHistoryType.DAILY
+                }
+                val postedAt = clock.millis()
+                historyDao.insert(
+                    ReminderHistoryEntity(
+                        type = type,
+                        plannedAtMs = effectivePlannedAt,
+                        postedAtMs = postedAt,
+                        wasSuggestion = wasSuggestion,
+                        count = count,
+                    ),
+                )
+                ReminderNotifier.postDaily(context, content)
+                DiagLog.log("REMINDER notify type=$type count=$count")
+            }
+            is ReminderDecision.Skip -> {
+                val plan = arm()
+                DiagLog.log(
+                    "REMINDER skip reason=${decision.reason} next=${nextDaily(plan, zone)}",
+                )
+                return
+            }
+        }
+        arm()
+    }
+
+    suspend fun runDueAlert(plannedAtMs: Long?) {
+        val now = clock.instant()
+        val zone = ZoneId.systemDefault()
+        val effectivePlannedAt = plannedAtMs ?: now.toEpochMilli()
+        val settings = ReminderPrefs.settings(context).validated()
+        val stats = statsRepository.currentStats()
+        val rows = historyDao.recent(HISTORY_READ_LIMIT)
+        val runtime = reminderRuntimeState(now, zone, rows)
+        val dailyNext = if (settings.enabled) {
+            nextReminderTime(
+                now,
+                zone,
+                settings,
+                runtime.todaysCount,
+                runtime.adaptiveState,
+            )?.toInstant()
+        } else {
+            null
+        }
+        val decision = dueAlertDecision(
+            now = now,
+            newlyDue = stats.dueCount,
+            lastAlertAt = runtime.lastAlertAt,
+            alertsToday = runtime.alertsToday,
+            dailyReminderNextAt = dailyNext,
+            settings = settings,
+            zone = zone,
+        )
+        when (decision) {
+            is DueAlertDecision.Notify -> {
+                if (decision.at.toInstant().isAfter(now)) {
+                    val atMs = decision.at.toInstant().toEpochMilli()
+                    enqueueDue(
+                        ReminderWorkSpec(
+                            name = DUE_ALERT_WORK_NAME,
+                            delayMs = (atMs - now.toEpochMilli()).coerceAtLeast(0L),
+                            plannedAtMs = atMs,
+                        ),
+                    )
+                    DiagLog.log("DUE skip reason=QuietHours next=${formatInstant(atMs, zone)}")
+                    return
+                }
+                if (!ReminderNotifier.canPostNotifications(context)) {
+                    val plan = arm()
+                    DiagLog.log(
+                        "DUE skip reason=PermissionDenied next=${nextDue(plan, zone)}",
+                    )
+                    return
+                }
+                val postedAt = clock.millis()
+                historyDao.insert(
+                    ReminderHistoryEntity(
+                        type = ReminderHistoryType.DUE,
+                        plannedAtMs = effectivePlannedAt,
+                        postedAtMs = postedAt,
+                        count = decision.count,
+                    ),
+                )
+                ReminderNotifier.postDue(context, decision.count)
+                val plan = arm()
+                DiagLog.log(
+                    "DUE notify count=${decision.count} next=${nextDue(plan, zone)}",
+                )
+            }
+            is DueAlertDecision.Skip -> {
+                val retryAt = dueRetryAt(
+                    reason = decision.reason,
+                    now = now,
+                    settings = settings,
+                    runtime = runtime,
+                    dueCount = stats.dueCount,
+                    dailyNext = dailyNext,
+                )
+                if (retryAt != null) {
+                    val atMs = retryAt.toEpochMilli()
+                    enqueueDue(
+                        ReminderWorkSpec(
+                            name = DUE_ALERT_WORK_NAME,
+                            delayMs = (atMs - now.toEpochMilli()).coerceAtLeast(0L),
+                            plannedAtMs = atMs,
+                        ),
+                    )
+                    DiagLog.log(
+                        "DUE skip reason=${decision.reason} next=${formatInstant(atMs, zone)}",
+                    )
+                    return
+                }
+                val plan = arm()
+                DiagLog.log(
+                    "DUE skip reason=${decision.reason} next=${nextDue(plan, zone)}",
+                )
+            }
+        }
+    }
+
+    suspend fun performSnooze() {
+        val now = clock.instant()
+        val settings = ReminderPrefs.settings(context).validated()
+        val stats = statsRepository.currentStats()
+        val pickedWord = if (stats.totalWords == 0) {
+            runCatching { dictionaryRepository.wordOfTheDay()?.lemma }.getOrNull()
+        } else {
+            null
+        }
+        val content = when (
+            val base = dailyContent(
+                deckWords = stats.totalWords,
+                due = stats.dueCount,
+                settings = settings,
+                pickedWord = pickedWord,
+            )
+        ) {
+            is DailyContent.Skip -> if (stats.dueCount > 0) {
+                DailyContent.DueSummary(stats.dueCount)
+            } else {
+                DailyContent.SuggestWord(pickedWord)
+            }
+            else -> base
+        }
+        if (!ReminderNotifier.canPostNotifications(context)) {
+            DiagLog.log("REMINDER snooze skip reason=PermissionDenied")
+            return
+        }
+        val postedAt = clock.millis()
+        historyDao.insert(
+            ReminderHistoryEntity(
+                type = ReminderHistoryType.SNOOZE,
+                plannedAtMs = now.toEpochMilli(),
+                postedAtMs = postedAt,
+                wasSuggestion = content is DailyContent.SuggestWord,
+                count = (content as? DailyContent.DueSummary)?.count ?: 0,
+            ),
+        )
+        ReminderNotifier.postDaily(context, content)
+        DiagLog.log("REMINDER snooze notify")
+    }
+
+    fun scheduleSnooze() {
+        val request = OneTimeWorkRequestBuilder<ReminderWorker>()
+            .setInitialDelay(SNOOZE_DELAY_MINUTES, TimeUnit.MINUTES)
+            .setInputData(workDataOf(ReminderWorker.KEY_SNOOZE to true))
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            REMINDER_SNOOZE_WORK_NAME,
+            ExistingWorkPolicy.REPLACE,
+            request,
+        )
+    }
+
+    fun cancelSnooze() {
+        WorkManager.getInstance(context).cancelUniqueWork(REMINDER_SNOOZE_WORK_NAME)
+    }
+
+    fun onReviewCommitted() {
+        reviewDebounceJob?.cancel()
+        reviewDebounceJob = scope.launch {
+            delay(REVIEW_DEBOUNCE_MS)
+            runCatching { handleReviewCommitted() }
+                .onFailure { DiagLog.log("REMINDER review hook failed ${it.javaClass.simpleName}") }
+        }
+    }
+
+    private suspend fun handleReviewCommitted() {
+        val dueNow = runCatching { statsRepository.currentStats().dueCount }.getOrDefault(0)
+        when (val state = dueAlertNotificationState(dueNow)) {
+            is DueAlertNotificationState.Update -> {
+                if (ReminderNotifier.isDueNotificationActive(context)) {
+                    ReminderNotifier.postDue(context, state.count)
+                }
+            }
+            DueAlertNotificationState.Cancel -> ReminderNotifier.cancelDue(context)
+        }
+        DiagLog.log("REMINDER reviewCommitted due=$dueNow")
+        arm()
+    }
+
+    suspend fun guardianCheck() {
+        val settings = ReminderPrefs.settings(context)
+        if (!settings.enabled) return
+
+        val zoneId = ZoneId.systemDefault().id
+        val fingerprint = ReminderPrefs.currentSettingsFingerprint(context)
+        val storedFingerprint = ReminderPrefs.armedSettingsFingerprint(context)
+        val storedZone = ReminderPrefs.armedZoneId(context)
+        val workManager = WorkManager.getInstance(context)
+        val dailyInfos = runCatching {
+            workManager.getWorkInfosForUniqueWork(REMINDER_WORK_NAME).get()
+        }.getOrDefault(emptyList())
+        val dueInfos = runCatching {
+            workManager.getWorkInfosForUniqueWork(DUE_ALERT_WORK_NAME).get()
+        }.getOrDefault(emptyList())
+        val dailyPending = dailyInfos.any { !it.state.isFinished }
+        val duePending = dueInfos.any { !it.state.isFinished }
+        val changed = fingerprint != storedFingerprint || zoneId != storedZone
+        if ((!dailyPending && !duePending) || changed) {
+            DiagLog.log("REMINDER guardian rearm reason=${if (changed) "changed" else "missing"}")
+            arm()
+        }
+    }
+
+    private fun dueRetryAt(
+        reason: DueAlertSkipReason,
+        now: Instant,
+        settings: ReminderSettings,
+        runtime: ReminderRuntimeState,
+        dueCount: Int,
+        dailyNext: Instant?,
+    ): Instant? {
+        if (dueCount < settings.dueAlertMin) return null
+        val retry = when (reason) {
+            DueAlertSkipReason.Gap -> runtime.lastAlertAt?.plusSeconds(
+                settings.dueAlertGapHours * 3600L,
+            )
+            DueAlertSkipReason.NearDailyReminder -> dailyNext?.plusSeconds(60L)
+            else -> null
+        }
+        return retry?.takeIf { it.isAfter(now) }
+    }
+
+    private fun enqueueDaily(spec: ReminderWorkSpec) {
+        val request = OneTimeWorkRequestBuilder<ReminderWorker>()
+            .setInitialDelay(spec.delayMs, TimeUnit.MILLISECONDS)
+            .setInputData(workDataOf(ReminderWorker.KEY_PLANNED_AT_MS to spec.plannedAtMs))
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            REMINDER_WORK_NAME,
+            ExistingWorkPolicy.REPLACE,
+            request,
+        )
+    }
+
+    private fun enqueueDue(spec: ReminderWorkSpec) {
+        val request = OneTimeWorkRequestBuilder<DueAlertWorker>()
+            .setInitialDelay(spec.delayMs, TimeUnit.MILLISECONDS)
+            .setInputData(workDataOf(DueAlertWorker.KEY_PLANNED_AT_MS to spec.plannedAtMs))
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            DUE_ALERT_WORK_NAME,
+            ExistingWorkPolicy.REPLACE,
+            request,
+        )
+    }
+
+    private fun ensureGuardian() {
+        val request = PeriodicWorkRequestBuilder<ReminderGuardianWorker>(
+            GUARDIAN_INTERVAL_HOURS,
+            TimeUnit.HOURS,
+            GUARDIAN_FLEX_HOURS,
+            TimeUnit.HOURS,
+        ).build()
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            REMINDER_GUARDIAN_WORK_NAME,
+            ExistingPeriodicWorkPolicy.KEEP,
+            request,
+        )
+    }
+
+    private fun cancelLegacyAlarms() {
+        val manager = context.getSystemService(AlarmManager::class.java) ?: return
+        for (code in LEGACY_ALARM_REQUEST_CODES) {
+            val pending = PendingIntent.getBroadcast(
+                context,
+                code,
+                Intent(context, ReminderReceiver::class.java),
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+            ) ?: continue
+            manager.cancel(pending)
+            pending.cancel()
+        }
+    }
+
+    private fun nextDaily(plan: ReminderArmPlan, zone: ZoneId): String =
+        plan.daily?.plannedAtMs?.let { formatInstant(it, zone) } ?: "none"
+
+    private fun nextDue(plan: ReminderArmPlan, zone: ZoneId): String =
+        plan.due?.plannedAtMs?.let { formatInstant(it, zone) } ?: "none"
+
+    private fun formatInstant(epochMs: Long, zone: ZoneId): String =
+        Instant.ofEpochMilli(epochMs).atZone(zone).format(LOG_TIME_FORMAT)
+
+    private companion object {
+        const val HISTORY_READ_LIMIT = 100
+        const val SNOOZE_DELAY_MINUTES = 10L
+        const val REVIEW_DEBOUNCE_MS = 2_000L
+        const val GUARDIAN_INTERVAL_HOURS = 6L
+        const val GUARDIAN_FLEX_HOURS = 1L
+        val LEGACY_ALARM_REQUEST_CODES = intArrayOf(8001, 8003)
+        val LOG_TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mmXXX")
+    }
+}

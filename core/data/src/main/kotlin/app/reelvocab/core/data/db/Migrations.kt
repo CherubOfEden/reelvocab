@@ -110,3 +110,27 @@ val MIGRATION_7_8 = object : Migration(7, 8) {
         )
     }
 }
+
+val MIGRATION_8_9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `reminder_history` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`type` TEXT NOT NULL, " +
+                "`planned_at` INTEGER NOT NULL, " +
+                "`posted_at` INTEGER NOT NULL, " +
+                "`opened_at` INTEGER, " +
+                "`dismissed_at` INTEGER, " +
+                "`was_suggestion` INTEGER NOT NULL, " +
+                "`count` INTEGER NOT NULL)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_reminder_history_posted_at` " +
+                "ON `reminder_history` (`posted_at`)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_reminder_history_type` " +
+                "ON `reminder_history` (`type`)",
+        )
+    }
+}
