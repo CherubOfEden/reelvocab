@@ -121,7 +121,6 @@ import app.reelvocab.feature.today.TodayScreen
 import app.reelvocab.feature.today.TodayViewModel
 import app.reelvocab.guide.GuideViewModel
 import app.reelvocab.guide.SpotlightHost
-import app.reelvocab.reminders.FullScreenAlarms
 import app.reelvocab.reminders.ReminderPrefs
 import app.reelvocab.reminders.ReminderTimeFormat
 import app.reelvocab.reminders.ReminderScheduler
@@ -139,6 +138,8 @@ import app.reelvocab.ui.MenuInfoPage
 import app.reelvocab.ui.NotificationCenterRoute
 import app.reelvocab.ui.NotificationCenterScreen
 import app.reelvocab.ui.NotificationCenterViewModel
+import app.reelvocab.ui.RemindersRoute
+import app.reelvocab.ui.RemindersScreen
 import kotlin.reflect.KClass
 import kotlin.reflect.typeOf
 import kotlinx.coroutines.delay
@@ -563,40 +564,26 @@ fun MainScaffold(
                     )
                 }
 
+                composable<RemindersRoute> {
+                    RemindersScreen(onBack = { navController.popBackStack() })
+                }
+
                 composable<SettingsRoute> {
                     val cloudViewModel: CloudSettingsViewModel = hiltViewModel()
                     val cloudState by cloudViewModel.state.collectAsStateWithLifecycle()
                     var reminderEnabled by remember {
                         mutableStateOf(ReminderPrefs.isEnabled(context))
                     }
-                    var reminderHour by remember {
-                        mutableIntStateOf(ReminderPrefs.hour(context))
-                    }
-                    var reminderMinute by remember {
-                        mutableIntStateOf(ReminderPrefs.minute(context))
-                    }
-                    var reminderIs24Hour by remember {
-                        mutableStateOf(ReminderPrefs.is24Hour(context))
-                    }
-                    var fullScreenAlarm by remember {
-                        mutableStateOf(ReminderPrefs.fullScreen(context))
-                    }
-                    var fullScreenAvailable by remember {
-                        mutableStateOf(FullScreenAlarms.isAllowed(context))
-                    }
                     val lifecycleOwner = LocalLifecycleOwner.current
                     DisposableEffect(lifecycleOwner) {
                         val observer = LifecycleEventObserver { _, event ->
                             if (event == Lifecycle.Event.ON_RESUME) {
-                                fullScreenAvailable = FullScreenAlarms.isAllowed(context)
+                                reminderEnabled = ReminderPrefs.isEnabled(context)
                             }
                         }
                         lifecycleOwner.lifecycle.addObserver(observer)
                         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
                     }
-                    val notificationPermission = rememberLauncherForActivityResult(
-                        ActivityResultContracts.RequestPermission(),
-                    ) { }
                     SettingsScreen(
                         onOpenLicenses = {
                             reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
@@ -682,59 +669,9 @@ fun MainScaffold(
                         themeMode = themeMode,
                         onThemeModeChange = onThemeModeChange,
                         reminderEnabled = reminderEnabled,
-                        reminderHour = reminderHour,
-                        reminderMinute = reminderMinute,
-                        reminderIs24Hour = reminderIs24Hour,
-                        onToggleReminder = {
-                            val enabled = !reminderEnabled
-                            ReminderPrefs.setEnabled(context, enabled)
-                            if (enabled) {
-                                if (
-                                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                    ContextCompat.checkSelfPermission(
-                                        context,
-                                        Manifest.permission.POST_NOTIFICATIONS,
-                                    ) != PackageManager.PERMISSION_GRANTED
-                                ) {
-                                    notificationPermission.launch(
-                                        Manifest.permission.POST_NOTIFICATIONS,
-                                    )
-                                }
-                                ReminderScheduler.schedule(context)
-                            } else {
-                                ReminderScheduler.cancel(context)
-                            }
-                            reminderEnabled = enabled
-                        },
-                        onReminderTimeChange = { hour, minute, is24Hour ->
-                            ReminderPrefs.setTime(context, hour, minute)
-                            ReminderPrefs.setTimeFormat(
-                                context,
-                                if (is24Hour) {
-                                    ReminderTimeFormat.TwentyFourHour
-                                } else {
-                                    ReminderTimeFormat.TwelveHour
-                                },
-                            )
-                            reminderHour = hour
-                            reminderMinute = minute
-                            reminderIs24Hour = is24Hour
-                            if (reminderEnabled) {
-                                ReminderScheduler.schedule(context)
-                            }
-                        },
-                        fullScreenAlarm = fullScreenAlarm,
-                        fullScreenAlarmAvailable = fullScreenAvailable,
-                        onToggleFullScreenAlarm = {
-                            val enabled = !fullScreenAlarm
-                            ReminderPrefs.setFullScreen(context, enabled)
-                            fullScreenAlarm = enabled
-                            fullScreenAvailable = FullScreenAlarms.isAllowed(context)
-                        },
-                        onOpenFullScreenAlarmSettings = {
-                            FullScreenAlarms.settingsIntent(context)?.let { intent ->
-                                runCatching { context.startActivity(intent) }
-                            }
+                        onOpenReminders = {
+                            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                            navController.navigate(RemindersRoute)
                         },
                         appVersion = BuildConfig.VERSION_NAME,
                         appVersionConfig = BuildConfig.VERSION_CONFIG,

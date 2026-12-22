@@ -36,6 +36,7 @@
     <string name="settings_crop_mask_label">Dim area outside crop while recording</string>
     <string name="settings_crop_mask_help">Dims everything outside your crop area and ignores touches there while recording. System bars still work. Protected apps such as Netflix may record black.</string>
     <string name="settings_section_reminders">Reminders</string>
+    <string name="settings_reminders_label">Reminders</string>
     <string name="settings_reminder_label">Reminder</string>
     <string name="settings_reminder_time_label">Reminder time</string>
     <string name="settings_reminder_time_title">Reminder time</string>

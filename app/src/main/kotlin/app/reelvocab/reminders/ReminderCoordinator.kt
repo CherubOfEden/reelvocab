@@ -366,6 +366,101 @@ class ReminderCoordinator @Inject constructor(
         }
     }
 
+    suspend fun sendTestReminder(): Boolean {
+        val now = clock.instant()
+        val zone = ZoneId.systemDefault()
+        val settings = ReminderPrefs.settings(context).validated()
+        if (!ReminderNotifier.canPostNotifications(context)) {
+            DiagLog.log("REMINDER test daily skip reason=PermissionDenied")
+            return false
+        }
+        val stats = statsRepository.currentStats()
+        val pickedEntry = runCatching { dictionaryRepository.wordOfTheDay() }.getOrNull()
+        val pickedWord = pickedEntry?.lemma
+        val content = when (
+            val base = dailyContent(
+                deckWords = stats.totalWords,
+                due = stats.dueCount,
+                settings = settings,
+                pickedWord = pickedWord,
+            )
+        ) {
+            is DailyContent.Skip -> if (stats.dueCount > 0) {
+                DailyContent.DueSummary(stats.dueCount)
+            } else {
+                DailyContent.SuggestWord(pickedWord)
+            }
+            else -> base
+        }
+        val suggestionEntry = if (content is DailyContent.SuggestWord) {
+            resolveSuggestionEntry(content.word, pickedEntry)
+        } else {
+            null
+        }
+        val wasSuggestion = content is DailyContent.SuggestWord
+        val count = (content as? DailyContent.DueSummary)?.count ?: 0
+        val type = if (wasSuggestion) {
+            ReminderHistoryType.SUGGESTION
+        } else {
+            ReminderHistoryType.DAILY
+        }
+        val postedAt = clock.millis()
+        historyDao.insert(
+            ReminderHistoryEntity(
+                type = type,
+                plannedAtMs = now.toEpochMilli(),
+                postedAtMs = postedAt,
+                wasSuggestion = wasSuggestion,
+                count = count,
+            ),
+        )
+        ReminderNotifier.postDailyContent(
+            context = context,
+            content = content,
+            titleStyle = dailySummaryTitleStyle(studyDayOf(now, zone).toEpochDay()),
+            suggestionEntry = suggestionEntry,
+        )
+        if (settings.enabled) arm()
+        DiagLog.log("REMINDER test daily type=$type count=$count")
+        return true
+    }
+
+    suspend fun sendTestDueAlert(): Boolean {
+        val now = clock.instant()
+        val settings = ReminderPrefs.settings(context).validated()
+        if (!ReminderNotifier.canPostNotifications(context)) {
+            DiagLog.log("DUE test skip reason=PermissionDenied")
+            return false
+        }
+        val dueWords = runCatching {
+            reviews.dueCards(now.toEpochMilli(), MAX_DUE_WORDS)
+                .map { it.card.headword }
+        }.getOrDefault(emptyList())
+        val dueCount = runCatching {
+            statsRepository.currentStats().dueCount
+        }.getOrDefault(0)
+        val count = dueCount.coerceAtLeast(1)
+        val postedAt = clock.millis()
+        historyDao.insert(
+            ReminderHistoryEntity(
+                type = ReminderHistoryType.DUE,
+                plannedAtMs = now.toEpochMilli(),
+                postedAtMs = postedAt,
+                count = count,
+            ),
+        )
+        ReminderNotifier.postDue(context, count, dueWords)
+        if (settings.enabled) arm()
+        DiagLog.log("DUE test count=$count")
+        return true
+    }
+
+    suspend fun resetAdaptiveTracking() {
+        historyDao.markAllUnopenedAsOpened()
+        DiagLog.log("REMINDER adaptive reset")
+        if (ReminderPrefs.isEnabled(context)) arm()
+    }
+
     suspend fun performSnooze() {
         val now = clock.instant()
         val zone = ZoneId.systemDefault()

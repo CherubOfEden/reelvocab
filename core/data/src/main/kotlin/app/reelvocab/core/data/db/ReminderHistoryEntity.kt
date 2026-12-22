@@ -31,6 +31,9 @@ interface ReminderHistoryDao {
     @androidx.room.Query("UPDATE reminder_history SET dismissed_at = :dismissedAt WHERE id = :id")
     suspend fun markDismissed(id: Long, dismissedAt: Long)
 
+    @androidx.room.Query("UPDATE reminder_history SET opened_at = posted_at WHERE opened_at IS NULL")
+    suspend fun markAllUnopenedAsOpened()
+
     @androidx.room.Query("SELECT * FROM reminder_history ORDER BY posted_at DESC LIMIT :limit")
     suspend fun recent(limit: Int): List<ReminderHistoryEntity>
 
