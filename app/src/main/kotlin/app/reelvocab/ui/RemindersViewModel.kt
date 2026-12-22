@@ -153,7 +153,7 @@ class RemindersViewModel @Inject constructor(
         }
     }
 
-    private fun refreshInternal() {
+    private suspend fun refreshInternal() {
         val settings = ReminderPrefs.settings(context).validated()
         val permission = ReminderNotifier.permissionStatus(context)
         if (permission == ReminderPermissionStatus.Allowed) {

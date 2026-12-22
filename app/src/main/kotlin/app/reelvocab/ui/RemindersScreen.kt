@@ -419,15 +419,16 @@ fun RemindersScreen(
                 }
             }
 
-            if (state.notice != null) {
+            val notice = state.notice
+            if (notice != null) {
                 item {
                     Text(
-                        text = noticeText(state.notice),
+                        text = noticeText(notice),
                         style = ReelTheme.type.bodyM,
                         color = if (
-                            state.notice == RemindersNotice.PermissionDenied ||
-                            state.notice == RemindersNotice.EnableFailed ||
-                            state.notice == RemindersNotice.TestFailed
+                            notice == RemindersNotice.PermissionDenied ||
+                            notice == RemindersNotice.EnableFailed ||
+                            notice == RemindersNotice.TestFailed
                         ) {
                             colors.error
                         } else {
