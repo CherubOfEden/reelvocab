@@ -143,9 +143,11 @@ class ReminderCoordinator @Inject constructor(
             nextDueAtMs = nextDueAtMs,
         )
         val workManager = WorkManager.getInstance(context)
+        val dailyPlan = plan.daily
+        val duePlan = plan.due
         if (settings.enabled) {
-            if (plan.daily != null) enqueueDaily(plan.daily) else workManager.cancelUniqueWork(REMINDER_WORK_NAME)
-            if (plan.due != null) enqueueDue(plan.due) else workManager.cancelUniqueWork(DUE_ALERT_WORK_NAME)
+            if (dailyPlan != null) enqueueDaily(dailyPlan) else workManager.cancelUniqueWork(REMINDER_WORK_NAME)
+            if (duePlan != null) enqueueDue(duePlan) else workManager.cancelUniqueWork(DUE_ALERT_WORK_NAME)
             ensureGuardian()
         } else {
             workManager.cancelUniqueWork(REMINDER_WORK_NAME)
