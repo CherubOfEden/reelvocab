@@ -19,7 +19,11 @@ android {
         versionName = "0.1.0"
         buildConfigField("int", "VERSION_CONFIG", "17")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        val commitSha = System.getenv("GITHUB_SHA")?.take(7) ?: "local"
+        val commitSha = (System.getenv("REELVOCAB_BUILD_SHA")
+            ?: System.getenv("GITHUB_SHA"))
+            ?.takeIf { it.isNotBlank() }
+            ?.take(7)
+            ?: "local"
         buildConfigField("String", "BUILD_SHA", "\"$commitSha\"")
         buildConfigField("String", "FEED_URL", "\"\"")
     }
