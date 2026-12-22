@@ -74,7 +74,7 @@ Plan: docs/work/phase6-plan.md
 - [x] Rem0 trace
 - [x] Rem1 pure logic and tests
 - [x] Rem2 scheduling
-- [ ] Rem3 notifications
+- [x] Rem3 notifications
 - [ ] Rem4 [APK] settings UI
 - [ ] Rem5 [APK] tracking and diagnostics
 - [ ] Rem6 [APK] checks
