@@ -26,6 +26,8 @@ fun ThesaurusRow(
     tint: Color,
     modifier: Modifier = Modifier,
     onWordClick: ((String) -> Unit)? = null,
+    vulgarWords: Set<String> = emptySet(),
+    vulgarLabel: String = "",
 ) {
     val colors = ReelTheme.colors
     Row(
@@ -50,6 +52,8 @@ fun ThesaurusRow(
                     text = word,
                     tint = tint,
                     onClick = onWordClick?.let { click -> { click(word) } },
+                    vulgar = vulgarLabel.isNotEmpty() && word in vulgarWords,
+                    vulgarLabel = vulgarLabel,
                 )
             }
         }
@@ -61,13 +65,12 @@ private fun ThesaurusTag(
     text: String,
     tint: Color,
     onClick: (() -> Unit)? = null,
+    vulgar: Boolean = false,
+    vulgarLabel: String = "",
 ) {
-    Text(
-        text = text,
-        style = ReelTheme.type.label,
-        color = tint,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.xxs),
         modifier = Modifier
             .clip(RoundedCornerShape(ReelTheme.radius.chip))
             .background(tint.copy(alpha = 0.12f))
@@ -76,5 +79,21 @@ private fun ThesaurusTag(
                 horizontal = ReelTheme.spacing.s,
                 vertical = ReelTheme.spacing.xxs,
             ),
-    )
+    ) {
+        Text(
+            text = text,
+            style = ReelTheme.type.label,
+            color = tint,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (vulgar) {
+            Text(
+                text = vulgarLabel,
+                style = ReelTheme.type.label,
+                color = ReelTheme.colors.textTertiary,
+                maxLines = 1,
+            )
+        }
+    }
 }

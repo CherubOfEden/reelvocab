@@ -10,7 +10,8 @@ import app.reelvocab.core.data.enrichment.CloudTranslationService
 import app.reelvocab.core.domain.model.Card
 import app.reelvocab.core.domain.model.CardRepository
 import app.reelvocab.core.domain.model.DictionaryEntry
-import app.reelvocab.core.domain.model.displayThesaurus
+import app.reelvocab.core.domain.model.blockedAntonyms
+import app.reelvocab.core.domain.model.blockedSynonyms
 import app.reelvocab.core.domain.model.DictionaryRepository
 import app.reelvocab.core.domain.model.ReviewRepository
 import app.reelvocab.core.domain.model.TranslationService
@@ -323,8 +324,10 @@ internal fun DictionaryEntry?.toDetailModel(
         senses = entry.senses.map { sense ->
             DictionarySenseModel(definition = sense.definition, example = sense.example)
         },
-        synonyms = entry.displayThesaurus().synonyms,
-        antonyms = entry.displayThesaurus().antonyms,
+        synonyms = entry.thesaurus.synonyms,
+        antonyms = entry.thesaurus.antonyms,
+        vulgarSynonyms = entry.thesaurus.blockedSynonyms(),
+        vulgarAntonyms = entry.thesaurus.blockedAntonyms(),
         fallbackMeaning = fallbackMeaning,
         fallbackWarning = entry.fallbackWarning,
         isKnown = true,

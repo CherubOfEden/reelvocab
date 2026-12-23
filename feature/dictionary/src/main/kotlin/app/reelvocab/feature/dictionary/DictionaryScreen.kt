@@ -129,6 +129,7 @@ fun DictionaryScreen(
                 definitions = stringResource(R.string.dictionary_definitions),
                 synonyms = stringResource(R.string.dictionary_synonyms),
                 antonyms = stringResource(R.string.dictionary_antonyms),
+                vulgar = stringResource(R.string.dictionary_vulgar),
                 notFound = stringResource(R.string.dictionary_not_found),
                 loading = stringResource(R.string.dictionary_lookup),
                 close = stringResource(R.string.dictionary_close),

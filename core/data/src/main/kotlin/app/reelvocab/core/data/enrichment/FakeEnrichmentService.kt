@@ -1,6 +1,5 @@
 package app.reelvocab.core.data.enrichment
 
-import app.reelvocab.core.domain.model.displayThesaurus
 import app.reelvocab.core.domain.model.DictionarySense
 import app.reelvocab.core.domain.model.DictionaryRepository
 import app.reelvocab.core.domain.model.Enrichment
@@ -29,7 +28,7 @@ class FakeEnrichmentService @Inject constructor(
                 wordClass = entry.wordClass,
                 difficulty = entry.difficulty,
                 definitions = entry.senses,
-                thesaurus = entry.displayThesaurus(),
+                thesaurus = entry.thesaurus,
                 source = EnrichmentSource.Dictionary,
                 isKnown = true,
             )

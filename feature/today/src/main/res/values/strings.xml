@@ -76,6 +76,7 @@
     <string name="review_more">More</string>
     <string name="review_synonyms">Same as</string>
     <string name="review_antonyms">Opposite</string>
+    <string name="review_vulgar">vulgar</string>
 
     <string name="review_dictionary_title">Dictionary</string>
     <string name="review_definitions">Definitions</string>

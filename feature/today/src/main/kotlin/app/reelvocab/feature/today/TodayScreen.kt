@@ -188,6 +188,7 @@ fun TodayScreen(
                     definitions = stringResource(R.string.review_definitions),
                     synonyms = stringResource(R.string.review_synonyms),
                     antonyms = stringResource(R.string.review_antonyms),
+                    vulgar = stringResource(R.string.review_vulgar),
                     notFound = stringResource(R.string.review_not_found),
                     loading = stringResource(R.string.review_lookup),
                     close = stringResource(R.string.review_close),

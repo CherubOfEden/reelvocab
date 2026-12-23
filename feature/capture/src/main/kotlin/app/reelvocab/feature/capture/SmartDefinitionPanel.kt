@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.reelvocab.core.domain.model.OffensiveTerms
 import app.reelvocab.core.data.translation.TargetLang
 import app.reelvocab.core.data.translation.TranslationClient
 import app.reelvocab.core.data.translation.TranslationResult
@@ -525,9 +526,14 @@ fun SmartDefinitionPanel(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     lookupUiState.synonyms.forEach { word ->
-                        SynonymChip(word = word, onClick = {
-                            text = word
-                        })
+                        SynonymChip(
+                            word = word,
+                            vulgar = OffensiveTerms.isBlocked(word),
+                            vulgarLabel = stringResource(R.string.capture_vulgar),
+                            onClick = {
+                                text = word
+                            },
+                        )
                     }
                 }
             }
@@ -550,9 +556,14 @@ fun SmartDefinitionPanel(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     lookupUiState.antonyms.forEach { word ->
-                        AntonymChip(word = word, onClick = {
-                            text = word
-                        })
+                        AntonymChip(
+                            word = word,
+                            vulgar = OffensiveTerms.isBlocked(word),
+                            vulgarLabel = stringResource(R.string.capture_vulgar),
+                            onClick = {
+                                text = word
+                            },
+                        )
                     }
                 }
             }
@@ -776,9 +787,16 @@ private fun OutlinedTextFieldDropdown(
 }
 
 @Composable
-private fun SynonymChip(word: String, onClick: () -> Unit) {
+private fun SynonymChip(
+    word: String,
+    onClick: () -> Unit,
+    vulgar: Boolean = false,
+    vulgarLabel: String = "",
+) {
     val colors = ReelTheme.colors
-    Box(
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier
             .background(colors.green.copy(alpha = 0.12f))
             .clickable(onClick = onClick)
@@ -789,13 +807,27 @@ private fun SynonymChip(word: String, onClick: () -> Unit) {
             style = ReelTheme.type.label.copy(color = colors.green),
             maxLines = 1,
         )
+        if (vulgar) {
+            Text(
+                text = vulgarLabel,
+                style = ReelTheme.type.label.copy(color = colors.textTertiary),
+                maxLines = 1,
+            )
+        }
     }
 }
 
 @Composable
-private fun AntonymChip(word: String, onClick: () -> Unit) {
+private fun AntonymChip(
+    word: String,
+    onClick: () -> Unit,
+    vulgar: Boolean = false,
+    vulgarLabel: String = "",
+) {
     val colors = ReelTheme.colors
-    Box(
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier
             .background(colors.error.copy(alpha = 0.12f))
             .clickable(onClick = onClick)
@@ -806,5 +838,12 @@ private fun AntonymChip(word: String, onClick: () -> Unit) {
             style = ReelTheme.type.label.copy(color = colors.error),
             maxLines = 1,
         )
+        if (vulgar) {
+            Text(
+                text = vulgarLabel,
+                style = ReelTheme.type.label.copy(color = colors.textTertiary),
+                maxLines = 1,
+            )
+        }
     }
 }

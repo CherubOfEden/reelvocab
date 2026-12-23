@@ -54,5 +54,24 @@ fun Thesaurus.withoutBlockedTerms(blockedTerms: Set<String>): Thesaurus {
     )
 }
 
-fun DictionaryEntry.displayThesaurus(): Thesaurus =
-    if (senses.size == 1) thesaurus else Thesaurus()
+fun DictionaryEntry.displayThesaurus(
+    blockedTerms: Set<String> = OffensiveTerms.words,
+): Thesaurus =
+    if (senses.size == 1) {
+        thesaurus.withoutBlockedTerms(blockedTerms)
+    } else {
+        Thesaurus()
+    }
+
+private fun normalizeBlocked(blockedTerms: Set<String>): Set<String> =
+    blockedTerms.mapTo(HashSet()) { it.trim().lowercase() }
+
+fun Thesaurus.blockedSynonyms(blockedTerms: Set<String> = OffensiveTerms.words): Set<String> {
+    val blocked = normalizeBlocked(blockedTerms)
+    return synonyms.filter { it.trim().lowercase() in blocked }.toSet()
+}
+
+fun Thesaurus.blockedAntonyms(blockedTerms: Set<String> = OffensiveTerms.words): Set<String> {
+    val blocked = normalizeBlocked(blockedTerms)
+    return antonyms.filter { it.trim().lowercase() in blocked }.toSet()
+}

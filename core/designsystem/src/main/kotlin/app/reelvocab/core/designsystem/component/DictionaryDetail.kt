@@ -33,6 +33,8 @@ data class DictionaryDetailModel(
     val senses: List<DictionarySenseModel> = emptyList(),
     val synonyms: List<String> = emptyList(),
     val antonyms: List<String> = emptyList(),
+    val vulgarSynonyms: Set<String> = emptySet(),
+    val vulgarAntonyms: Set<String> = emptySet(),
     val fallbackMeaning: String? = null,
     val fallbackWarning: String? = null,
     val isKnown: Boolean = true,
@@ -50,6 +52,7 @@ data class DictionaryDetailLabels(
     val definitions: String,
     val synonyms: String,
     val antonyms: String,
+    val vulgar: String = "",
     val notFound: String,
     val loading: String,
     val close: String,
@@ -261,6 +264,8 @@ ReelSpeakButton(
                                 words = entry.synonyms,
                                 tint = colors.secondary,
                                 onWordClick = onWordClick,
+                                vulgarWords = entry.vulgarSynonyms,
+                                vulgarLabel = labels.vulgar,
                             )
                         }
                         if (entry.antonyms.isNotEmpty()) {
@@ -269,6 +274,8 @@ ReelSpeakButton(
                                 words = entry.antonyms,
                                 tint = colors.error,
                                 onWordClick = onWordClick,
+                                vulgarWords = entry.vulgarAntonyms,
+                                vulgarLabel = labels.vulgar,
                             )
                         }
                     }

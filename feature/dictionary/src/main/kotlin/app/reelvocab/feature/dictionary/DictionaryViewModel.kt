@@ -11,7 +11,8 @@ import app.reelvocab.core.data.stats.studyDayOf
 import app.reelvocab.core.domain.model.DictionaryAiException
 import app.reelvocab.core.domain.model.CardRepository
 import app.reelvocab.core.domain.model.DictionaryEntry
-import app.reelvocab.core.domain.model.displayThesaurus
+import app.reelvocab.core.domain.model.blockedAntonyms
+import app.reelvocab.core.domain.model.blockedSynonyms
 import app.reelvocab.core.domain.model.DictionaryRepository
 import app.reelvocab.core.domain.model.DictionarySense
 import app.reelvocab.core.domain.model.Enrichment
@@ -358,8 +359,10 @@ private fun DictionaryEntry.toDetailModel(): DictionaryDetailModel = DictionaryD
             examples = sense.examples,
         )
     },
-    synonyms = displayThesaurus().synonyms,
-    antonyms = displayThesaurus().antonyms,
+    synonyms = thesaurus.synonyms,
+    antonyms = thesaurus.antonyms,
+    vulgarSynonyms = thesaurus.blockedSynonyms(),
+    vulgarAntonyms = thesaurus.blockedAntonyms(),
     fallbackMeaning = null,
     fallbackWarning = fallbackWarning,
     isKnown = true,
