@@ -391,9 +391,9 @@
     <string name="reminders_adaptive_restored">Reminder pace restored</string>
     <string name="reminders_section_full_screen">Full-screen reminder</string>
     <string name="reminders_full_screen_label">Full-screen reminder</string>
-    <string name="reminders_full_screen_allow_label">Allow full-screen alarms</string>
+    <string name="reminders_full_screen_allow_label">Display over other apps</string>
     <string name="reminders_full_screen_blocked">Not allowed yet</string>
-    <string name="reminders_full_screen_summary">When the reminder fires, ReelVocab can wake the screen and open the reminder review over the lock screen. Android may ask you to allow full-screen alarms.</string>
+    <string name="reminders_full_screen_summary">Shows over other apps while your phone is unlocked. When your phone is locked you get a normal notification with Snooze and Review.</string>
     <string name="reminders_help">Reminders arrive close to the chosen time, usually within a few minutes, sometimes later when the phone is idle.</string>
     <string name="reminder_late_tip">Reminders arriving late? Allow ReelVocab to run in the background.</string>
     <string name="reminder_late_tip_open_settings">Allow in background</string>

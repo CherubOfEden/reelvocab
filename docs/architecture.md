@@ -130,9 +130,8 @@ the same repository entry, so local and online results render identically.
 
 Permissions: `SYSTEM_ALERT_WINDOW`, `FOREGROUND_SERVICE`,
 `FOREGROUND_SERVICE_MEDIA_PROJECTION`, `POST_NOTIFICATIONS`, `RECORD_AUDIO`
-(only if audio capture is on), and `USE_FULL_SCREEN_INTENT` for the M6 morning
-alarm. Recording audio from other apps is not attempted in v1; the clip is
-microphone-only and off by default.
+(only if audio capture is on). Recording audio from other apps is not attempted
+in v1; the clip is microphone-only and off by default.
 
 ## Media hub (M5.5)
 

@@ -1,6 +1,7 @@
 package app.reelvocab.ui
 
 import android.content.Context
+import android.provider.Settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.reelvocab.core.common.DiagLog
@@ -18,7 +19,6 @@ import app.reelvocab.core.data.reminders.toReminderDelivery
 import app.reelvocab.core.data.reminders.validated
 import app.reelvocab.reminders.EnableDailyReminder
 import app.reelvocab.reminders.EnableDailyReminderResult
-import app.reelvocab.reminders.FullScreenAlarms
 import app.reelvocab.reminders.ReminderCoordinator
 import app.reelvocab.reminders.ReminderNotifier
 import app.reelvocab.reminders.ReminderPermissionStatus
@@ -57,7 +57,7 @@ data class RemindersUiState(
     val permissionStatus: ReminderPermissionStatus = ReminderPermissionStatus.NeedsPermission,
     val showPermissionHelp: Boolean = false,
     val fullScreen: Boolean = true,
-    val fullScreenAvailable: Boolean = true,
+    val overlayAllowed: Boolean = true,
     val notice: RemindersNotice? = null,
     val testing: Boolean = false,
 )
@@ -196,7 +196,7 @@ class RemindersViewModel @Inject constructor(
                 showPermissionHelp = forcePermissionHelp ||
                     (settings.enabled && permission != ReminderPermissionStatus.Allowed),
                 fullScreen = ReminderPrefs.fullScreen(context),
-                fullScreenAvailable = FullScreenAlarms.isAllowed(context),
+                overlayAllowed = Settings.canDrawOverlays(context),
             )
         }
     }
@@ -303,7 +303,7 @@ class RemindersViewModel @Inject constructor(
         _state.update {
             it.copy(
                 fullScreen = enabled,
-                fullScreenAvailable = FullScreenAlarms.isAllowed(context),
+                overlayAllowed = Settings.canDrawOverlays(context),
             )
         }
     }

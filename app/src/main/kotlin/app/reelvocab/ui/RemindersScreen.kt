@@ -3,6 +3,7 @@ package app.reelvocab.ui
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -60,7 +61,6 @@ import app.reelvocab.core.designsystem.component.ReelRule
 import app.reelvocab.core.designsystem.component.ReelSectionLabel
 import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
-import app.reelvocab.reminders.FullScreenAlarms
 import app.reelvocab.reminders.ReminderPermissionStatus
 import java.time.DayOfWeek
 import java.time.Instant
@@ -502,15 +502,17 @@ fun RemindersScreen(
                     onCheckedChange = viewModel::setFullScreen,
                 )
             }
-            if (state.fullScreen && !state.fullScreenAvailable) {
+            if (state.fullScreen && !state.overlayAllowed) {
                 item {
                     ReelListRow(
                         label = stringResource(R.string.reminders_full_screen_allow_label),
                         value = stringResource(R.string.reminders_full_screen_blocked),
                         onClick = {
-                            FullScreenAlarms.settingsIntent(context)?.let { intent ->
-                                runCatching { context.startActivity(intent) }
-                            }
+                            val intent = Intent(
+                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                Uri.parse("package:${context.packageName}"),
+                            )
+                            runCatching { context.startActivity(intent) }
                         },
                     )
                 }

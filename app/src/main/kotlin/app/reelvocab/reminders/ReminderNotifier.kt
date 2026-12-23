@@ -33,11 +33,12 @@ sealed interface ReminderPermissionStatus {
 
 object ReminderNotifier {
 
-    const val CHANNEL_ID = "review_reminders"
+    const val CHANNEL_ID = "review_reminders_v2"
 
     private const val LEGACY_DAILY_CHANNEL_ID = "morning_alarm"
     private const val LEGACY_DUE_CHANNEL_ID = "due_vocabulary"
     private const val LEGACY_REVIEW_CHANNEL_ID = "morning_review"
+    private const val LEGACY_REVIEW_REMINDERS_CHANNEL_ID = "review_reminders"
     private const val LEGACY_DAILY_NOTIFICATION_ID = 8201
     private const val LEGACY_DUE_NOTIFICATION_ID = 8204
 
@@ -140,14 +141,6 @@ object ReminderNotifier {
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setPublicVersion(publicVersion(context, reviewPending))
-
-        if (
-            ReminderPrefs.fullScreen(context) &&
-            FullScreenAlarms.isAllowed(context) &&
-            !Settings.canDrawOverlays(context)
-        ) {
-            builder.setFullScreenIntent(reviewPending, true)
-        }
 
         notify(context, ReminderNotificationType.Daily, builder.build())
         val keyguardLocked = context.getSystemService(KeyguardManager::class.java)
@@ -348,10 +341,11 @@ object ReminderNotifier {
         manager.deleteNotificationChannel(LEGACY_DAILY_CHANNEL_ID)
         manager.deleteNotificationChannel(LEGACY_DUE_CHANNEL_ID)
         manager.deleteNotificationChannel(LEGACY_REVIEW_CHANNEL_ID)
+        manager.deleteNotificationChannel(LEGACY_REVIEW_REMINDERS_CHANNEL_ID)
         val channel = NotificationChannel(
             CHANNEL_ID,
             context.getString(R.string.review_reminders_channel_name),
-            NotificationManager.IMPORTANCE_DEFAULT,
+            NotificationManager.IMPORTANCE_HIGH,
         )
         channel.description = context.getString(R.string.review_reminders_channel_description)
         channel.setShowBadge(false)
