@@ -6,15 +6,22 @@ import app.reelvocab.core.designsystem.component.DictionaryDetailModel
 import app.reelvocab.core.designsystem.component.DictionarySenseModel
 import app.reelvocab.core.data.cards.SaveToDeck
 import app.reelvocab.core.data.enrichment.CloudTranslationService
+import app.reelvocab.core.data.home.WordOfTheDaySelector
+import app.reelvocab.core.data.stats.studyDayOf
 import app.reelvocab.core.domain.model.DictionaryAiException
+import app.reelvocab.core.domain.model.CardRepository
 import app.reelvocab.core.domain.model.DictionaryEntry
 import app.reelvocab.core.domain.model.displayThesaurus
 import app.reelvocab.core.domain.model.DictionaryRepository
+import app.reelvocab.core.domain.model.DictionarySense
 import app.reelvocab.core.domain.model.Enrichment
 import app.reelvocab.core.domain.model.EnrichmentService
 import app.reelvocab.core.domain.model.NewCard
+import app.reelvocab.core.domain.model.Thesaurus
 import app.reelvocab.core.domain.model.TranslationService
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Clock
+import java.time.ZoneId
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -22,6 +29,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -47,6 +55,9 @@ class DictionaryViewModel @Inject constructor(
     private val enrichment: EnrichmentService,
     private val cloudTranslation: CloudTranslationService,
     private val translation: TranslationService,
+    private val wordOfTheDaySelector: WordOfTheDaySelector,
+    private val cards: CardRepository,
+    private val clock: Clock,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(DictionaryUiState())
@@ -62,7 +73,30 @@ class DictionaryViewModel @Inject constructor(
         viewModelScope.launch {
             _state.update { it.copy(wordOfTheDayLoading = true) }
             val entry = try {
-                dictionary.wordOfTheDay()
+                val nowMs = clock.millis()
+                val studyDay = studyDayOf(
+                    java.time.Instant.ofEpochMilli(nowMs),
+                    ZoneId.systemDefault(),
+                )
+                val deckWordIds = cards.observeCards().first()
+                    .map { it.headword.lowercase() }
+                    .toSet()
+                wordOfTheDaySelector.select(deckWordIds, studyDay, nowMs)?.let { selected ->
+                    DictionaryEntry(
+                        lemma = selected.word,
+                        wordClass = selected.wordClass,
+                        ipa = selected.ipa,
+                        frequencyRank = null,
+                        difficulty = selected.difficulty,
+                        senses = listOf(
+                            DictionarySense(
+                                definition = selected.definition,
+                                example = selected.example,
+                            ),
+                        ),
+                        thesaurus = Thesaurus(),
+                    )
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {

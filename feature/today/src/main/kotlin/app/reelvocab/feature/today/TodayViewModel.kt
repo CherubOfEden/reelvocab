@@ -16,6 +16,7 @@ import app.reelvocab.core.data.home.HomeFeedInputs
 import app.reelvocab.core.data.home.HomeMemoryStore
 import app.reelvocab.core.data.home.ReminderPromptState
 import app.reelvocab.core.data.home.ReminderPromptStore
+import app.reelvocab.core.data.home.WordOfTheDaySelector
 import app.reelvocab.core.data.home.SeenRepository
 import app.reelvocab.core.data.home.SeenTypes
 import app.reelvocab.core.data.stats.DEFAULT_STUDY_DAY_START_HOUR
@@ -76,6 +77,7 @@ class TodayViewModel @Inject constructor(
     private val homeMemoryStore: HomeMemoryStore,
     private val reminderPromptStore: ReminderPromptStore,
     private val saveToDeck: SaveToDeck,
+    private val wordOfTheDaySelector: WordOfTheDaySelector,
     private val clock: Clock,
 ) : ViewModel() {
 
@@ -293,43 +295,15 @@ class TodayViewModel @Inject constructor(
         savedWordId: String?,
         nowMs: Long,
     ): WordOfDayUi? {
-        val candidates = localDictionarySource.candidates(limit = 5000)
-        if (candidates.isEmpty()) return null
-        val blocklist = localDictionarySource.loadBlocklist()
-        val recentWordIds = seenRepository.seenIds(
-            SeenTypes.WORD_OF_DAY,
-            DailyPick.retentionCutoff(nowMs),
-        )
-        val saved = savedWordId?.let { id ->
-            candidates.firstOrNull { it.word.equals(id, ignoreCase = true) }
-        }
-        val picked = saved ?: pickHighValue(
-            candidates,
-            deckWordIds,
-            recentWordIds,
-            blocklist,
-            studyDay,
-            0L,
-        ) ?: return null
-        if (saved == null) {
-            val wordId = picked.word.lowercase()
-            seenRepository.markSeen(wordId, SeenTypes.WORD_OF_DAY, nowMs)
-            homeMemoryStore.saveWordOfDay(studyDay, wordId)
-        }
-        val senses = localDictionarySource.sensesFor(picked.word)
-        val allowedSenses = senses.filterNot { WotdQuality.isBlockedSense(it.definition) }
-        val chosenSense = allowedSenses.firstOrNull { !it.example.isNullOrBlank() }
-            ?: WotdQuality.pickSense(senses)
-            ?: return null
-        val example = chosenSense.example?.trim()?.takeIf { it.isNotEmpty() }
+        val selected = wordOfTheDaySelector.select(deckWordIds, studyDay, nowMs) ?: return null
         return WordOfDayUi(
-            word = picked.word,
-            level = difficultyToLevel(picked.difficulty),
-            ipa = picked.ipa,
-            definition = chosenSense.definition,
-            isSaved = picked.word.lowercase() in deckWordIds,
-            example = example,
-            wordClass = chosenSense.wordClass,
+            word = selected.word,
+            level = difficultyToLevel(selected.difficulty),
+            ipa = selected.ipa,
+            definition = selected.definition,
+            isSaved = selected.word.lowercase() in deckWordIds,
+            example = selected.example,
+            wordClass = selected.wordClass,
         )
     }
 
