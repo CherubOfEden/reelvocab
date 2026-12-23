@@ -75,10 +75,10 @@ Plan: docs/work/phase6-plan.md
 - [x] Rem1 pure logic and tests
 - [x] Rem2 scheduling
 - [x] Rem3 notifications
-- [ ] Rem4 [APK] settings UI
-- [ ] Rem5 [APK] tracking and diagnostics
+- [x] Rem4 [APK] settings UI
+- [x] Rem5 [APK] tracking and diagnostics
 - [ ] Rem6 [APK] checks
-- [ ] Rem7 docs and logs
+- [x] Rem7 docs and logs
 
 ## Parked
 - Media Editor (parked after M0)
