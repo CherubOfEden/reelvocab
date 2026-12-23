@@ -27,6 +27,7 @@ import app.reelvocab.MainActivity
 import app.reelvocab.R
 import app.reelvocab.core.domain.model.CardRepository
 import app.reelvocab.core.domain.model.DictionaryRepository
+import app.reelvocab.core.domain.model.displayThesaurus
 import app.reelvocab.core.domain.model.ReviewRepository
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -86,8 +87,8 @@ class MorningOverlayService : Service() {
                 word = card.headword,
                 definition = entry?.senses?.firstOrNull()?.definition ?: card.meaning,
                 sentence = card.contextLine,
-                synonyms = entry?.thesaurus?.synonyms.orEmpty(),
-                antonyms = entry?.thesaurus?.antonyms.orEmpty(),
+                synonyms = entry?.displayThesaurus()?.synonyms.orEmpty(),
+                antonyms = entry?.displayThesaurus()?.antonyms.orEmpty(),
             )
         }
         val entry = safe { dictionary.wordOfTheDay() }
@@ -96,8 +97,8 @@ class MorningOverlayService : Service() {
             definition = entry?.senses?.firstOrNull()?.definition
                 ?: getString(R.string.reminder_no_words_body),
             sentence = null,
-            synonyms = entry?.thesaurus?.synonyms.orEmpty(),
-            antonyms = entry?.thesaurus?.antonyms.orEmpty(),
+            synonyms = entry?.displayThesaurus()?.synonyms.orEmpty(),
+            antonyms = entry?.displayThesaurus()?.antonyms.orEmpty(),
         )
     }
 
@@ -144,6 +145,16 @@ class MorningOverlayService : Service() {
         content.addView(label(review.definition, 15, "#C9C3B8", singleLine = true))
         review.sentence?.let { sentence ->
             content.addView(label("\u201C$sentence\u201D", 14, "#9A958C", singleLine = true))
+        }
+        if (review.synonyms.isNotEmpty()) {
+            content.addView(
+                label(
+                    getString(R.string.reminder_overlay_synonyms, review.synonyms.take(4).joinToString(", ")),
+                    12,
+                    "#64C7B8",
+                    singleLine = true,
+                ),
+            )
         }
 
         val actions = LinearLayout(this).apply {

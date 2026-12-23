@@ -3,11 +3,13 @@ package app.reelvocab.core.data.dictionary
 import app.reelvocab.core.common.DEFAULT_SERVER_URL
 import app.reelvocab.core.common.Headwords
 import app.reelvocab.core.data.enrichment.CloudEnrichmentClient
+import app.reelvocab.core.data.stats.LocalDictionarySource
 import app.reelvocab.core.domain.model.DictionaryAiException
 import app.reelvocab.core.domain.model.DictionaryEntry
 import app.reelvocab.core.domain.model.DictionaryRepository
 import app.reelvocab.core.domain.model.DictionarySense
 import app.reelvocab.core.domain.model.Thesaurus
+import app.reelvocab.core.domain.model.withoutBlockedTerms
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -16,6 +18,7 @@ class DictionaryRepositoryImpl @Inject constructor(
     private val asset: DictionaryAsset,
     private val online: FreeDictionaryClient,
     private val cloud: CloudEnrichmentClient,
+    private val blocklistSource: LocalDictionarySource,
 ) : DictionaryRepository {
 
     override suspend fun lookup(rawLemma: String): DictionaryEntry? {
@@ -24,10 +27,10 @@ class DictionaryRepositoryImpl @Inject constructor(
         if (lemma.contains(' ')) return lookupWithAi(lemma)
 
         val local = asset.read { db -> db.entryFor(lemma) }
-        if (local != null) return local
+        if (local != null) return local.filtered()
 
         val onlineEntry = online.lookup(lemma)
-        if (onlineEntry != null) return onlineEntry
+        if (onlineEntry != null) return onlineEntry.filtered()
 
         return lookupWithAi(lemma)
     }
@@ -35,8 +38,14 @@ class DictionaryRepositoryImpl @Inject constructor(
     override suspend fun lookupLocal(rawLemma: String): DictionaryEntry? {
         val lemma = Headwords.normalize(rawLemma)
         if (lemma.isEmpty()) return null
-        return asset.read { db -> db.entryFor(lemma) }
+        return asset.read { db -> db.entryFor(lemma) }?.filtered()
     }
+
+    private suspend fun blockedTerms(): Set<String> =
+        cachedBlocklist ?: blocklistSource.loadBlocklist().also { cachedBlocklist = it }
+
+    private suspend fun DictionaryEntry.filtered(): DictionaryEntry =
+        copy(thesaurus = thesaurus.withoutBlockedTerms(blockedTerms()))
 
     private suspend fun lookupWithAi(lemma: String): DictionaryEntry? = try {
         val ai = cloud.definePhrase(lemma, DEFAULT_SERVER_URL) ?: return null
@@ -56,7 +65,7 @@ class DictionaryRepositoryImpl @Inject constructor(
             thesaurus = Thesaurus(
                 synonyms = ai.synonyms,
                 antonyms = ai.antonyms,
-            ),
+            ).withoutBlockedTerms(blockedTerms()),
         )
     } catch (error: DictionaryAiException) {
         localFallback(lemma) ?: throw error
@@ -110,13 +119,13 @@ class DictionaryRepositoryImpl @Inject constructor(
                 }
             }
             lemmas.mapNotNull { db.entryFor(it) }
-        }
+        }.map { it.filtered() }
     }
 
     override suspend fun thesaurus(rawLemma: String): Thesaurus {
         val lemma = Headwords.normalize(rawLemma)
         if (lemma.isEmpty()) return Thesaurus()
-        return asset.read { db -> db.thesaurusFor(lemma) }
+        return asset.read { db -> db.thesaurusFor(lemma) }.withoutBlockedTerms(blockedTerms())
     }
 
     override suspend fun wordOfTheDay(): DictionaryEntry? {
@@ -141,7 +150,7 @@ class DictionaryRepositoryImpl @Inject constructor(
                 if (cursor.moveToFirst()) cursor.getString(0) else null
             }
         } ?: return null
-        return asset.read { db -> db.entryFor(lemma) }
+        return asset.read { db -> db.entryFor(lemma) }?.filtered()
     }
 
     override suspend fun isReady(): Boolean = runCatching {
@@ -149,6 +158,8 @@ class DictionaryRepositoryImpl @Inject constructor(
             db.rawQuery("SELECT 1 FROM words LIMIT 1", null).use { it.moveToFirst() }
         }
     }.getOrDefault(false)
+
+    private var cachedBlocklist: Set<String>? = null
 
     private companion object {
         const val FALLBACK_WARNING = "AI unavailable. Showing basic word hints."

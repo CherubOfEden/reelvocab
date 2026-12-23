@@ -37,6 +37,7 @@ import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.component.ReelButtonStyle
 import app.reelvocab.core.designsystem.component.ThesaurusRow
 import app.reelvocab.core.designsystem.theme.ReelTheme
+import app.reelvocab.core.domain.model.displayThesaurus
 import app.reelvocab.core.domain.model.DictionaryEntry
 import kotlinx.serialization.Serializable
 
@@ -232,17 +233,17 @@ private fun EntryBlock(entry: DictionaryEntry) {
                 }
             }
         }
-        if (entry.thesaurus.synonyms.isNotEmpty()) {
+        if (entry.displayThesaurus().synonyms.isNotEmpty()) {
             ThesaurusRow(
                 label = stringResource(R.string.card_synonyms),
-                words = entry.thesaurus.synonyms,
+                words = entry.displayThesaurus().synonyms,
                 tint = colors.secondary,
             )
         }
-        if (entry.thesaurus.antonyms.isNotEmpty()) {
+        if (entry.displayThesaurus().antonyms.isNotEmpty()) {
             ThesaurusRow(
                 label = stringResource(R.string.card_antonyms),
-                words = entry.thesaurus.antonyms,
+                words = entry.displayThesaurus().antonyms,
                 tint = colors.error,
             )
         }

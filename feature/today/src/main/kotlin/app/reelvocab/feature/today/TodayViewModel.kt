@@ -31,6 +31,7 @@ import app.reelvocab.core.designsystem.component.DictionarySenseModel
 import app.reelvocab.core.domain.model.Card
 import app.reelvocab.core.domain.model.CardRepository
 import app.reelvocab.core.domain.model.DictionaryEntry
+import app.reelvocab.core.domain.model.displayThesaurus
 import app.reelvocab.core.domain.model.DictionaryRepository
 import app.reelvocab.core.domain.model.NewCard
 import app.reelvocab.core.domain.model.ReviewRepository
@@ -477,8 +478,8 @@ private fun DictionaryEntry.toWordDetailModel(fallbackMeaning: String?): Diction
                 examples = sense.examples,
             )
         },
-        synonyms = thesaurus.synonyms,
-        antonyms = thesaurus.antonyms,
+        synonyms = displayThesaurus().synonyms,
+        antonyms = displayThesaurus().antonyms,
         fallbackMeaning = fallbackMeaning,
         fallbackWarning = fallbackWarning,
         isKnown = true,

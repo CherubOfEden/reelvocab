@@ -8,6 +8,7 @@ import app.reelvocab.core.data.cards.SaveToDeck
 import app.reelvocab.core.data.enrichment.CloudTranslationService
 import app.reelvocab.core.domain.model.DictionaryAiException
 import app.reelvocab.core.domain.model.DictionaryEntry
+import app.reelvocab.core.domain.model.displayThesaurus
 import app.reelvocab.core.domain.model.DictionaryRepository
 import app.reelvocab.core.domain.model.Enrichment
 import app.reelvocab.core.domain.model.EnrichmentService
@@ -323,8 +324,8 @@ private fun DictionaryEntry.toDetailModel(): DictionaryDetailModel = DictionaryD
             examples = sense.examples,
         )
     },
-    synonyms = thesaurus.synonyms,
-    antonyms = thesaurus.antonyms,
+    synonyms = displayThesaurus().synonyms,
+    antonyms = displayThesaurus().antonyms,
     fallbackMeaning = null,
     fallbackWarning = fallbackWarning,
     isKnown = true,

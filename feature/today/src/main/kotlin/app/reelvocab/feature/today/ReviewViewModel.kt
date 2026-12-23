@@ -10,6 +10,7 @@ import app.reelvocab.core.designsystem.component.DictionarySenseModel
 import app.reelvocab.core.designsystem.component.TagEditorModel
 import app.reelvocab.core.domain.model.CardRepository
 import app.reelvocab.core.domain.model.DictionaryEntry
+import app.reelvocab.core.domain.model.displayThesaurus
 import app.reelvocab.core.domain.model.DictionaryRepository
 import app.reelvocab.core.domain.model.ReviewCard
 import app.reelvocab.core.domain.model.ReviewGrade
@@ -284,8 +285,8 @@ internal fun DictionaryEntry?.toDictionaryDetail(
         senses = entry.senses.map { sense ->
             DictionarySenseModel(definition = sense.definition, example = sense.example)
         },
-        synonyms = entry.thesaurus.synonyms,
-        antonyms = entry.thesaurus.antonyms,
+        synonyms = entry.displayThesaurus().synonyms,
+        antonyms = entry.displayThesaurus().antonyms,
         fallbackMeaning = fallbackMeaning,
         fallbackWarning = entry.fallbackWarning,
         isKnown = true,

@@ -24,6 +24,7 @@ import app.reelvocab.core.data.reminders.ReminderPresentation
 import app.reelvocab.core.data.reminders.reminderPresentation
 import app.reelvocab.core.data.reminders.reminderReviewMinutes
 import app.reelvocab.core.domain.model.DictionaryEntry
+import app.reelvocab.core.domain.model.displayThesaurus
 
 sealed interface ReminderPermissionStatus {
     data object Allowed : ReminderPermissionStatus
@@ -172,10 +173,19 @@ object ReminderNotifier {
         val definition = oneLine(entry?.senses?.firstOrNull()?.definition)
             ?: context.getString(R.string.reminder_no_words_body)
         val example = oneLine(entry?.senses?.firstOrNull()?.allExamples?.firstOrNull())
-        val bigText = if (example != null) {
+        val baseText = if (example != null) {
             definition + "\n\n" + context.getString(R.string.reminder_suggestion_example, example)
         } else {
             definition
+        }
+        val synonyms = entry?.displayThesaurus()?.synonyms.orEmpty().take(4)
+        val bigText = if (synonyms.isNotEmpty()) {
+            baseText + "\n\n" + context.getString(
+                R.string.reminder_overlay_synonyms,
+                synonyms.joinToString(", "),
+            )
+        } else {
+            baseText
         }
         val suggestionPending = suggestionPendingIntent(
             context,

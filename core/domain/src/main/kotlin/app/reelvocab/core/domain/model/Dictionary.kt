@@ -44,3 +44,15 @@ data class DictionaryEntry(
     fun pickBestSense(): DictionarySense? =
         senses.firstOrNull { it.allExamples.isNotEmpty() } ?: senses.firstOrNull()
 }
+
+fun Thesaurus.withoutBlockedTerms(blockedTerms: Set<String>): Thesaurus {
+    if (blockedTerms.isEmpty()) return this
+    val blocked = blockedTerms.mapTo(HashSet()) { it.trim().lowercase() }
+    return Thesaurus(
+        synonyms = synonyms.filterNot { it.trim().lowercase() in blocked },
+        antonyms = antonyms.filterNot { it.trim().lowercase() in blocked },
+    )
+}
+
+fun DictionaryEntry.displayThesaurus(): Thesaurus =
+    if (senses.size == 1) thesaurus else Thesaurus()
