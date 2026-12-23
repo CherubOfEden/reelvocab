@@ -19,7 +19,6 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -116,49 +115,40 @@ class MorningOverlayService : Service() {
         fun dp(value: Int) = (value * density).toInt()
 
         val root = FrameLayout(this).apply {
-            setBackgroundColor(Color.TRANSPARENT)
+            setBackgroundColor(Color.parseColor("#CC000000"))
+            isClickable = true
             setOnClickListener { }
         }
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(18), dp(20), dp(14))
+            setPadding(dp(20), dp(18), dp(20), dp(16))
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#17181C"))
-                cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, dp(28).toFloat(), dp(28).toFloat(), dp(28).toFloat(), dp(28).toFloat())
+                cornerRadii = floatArrayOf(
+                    dp(28).toFloat(),
+                    dp(28).toFloat(),
+                    dp(28).toFloat(),
+                    dp(28).toFloat(),
+                    dp(28).toFloat(),
+                    dp(28).toFloat(),
+                    dp(28).toFloat(),
+                    dp(28).toFloat(),
+                )
             }
             elevation = dp(12).toFloat()
+            isClickable = true
         }
-        val scroll = ScrollView(this).apply { isFillViewport = true }
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
-        content.addView(label(getString(R.string.reminder_overlay_kicker), 12, "#E0B15C", bold = true))
         content.addView(label(review.word, 30, "#F5F1E8", bold = true))
-        content.addView(label(review.definition, 15, "#C9C3B8"))
+        content.addView(label(review.definition, 15, "#C9C3B8", singleLine = true))
         review.sentence?.let { sentence ->
-            content.addView(label("\u201C$sentence\u201D", 14, "#9A958C"))
-        }
-        if (review.synonyms.isNotEmpty()) {
-            content.addView(
-                label(
-                    getString(R.string.reminder_overlay_synonyms, review.synonyms.take(4).joinToString(", ")),
-                    12,
-                    "#64C7B8",
-                ),
-            )
-        }
-        if (review.antonyms.isNotEmpty()) {
-            content.addView(
-                label(
-                    getString(R.string.reminder_overlay_antonyms, review.antonyms.take(4).joinToString(", ")),
-                    12,
-                    "#E58C8C",
-                ),
-            )
+            content.addView(label("\u201C$sentence\u201D", 14, "#9A958C", singleLine = true))
         }
 
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.END
+            gravity = Gravity.CENTER
             setPadding(0, dp(14), 0, 0)
         }
         actions.addView(actionButton(getString(R.string.reminder_overlay_snooze), filled = false) {
@@ -178,18 +168,21 @@ class MorningOverlayService : Service() {
             )
             stopSelf()
         })
+        actions.addView(actionButton(getString(R.string.reminder_overlay_dismiss), filled = false) {
+            stopSelf()
+        })
         content.addView(actions)
-        scroll.addView(content)
-        panel.addView(scroll)
+        panel.addView(content)
 
-        root.addView(
-            panel,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                (resources.displayMetrics.heightPixels * 0.32f).toInt(),
-                Gravity.TOP,
-            ),
-        )
+        val panelParams = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.CENTER,
+        ).apply {
+            marginStart = dp(24)
+            marginEnd = dp(24)
+        }
+        root.addView(panel, panelParams)
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -206,13 +199,19 @@ class MorningOverlayService : Service() {
             .onFailure { stopSelf() }
     }
 
-    private fun label(text: String, sp: Int, color: String, bold: Boolean = false): TextView =
+    private fun label(
+        text: String,
+        sp: Int,
+        color: String,
+        bold: Boolean = false,
+        singleLine: Boolean = false,
+    ): TextView =
         TextView(this).apply {
             this.text = text
             textSize = sp.toFloat()
             setTextColor(Color.parseColor(color))
             setPadding(0, (4 * resources.displayMetrics.density).toInt(), 0, 0)
-            maxLines = if (sp >= 20) 2 else 4
+            maxLines = if (singleLine) 1 else if (sp >= 20) 2 else 4
             ellipsize = TextUtils.TruncateAt.END
             if (bold) typeface = Typeface.DEFAULT_BOLD
         }
@@ -220,22 +219,24 @@ class MorningOverlayService : Service() {
     private fun actionButton(text: String, filled: Boolean, onClick: () -> Unit): TextView =
         TextView(this).apply {
             this.text = text
-            textSize = 14f
+            textSize = 12f
             gravity = Gravity.CENTER
-            setPadding(28, 18, 28, 18)
+            setPadding(8, 16, 8, 16)
             setTextColor(if (filled) Color.parseColor("#17181C") else Color.parseColor("#E0B15C"))
             background = GradientDrawable().apply {
-                cornerRadius = 24f * resources.displayMetrics.density
+                cornerRadius = 20f * resources.displayMetrics.density
                 setColor(
                     if (filled) Color.parseColor("#E0B15C") else Color.parseColor("#24252A"),
                 )
             }
             setOnClickListener { onClick() }
             val params = LinearLayout.LayoutParams(
+                0,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f,
             )
-            params.marginStart = (8 * resources.displayMetrics.density).toInt()
+            params.marginStart = (4 * resources.displayMetrics.density).toInt()
+            params.marginEnd = (4 * resources.displayMetrics.density).toInt()
             layoutParams = params
         }
 

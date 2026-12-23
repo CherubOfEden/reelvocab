@@ -219,6 +219,7 @@
     <string name="reminder_overlay_synonyms">Same as: %1$s</string>
     <string name="reminder_overlay_antonyms">Opposite: %1$s</string>
     <string name="reminder_overlay_review">Review now</string>
+    <string name="reminder_overlay_dismiss">Dismiss</string>
     <string name="reminder_overlay_snooze">Snooze 10 min</string>
     <string name="reminder_permission_denied">Notifications are off for ReelVocab</string>
     <string name="reminder_open_settings">Open settings</string>

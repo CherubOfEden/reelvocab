@@ -2,6 +2,7 @@ package app.reelvocab.reminders
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -19,6 +20,8 @@ import app.reelvocab.R
 import app.reelvocab.core.data.reminders.DailyContent
 import app.reelvocab.core.data.reminders.DailySummaryTitleStyle
 import app.reelvocab.core.data.reminders.ReminderNotificationType
+import app.reelvocab.core.data.reminders.ReminderPresentation
+import app.reelvocab.core.data.reminders.reminderPresentation
 import app.reelvocab.core.data.reminders.reminderReviewMinutes
 import app.reelvocab.core.domain.model.DictionaryEntry
 
@@ -147,7 +150,12 @@ object ReminderNotifier {
         }
 
         notify(context, ReminderNotificationType.Daily, builder.build())
-        if (Settings.canDrawOverlays(context)) {
+        val keyguardLocked = context.getSystemService(KeyguardManager::class.java)
+            ?.isKeyguardLocked ?: false
+        if (
+            reminderPresentation(keyguardLocked, Settings.canDrawOverlays(context)) ==
+            ReminderPresentation.Overlay
+        ) {
             runCatching { MorningOverlayService.start(context) }
         }
     }
