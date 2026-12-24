@@ -1,6 +1,7 @@
 package app.reelvocab.core.data.home
 
 const val BACKUP_AVAILABLE = false
+const val GAMES_AVAILABLE = false
 
 fun effectiveDailyGoal(dailyGoal: Int, reviewedToday: Int, dueNow: Int): Int =
     minOf(dailyGoal, maxOf(reviewedToday + dueNow, 1))

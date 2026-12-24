@@ -378,7 +378,7 @@ private fun LevelPill(text: String) {
         modifier = Modifier
             .clip(shape)
             .border(ReelTheme.spacing.hairline, colors.gold, shape)
-            .padding(horizontal = ReelTheme.spacing.xs, vertical = ReelTheme.spacing.xxs),
+            .padding(horizontal = ReelTheme.spacing.s, vertical = ReelTheme.spacing.xxs),
     )
 }
 
@@ -474,7 +474,7 @@ private fun ListeningPill(text: String) {
         modifier = Modifier
             .clip(shape)
             .background(colors.accent.copy(alpha = 0.12f))
-            .padding(horizontal = ReelTheme.spacing.xs, vertical = ReelTheme.spacing.xxs),
+            .padding(horizontal = ReelTheme.spacing.s, vertical = ReelTheme.spacing.xxs),
     )
 }
 
@@ -646,7 +646,7 @@ private fun GameTile(title: String, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .alpha(0.38f)
-            .clip(RoundedCornerShape(ReelTheme.radius.chip))
+            .clip(RoundedCornerShape(ReelTheme.radius.tile))
             .background(colors.elevated)
             .padding(ReelTheme.spacing.s),
     ) {

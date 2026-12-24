@@ -302,7 +302,13 @@ fun RemindersScreen(
                     )
                 }
                 CardSurface(contentPadding = PaddingValues(0.dp)) {
-                    Column(modifier = Modifier.padding(horizontal = ReelTheme.spacing.l)) {
+                    Column(
+                        modifier = Modifier.padding(
+                            start = ReelTheme.spacing.l,
+                            end = ReelTheme.spacing.l,
+                            bottom = ReelTheme.spacing.xs,
+                        ),
+                    ) {
                         Text(
                             text = stringResource(R.string.reminders_times_label),
                             style = ReelTheme.type.titleM,

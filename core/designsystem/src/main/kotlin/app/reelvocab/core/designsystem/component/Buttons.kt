@@ -202,14 +202,14 @@ fun ReelChip(
     Surface(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.height(32.dp),
+        modifier = modifier.heightIn(min = 32.dp),
         shape = RoundedCornerShape(ReelTheme.radius.chip),
         color = container,
         contentColor = labelColor,
         border = BorderStroke(ReelTheme.spacing.hairline, borderColor),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (leading != null) {

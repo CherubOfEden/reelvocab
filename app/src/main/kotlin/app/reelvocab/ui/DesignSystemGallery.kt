@@ -564,7 +564,7 @@ private fun Swatch(
     color: Color,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(ReelTheme.radius.chip)
+    val shape = RoundedCornerShape(ReelTheme.radius.tile)
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,

@@ -19,7 +19,7 @@ object HomeFeedBuilder {
             if (BACKUP_AVAILABLE) cards += HomeCard.RestoreCard
             inputs.announcementText?.let { cards += HomeCard.Announcement(it) }
             if (reminderPromptEligible(inputs)) cards += HomeCard.ReminderPrompt
-            cards += HomeCard.GamesMenu
+            if (GAMES_AVAILABLE) cards += HomeCard.GamesMenu
             return cards
         }
 
@@ -49,7 +49,7 @@ object HomeFeedBuilder {
         if (BACKUP_AVAILABLE && backupNudgeEligible(inputs)) cards += HomeCard.BackupNudge
         inputs.announcementText?.let { cards += HomeCard.Announcement(it) }
 
-        cards += HomeCard.GamesMenu
+        if (GAMES_AVAILABLE) cards += HomeCard.GamesMenu
         return cards
     }
 
