@@ -18,6 +18,8 @@ internal object ReelArgb {
     const val DarkGreen: Long = 0xFF7F9B78
     const val DarkOnAccent: Long = 0xFF16120C
     const val DarkCancelPill: Long = 0xFF404040
+    const val DarkSurfaceHigh: Long = 0xFF25211B
+    const val DarkHighlight: Long = 0x14FFFFFF
 
     const val LightBase: Long = 0xFFF5F0E7
     const val LightSurface: Long = 0xFFFBF7F0
@@ -33,11 +35,21 @@ internal object ReelArgb {
     const val LightGreen: Long = 0xFF4E7455
     const val LightOnAccent: Long = 0xFFFFFDF8
     const val LightCancelPill: Long = 0xFFE0E0E0
+    const val LightSurfaceHigh: Long = 0xFFFFFFFF
+    const val LightHighlight: Long = 0xB3FFFFFF
 
     const val DarkScrim: Long = 0x99000000
     const val LightScrim: Long = 0x99000000
     const val CropScrim: Long = 0xE6000000
     const val Bronze: Long = 0xFFCD7F32
+    const val AuraGold: Long = 0xFFB08A5A
+    const val AuraRose: Long = 0xFFC87173
+    const val AuraViolet: Long = 0xFF8C7BB5
+    const val AuraTeal: Long = 0xFF6FA8A0
+    const val DarkAccentGradientStart: Long = 0xFFC49A66
+    const val DarkAccentGradientEnd: Long = 0xFFA17A4D
+    const val LightAccentGradientStart: Long = 0xFF8A6842
+    const val LightAccentGradientEnd: Long = 0xFF6F5331
 }
 
 @Immutable
@@ -58,6 +70,14 @@ data class ReelColors(
     val cropScrim: Color,
     val onAccent: Color,
     val cancelPill: Color,
+    val surfaceHigh: Color,
+    val highlight: Color,
+    val auraGold: Color,
+    val auraRose: Color,
+    val auraViolet: Color,
+    val auraTeal: Color,
+    val accentGradientStart: Color,
+    val accentGradientEnd: Color,
     val isDark: Boolean,
 ) {
     val accent: Color get() = gold
@@ -85,6 +105,14 @@ val ReelDarkColors = ReelColors(
     cropScrim = Color(ReelArgb.CropScrim),
     onAccent = Color(ReelArgb.DarkOnAccent),
     cancelPill = Color(ReelArgb.DarkCancelPill),
+    surfaceHigh = Color(ReelArgb.DarkSurfaceHigh),
+    highlight = Color(ReelArgb.DarkHighlight),
+    auraGold = Color(ReelArgb.AuraGold),
+    auraRose = Color(ReelArgb.AuraRose),
+    auraViolet = Color(ReelArgb.AuraViolet),
+    auraTeal = Color(ReelArgb.AuraTeal),
+    accentGradientStart = Color(ReelArgb.DarkAccentGradientStart),
+    accentGradientEnd = Color(ReelArgb.DarkAccentGradientEnd),
     isDark = true,
 )
 
@@ -105,5 +133,13 @@ val ReelLightColors = ReelColors(
     cropScrim = Color(ReelArgb.CropScrim),
     onAccent = Color(ReelArgb.LightOnAccent),
     cancelPill = Color(ReelArgb.LightCancelPill),
+    surfaceHigh = Color(ReelArgb.LightSurfaceHigh),
+    highlight = Color(ReelArgb.LightHighlight),
+    auraGold = Color(ReelArgb.AuraGold),
+    auraRose = Color(ReelArgb.AuraRose),
+    auraViolet = Color(ReelArgb.AuraViolet),
+    auraTeal = Color(ReelArgb.AuraTeal),
+    accentGradientStart = Color(ReelArgb.LightAccentGradientStart),
+    accentGradientEnd = Color(ReelArgb.LightAccentGradientEnd),
     isDark = false,
 )

@@ -31,11 +31,14 @@ data class ReelSpacing(
 
 @Immutable
 data class ReelRadius(
-    val chip: Dp = 4.dp,
-    val input: Dp = 8.dp,
-    val card: Dp = 2.dp,
-    val sheet: Dp = 20.dp,
-    val sheetTop: Dp = 24.dp,
+    val card: Dp = 20.dp,
+    val cardSmall: Dp = 14.dp,
+    val chip: Dp = 999.dp,
+    val input: Dp = 14.dp,
+    val sheet: Dp = 24.dp,
+    val sheetTop: Dp = 28.dp,
+    val button: Dp = 999.dp,
+    val tile: Dp = 12.dp,
 )
 
 val DefaultReelSpacing = ReelSpacing()

@@ -61,7 +61,9 @@ import app.reelvocab.core.designsystem.component.WordCardLabels
 import app.reelvocab.core.designsystem.component.WordCardModel
 import app.reelvocab.core.designsystem.illustration.ReelIllustration
 import app.reelvocab.core.designsystem.illustration.ReelIllustrationArt
+import app.reelvocab.core.designsystem.theme.ReelBrushes
 import app.reelvocab.core.designsystem.theme.ReelTheme
+import app.reelvocab.core.designsystem.theme.reelSurface
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -130,6 +132,11 @@ fun DesignSystemGallery(
                     stringResource(R.string.gallery_color_teal) to colors.secondary,
                     stringResource(R.string.gallery_color_rose) to colors.error,
                     stringResource(R.string.gallery_color_green) to colors.success,
+                    stringResource(R.string.gallery_color_surface_high) to colors.surfaceHigh,
+                    stringResource(R.string.gallery_color_aura_gold) to colors.auraGold,
+                    stringResource(R.string.gallery_color_aura_rose) to colors.auraRose,
+                    stringResource(R.string.gallery_color_aura_violet) to colors.auraViolet,
+                    stringResource(R.string.gallery_color_aura_teal) to colors.auraTeal,
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
                     swatches.chunked(4).forEach { row ->
@@ -142,6 +149,57 @@ fun DesignSystemGallery(
                             }
                         }
                     }
+                }
+            }
+
+            GallerySection(title = stringResource(R.string.gallery_section_radii)) {
+                RadiusSamples()
+            }
+
+            GallerySection(title = stringResource(R.string.gallery_section_surfaces)) {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.m)) {
+                    listOf(
+                        stringResource(R.string.gallery_surface_0) to 0,
+                        stringResource(R.string.gallery_surface_1) to 1,
+                        stringResource(R.string.gallery_surface_2) to 2,
+                        stringResource(R.string.gallery_surface_3) to 3,
+                    ).forEach { (label, level) ->
+                        Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                            Text(
+                                text = label,
+                                style = ReelTheme.type.label,
+                                color = colors.textSecondary,
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(64.dp)
+                                    .reelSurface(
+                                        level = level,
+                                        shape = RoundedCornerShape(ReelTheme.radius.card),
+                                    ),
+                            )
+                        }
+                    }
+                }
+            }
+
+            GallerySection(title = stringResource(R.string.gallery_section_gradients)) {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.m)) {
+                    GradientSwatch(
+                        label = stringResource(R.string.gallery_gradient_accent),
+                        modifier = Modifier.background(
+                            brush = ReelBrushes.accent,
+                            shape = RoundedCornerShape(ReelTheme.radius.card),
+                        ),
+                    )
+                    GradientSwatch(
+                        label = stringResource(R.string.gallery_gradient_aura),
+                        modifier = Modifier.background(
+                            brush = ReelBrushes.aura,
+                            shape = RoundedCornerShape(ReelTheme.radius.card),
+                        ),
+                    )
                 }
             }
 
@@ -190,11 +248,27 @@ fun DesignSystemGallery(
                     R.string.gallery_chip_words,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
-                    chipLabels.forEachIndexed { index, label ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
+                        chipLabels.forEachIndexed { index, label ->
+                            ReelChip(
+                                text = stringResource(label),
+                                selected = selectedChip == index,
+                                onClick = { selectedChip = index },
+                            )
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
                         ReelChip(
-                            text = stringResource(label),
-                            selected = selectedChip == index,
-                            onClick = { selectedChip = index },
+                            text = stringResource(R.string.gallery_btn_disabled),
+                            selected = false,
+                            onClick = {},
+                            enabled = false,
+                        )
+                        ReelChip(
+                            text = stringResource(R.string.gallery_btn_primary),
+                            selected = true,
+                            onClick = {},
+                            enabled = false,
                         )
                     }
                 }
@@ -510,6 +584,75 @@ private fun Swatch(
             color = ReelTheme.colors.textTertiary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun RadiusSamples() {
+    val radius = ReelTheme.radius
+    val spacing = ReelTheme.spacing
+    val colors = ReelTheme.colors
+    val samples = listOf(
+        stringResource(R.string.gallery_radius_card) to radius.card,
+        stringResource(R.string.gallery_radius_card_small) to radius.cardSmall,
+        stringResource(R.string.gallery_radius_chip) to radius.chip,
+        stringResource(R.string.gallery_radius_input) to radius.input,
+        stringResource(R.string.gallery_radius_button) to radius.button,
+        stringResource(R.string.gallery_radius_sheet) to radius.sheet,
+        stringResource(R.string.gallery_radius_sheet_top) to radius.sheetTop,
+        stringResource(R.string.gallery_radius_tile) to radius.tile,
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.m)) {
+        samples.chunked(4).forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.s),
+            ) {
+                row.forEach { (label, corner) ->
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(44.dp)
+                                .reelSurface(
+                                    level = 1,
+                                    shape = RoundedCornerShape(corner),
+                                ),
+                        )
+                        Spacer(Modifier.height(spacing.xxs))
+                        Text(
+                            text = label,
+                            style = ReelTheme.type.label,
+                            color = colors.textTertiary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GradientSwatch(
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.xs)) {
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .height(56.dp),
+        )
+        Text(
+            text = label,
+            style = ReelTheme.type.label,
+            color = ReelTheme.colors.textSecondary,
         )
     }
 }
