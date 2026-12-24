@@ -9,8 +9,11 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -109,41 +111,41 @@ fun RemindersScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = ReelTheme.spacing.screenH,
-            end = ReelTheme.spacing.screenH,
-            top = ReelTheme.spacing.l,
-            bottom = ReelTheme.spacing.screenBottom,
-        ),
-        verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(
+                start = ReelTheme.spacing.screenH,
+                end = ReelTheme.spacing.screenH,
+                top = ReelTheme.spacing.l,
+                bottom = ReelTheme.spacing.screenBottom,
+            ),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = ReelIcons.ArrowLeft,
-                        contentDescription = stringResource(R.string.common_back),
-                        tint = colors.textSecondary,
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.reminders_title),
-                    style = ReelTheme.type.titleL,
-                    color = colors.textPrimary,
-                    modifier = Modifier.padding(start = ReelTheme.spacing.xs),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = ReelIcons.ArrowLeft,
+                    contentDescription = stringResource(R.string.common_back),
+                    tint = colors.textSecondary,
                 )
             }
+            Text(
+                text = stringResource(R.string.reminders_title),
+                style = ReelTheme.type.titleL,
+                color = colors.textPrimary,
+                modifier = Modifier.padding(start = ReelTheme.spacing.xs),
+            )
         }
 
         if (state.loading) {
-            item { LoadingState() }
+            LoadingState()
         } else {
-            item {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 SwitchSetting(
                     label = stringResource(R.string.reminders_master_label),
                     checked = state.settings.enabled,
@@ -151,9 +153,7 @@ fun RemindersScreen(
                         if (checked) showRationale = true else viewModel.disableReminders()
                     },
                 )
-            }
 
-            item {
                 CardSurface {
                     Text(
                         text = statusLine(state),
@@ -161,10 +161,8 @@ fun RemindersScreen(
                         color = colors.textPrimary,
                     )
                 }
-            }
 
-            if (state.showLateTip) {
-                item {
+                if (state.showLateTip) {
                     CardSurface {
                         Text(
                             text = stringResource(R.string.reminder_late_tip),
@@ -202,10 +200,8 @@ fun RemindersScreen(
                         }
                     }
                 }
-            }
 
-            if (state.showPermissionHelp) {
-                item {
+                if (state.showPermissionHelp) {
                     CardSurface {
                         Text(
                             text = stringResource(R.string.reminder_permission_denied),
@@ -228,10 +224,8 @@ fun RemindersScreen(
                         )
                     }
                 }
-            }
 
-            if (state.slowedDown) {
-                item {
+                if (state.slowedDown) {
                     CardSurface {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -254,16 +248,12 @@ fun RemindersScreen(
                 }
             }
 
-            item { SectionHeader(stringResource(R.string.reminders_section_schedule)) }
-
-            item {
+            ReminderSection(stringResource(R.string.reminders_section_schedule)) {
                 Text(
                     text = stringResource(R.string.reminders_time_format_label),
                     style = ReelTheme.type.bodyL,
                     color = colors.textPrimary,
                 )
-            }
-            item {
                 Row(horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s)) {
                     TimeFormatChip(
                         label = stringResource(R.string.reminders_time_format_system),
@@ -281,9 +271,6 @@ fun RemindersScreen(
                         onClick = { viewModel.setTimeFormat(ReminderTimeFormat.H24) },
                     )
                 }
-            }
-
-            item {
                 CardSurface(contentPadding = PaddingValues(0.dp)) {
                     Column(modifier = Modifier.padding(horizontal = ReelTheme.spacing.l)) {
                         Text(
@@ -321,8 +308,7 @@ fun RemindersScreen(
                 }
             }
 
-            item { SectionHeader(stringResource(R.string.reminders_days_label)) }
-            item {
+            ReminderSection(stringResource(R.string.reminders_days_label)) {
                 Column(verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s)) {
                     listOf(
                         DayOfWeek.MONDAY,
@@ -349,8 +335,7 @@ fun RemindersScreen(
                 }
             }
 
-            item { SectionHeader(stringResource(R.string.reminders_quiet_hours_label)) }
-            item {
+            ReminderSection(stringResource(R.string.reminders_quiet_hours_label)) {
                 CardSurface(contentPadding = PaddingValues(horizontal = ReelTheme.spacing.l)) {
                     ReelListRow(
                         label = stringResource(R.string.reminders_quiet_start),
@@ -369,7 +354,7 @@ fun RemindersScreen(
                 }
             }
 
-            item {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 StepperSetting(
                     label = stringResource(
                         R.string.reminders_min_due_label,
@@ -379,16 +364,12 @@ fun RemindersScreen(
                     onDecrease = { viewModel.setMinDue(state.settings.minDue - 1) },
                     onIncrease = { viewModel.setMinDue(state.settings.minDue + 1) },
                 )
-            }
 
-            item {
                 Text(
                     text = stringResource(R.string.reminders_when_nothing_due_label),
                     style = ReelTheme.type.bodyL,
                     color = colors.textPrimary,
                 )
-            }
-            item {
                 Row(horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s)) {
                     ReelChip(
                         text = stringResource(R.string.reminders_when_nothing_quiet),
@@ -401,9 +382,7 @@ fun RemindersScreen(
                         onClick = { viewModel.setWhenNothingDue(NothingDuePolicy.SuggestWord) },
                     )
                 }
-            }
 
-            item {
                 Column {
                     SwitchSetting(
                         label = stringResource(R.string.reminders_skip_reviewed_label),
@@ -423,16 +402,13 @@ fun RemindersScreen(
                 }
             }
 
-            item { SectionHeader(stringResource(R.string.reminders_section_due_alerts)) }
-            item {
+            ReminderSection(stringResource(R.string.reminders_section_due_alerts)) {
                 SwitchSetting(
                     label = stringResource(R.string.reminders_due_alerts_label),
                     checked = state.settings.dueAlerts,
                     onCheckedChange = viewModel::setDueAlerts,
                 )
-            }
-            if (state.settings.dueAlerts) {
-                item {
+                if (state.settings.dueAlerts) {
                     StepperSetting(
                         label = stringResource(
                             R.string.reminders_due_min_label,
@@ -442,8 +418,6 @@ fun RemindersScreen(
                         onDecrease = { viewModel.setDueAlertMin(state.settings.dueAlertMin - 1) },
                         onIncrease = { viewModel.setDueAlertMin(state.settings.dueAlertMin + 1) },
                     )
-                }
-                item {
                     Text(
                         text = stringResource(
                             R.string.reminders_due_note,
@@ -457,53 +431,46 @@ fun RemindersScreen(
             }
 
             if (app.reelvocab.BuildConfig.DEBUG) {
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s)) {
-                        ReelButton(
-                            text = stringResource(R.string.reminders_test_reminder),
-                            onClick = viewModel::sendTestReminder,
-                            enabled = !state.testing,
-                            style = ReelButtonStyle.Secondary,
-                        )
-                        ReelButton(
-                            text = stringResource(R.string.reminders_test_due_alert),
-                            onClick = viewModel::sendTestDueAlert,
-                            enabled = !state.testing,
-                            style = ReelButtonStyle.Secondary,
-                        )
-                    }
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    ReelButton(
+                        text = stringResource(R.string.reminders_test_reminder),
+                        onClick = viewModel::sendTestReminder,
+                        enabled = !state.testing,
+                        style = ReelButtonStyle.Secondary,
+                    )
+                    ReelButton(
+                        text = stringResource(R.string.reminders_test_due_alert),
+                        onClick = viewModel::sendTestDueAlert,
+                        enabled = !state.testing,
+                        style = ReelButtonStyle.Secondary,
+                    )
                 }
             }
 
             val notice = state.notice
             if (notice != null) {
-                item {
-                    Text(
-                        text = noticeText(notice),
-                        style = ReelTheme.type.bodyM,
-                        color = if (
-                            notice == RemindersNotice.PermissionDenied ||
-                            notice == RemindersNotice.EnableFailed ||
-                            notice == RemindersNotice.TestFailed
-                        ) {
-                            colors.error
-                        } else {
-                            colors.secondary
-                        },
-                    )
-                }
+                Text(
+                    text = noticeText(notice),
+                    style = ReelTheme.type.bodyM,
+                    color = if (
+                        notice == RemindersNotice.PermissionDenied ||
+                        notice == RemindersNotice.EnableFailed ||
+                        notice == RemindersNotice.TestFailed
+                    ) {
+                        colors.error
+                    } else {
+                        colors.secondary
+                    },
+                )
             }
 
-            item { SectionHeader(stringResource(R.string.reminders_section_full_screen)) }
-            item {
+            ReminderSection(stringResource(R.string.reminders_section_full_screen)) {
                 SwitchSetting(
                     label = stringResource(R.string.reminders_full_screen_label),
                     checked = state.fullScreen,
                     onCheckedChange = viewModel::setFullScreen,
                 )
-            }
-            if (state.fullScreen && !state.overlayAllowed) {
-                item {
+                if (state.fullScreen && !state.overlayAllowed) {
                     ReelListRow(
                         label = stringResource(R.string.reminders_full_screen_allow_label),
                         value = stringResource(R.string.reminders_full_screen_blocked),
@@ -516,9 +483,7 @@ fun RemindersScreen(
                         },
                     )
                 }
-            }
-            if (state.fullScreen) {
-                item {
+                if (state.fullScreen) {
                     CardSurface {
                         Text(
                             text = stringResource(R.string.reminders_full_screen_summary),
@@ -529,16 +494,13 @@ fun RemindersScreen(
                 }
             }
 
-            item {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(
                     text = stringResource(R.string.reminders_help),
                     style = ReelTheme.type.bodyM,
                     color = colors.textSecondary,
-                    modifier = Modifier.padding(top = ReelTheme.spacing.m),
                 )
-            }
-            if (onOpenReminderDiagnostics != null) {
-                item {
+                if (onOpenReminderDiagnostics != null) {
                     ReelListRow(
                         label = stringResource(R.string.reminder_diagnostics_title),
                         value = null,
@@ -670,11 +632,17 @@ private fun TimeFormatChip(
 }
 
 @Composable
-private fun SectionHeader(text: String) {
-    ReelSectionLabel(
-        text = text,
-        modifier = Modifier.padding(top = ReelTheme.spacing.xl),
-    )
+private fun ReminderSection(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ReelSectionLabel(text = title)
+        Column(
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            content = content,
+        )
+    }
 }
 
 @Composable
