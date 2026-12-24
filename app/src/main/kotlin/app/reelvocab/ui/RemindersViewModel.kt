@@ -197,7 +197,7 @@ class RemindersViewModel @Inject constructor(
             stats = ReminderStats(
                 deckWords = stats?.totalWords ?: 0,
                 due = stats?.dueCount ?: 0,
-                reviewedToday = stats?.reviewedToday ?: false,
+                reviewedToday = (stats?.reviewedToday ?: 0) > 0,
                 streak = stats?.streak ?: 0,
             ),
             history = ReminderHistory(
