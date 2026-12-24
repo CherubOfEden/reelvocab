@@ -93,6 +93,15 @@
     <string name="gallery_section_progress">Progress</string>
     <string name="gallery_section_audio">Audio</string>
     <string name="gallery_section_states">States</string>
+    <string name="gallery_section_components">Density &amp; components</string>
+    <string name="gallery_section_header_label">Section label</string>
+    <string name="gallery_list_row_title">List row title</string>
+    <string name="gallery_list_row_subtitle">Supporting subtitle</string>
+    <string name="gallery_list_row_trailing">Value</string>
+    <string name="gallery_settings_row_one">Grouped setting</string>
+    <string name="gallery_settings_row_two">Another setting</string>
+    <string name="gallery_settings_value_on">On</string>
+    <string name="gallery_switch_label">ReelSwitch</string>
     <string name="gallery_section_sheets">Sheets</string>
     <string name="gallery_section_illustrations">Illustrations</string>
 

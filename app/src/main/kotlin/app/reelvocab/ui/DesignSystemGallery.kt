@@ -45,6 +45,7 @@ import app.reelvocab.core.designsystem.component.GradeBar
 import app.reelvocab.core.designsystem.component.GradeLabels
 import app.reelvocab.core.designsystem.component.GradeTone
 import app.reelvocab.core.designsystem.component.InlineError
+import app.reelvocab.core.designsystem.component.ListRow
 import app.reelvocab.core.designsystem.component.LoadingState
 import app.reelvocab.core.designsystem.component.OfflineBanner
 import app.reelvocab.core.designsystem.component.PermissionSheet
@@ -52,13 +53,18 @@ import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.component.ReelButtonStyle
 import app.reelvocab.core.designsystem.component.ReelChip
 import app.reelvocab.core.designsystem.component.ReelSheet
+import app.reelvocab.core.designsystem.component.ReelSwitch
 import app.reelvocab.core.designsystem.component.ReviewProgressDots
+import app.reelvocab.core.designsystem.component.SectionHeader
+import app.reelvocab.core.designsystem.component.SettingsGroup
+import app.reelvocab.core.designsystem.component.SettingsGroupItem
 import app.reelvocab.core.designsystem.component.StatTile
 import app.reelvocab.core.designsystem.component.StreakRing
 import app.reelvocab.core.designsystem.component.WaveformMini
 import app.reelvocab.core.designsystem.component.WordCard
 import app.reelvocab.core.designsystem.component.WordCardLabels
 import app.reelvocab.core.designsystem.component.WordCardModel
+import app.reelvocab.core.designsystem.icon.ReelIcon
 import app.reelvocab.core.designsystem.illustration.ReelIllustration
 import app.reelvocab.core.designsystem.illustration.ReelIllustrationArt
 import app.reelvocab.core.designsystem.theme.ReelBrushes
@@ -83,6 +89,7 @@ fun DesignSystemGallery(
     var playing by remember { mutableStateOf(false) }
     var sheet by remember { mutableStateOf(GallerySheet.None) }
     var selectedChip by remember { mutableStateOf(0) }
+    var switchOn by remember { mutableStateOf(true) }
 
     Column(
         modifier = modifier
@@ -269,6 +276,57 @@ fun DesignSystemGallery(
                             selected = true,
                             onClick = {},
                             enabled = false,
+                        )
+                    }
+                }
+            }
+
+            GallerySection(title = stringResource(R.string.gallery_section_components)) {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.cardGap)) {
+                    SectionHeader(text = stringResource(R.string.gallery_section_header_label))
+                    ListRow(
+                        title = stringResource(R.string.gallery_list_row_title),
+                        subtitle = stringResource(R.string.gallery_list_row_subtitle),
+                        icon = {
+                            ReelIcon(
+                                imageVector = ReelIcons.Clapperboard,
+                                contentDescription = null,
+                                modifier = Modifier.size(spacing.iconM),
+                            )
+                        },
+                        trailing = {
+                            Text(
+                                text = stringResource(R.string.gallery_list_row_trailing),
+                                style = ReelTheme.type.bodyM,
+                                color = colors.textSecondary,
+                            )
+                        },
+                        onClick = {},
+                    )
+                    SettingsGroup(
+                        rows = listOf(
+                            SettingsGroupItem(
+                                title = stringResource(R.string.gallery_settings_row_one),
+                                value = stringResource(R.string.gallery_settings_value_on),
+                            ),
+                            SettingsGroupItem(
+                                title = stringResource(R.string.gallery_settings_row_two),
+                                onClick = {},
+                            ),
+                        ),
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(spacing.s),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.gallery_switch_label),
+                            style = ReelTheme.type.bodyM,
+                            color = colors.textPrimary,
+                        )
+                        ReelSwitch(
+                            checked = switchOn,
+                            onCheckedChange = { switchOn = it },
                         )
                     }
                 }

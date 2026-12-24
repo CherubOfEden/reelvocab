@@ -185,7 +185,7 @@ private fun HeaderActionButton(
     ) {
         Box(
             modifier = Modifier
-                .size(44.dp)
+                .size(ReelTheme.spacing.xxxl)
                 .clip(CircleShape)
                 .background(colors.elevated)
                 .border(
@@ -199,7 +199,7 @@ private fun HeaderActionButton(
                 imageVector = icon,
                 contentDescription = contentDescription,
                 tint = if (active) colors.gold else colors.textSecondary,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(ReelTheme.spacing.iconM),
             )
         }
     }

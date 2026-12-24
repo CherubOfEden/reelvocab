@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.reelvocab.core.designsystem.illustration.ReelIllustration
 import app.reelvocab.core.designsystem.illustration.ReelIllustrationArt
@@ -63,9 +64,9 @@ fun LoadingState(
 @Composable
 fun EmptyState(
     title: String,
-    body: String,
-    ctaLabel: String,
-    onCta: () -> Unit,
+    body: String? = null,
+    ctaLabel: String? = null,
+    onCta: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     illustration: ReelIllustration = ReelIllustration.Poster,
 ) {
@@ -84,19 +85,25 @@ fun EmptyState(
             color = colors.textPrimary,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(ReelTheme.spacing.s))
-        Text(
-            text = body,
-            style = ReelTheme.type.bodyM,
-            color = colors.textSecondary,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(ReelTheme.spacing.xxl))
-        ReelButton(
-            text = ctaLabel,
-            onClick = onCta,
-            modifier = Modifier.widthIn(max = 280.dp),
-        )
+        if (body != null) {
+            Spacer(Modifier.height(ReelTheme.spacing.s))
+            Text(
+                text = body,
+                style = ReelTheme.type.bodyM,
+                color = colors.textSecondary,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (ctaLabel != null && onCta != null) {
+            Spacer(Modifier.height(ReelTheme.spacing.xxl))
+            ReelButton(
+                text = ctaLabel,
+                onClick = onCta,
+                modifier = Modifier.widthIn(max = 280.dp),
+            )
+        }
     }
 }
 
