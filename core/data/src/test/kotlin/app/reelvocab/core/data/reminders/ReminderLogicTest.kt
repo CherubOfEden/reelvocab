@@ -199,6 +199,15 @@ class ReminderLogicTest {
     }
 
     @Test
+    fun `quickReminderAt adds the requested minutes`() {
+        val now = Instant.parse("2026-12-01T08:00:00Z")
+        assertEquals(Instant.parse("2026-12-01T08:30:00Z"), quickReminderAt(now, 30))
+        assertEquals(Instant.parse("2026-12-01T09:00:00Z"), quickReminderAt(now, 60))
+        assertEquals(Instant.parse("2026-12-01T11:00:00Z"), quickReminderAt(now, 180))
+        assertEquals(Instant.parse("2026-12-01T08:01:00Z"), quickReminderAt(now, 0))
+    }
+
+    @Test
     fun `explainNextReminder reports scheduled and skip reasons`() {
         val now = localInstant(lagos, 2026, 12, 1, 8, 0)
         val settings = ReminderSettings(enabled = true)

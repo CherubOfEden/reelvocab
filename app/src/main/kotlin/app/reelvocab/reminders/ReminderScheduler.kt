@@ -24,6 +24,10 @@ object ReminderScheduler {
         reminderCoordinator(context).scheduleSnooze()
     }
 
+    fun scheduleQuickReminder(context: Context, minutes: Int) {
+        reminderCoordinator(context).scheduleQuickReminder(minutes)
+    }
+
     fun cancelSnooze(context: Context) {
         reminderCoordinator(context).cancelSnooze()
     }

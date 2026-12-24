@@ -50,6 +50,7 @@ enum class RemindersNotice {
     TimeTooClose,
     DayRequired,
     AdaptiveRestored,
+    QuickReminderScheduled,
 }
 
 data class RemindersUiState(
@@ -344,6 +345,17 @@ class RemindersViewModel @Inject constructor(
     fun dismissLateTip() {
         ReminderPrefs.dismissLateTip(context)
         _state.update { it.copy(showLateTip = false) }
+    }
+
+    fun scheduleQuickReminder(minutes: Int) {
+        viewModelScope.launch {
+            val settings = ReminderPrefs.settings(context).validated()
+            if (!settings.enabled) return@launch
+            runCatching { coordinator.scheduleQuickReminder(minutes) }.onFailure {
+                DiagLog.log("REMINDER quick schedule failed ${it.javaClass.simpleName}")
+            }
+            _state.update { it.copy(notice = RemindersNotice.QuickReminderScheduled) }
+        }
     }
 
     fun restoreAdaptive() {

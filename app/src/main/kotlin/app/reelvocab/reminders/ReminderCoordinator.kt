@@ -609,6 +609,20 @@ class ReminderCoordinator @Inject constructor(
         )
     }
 
+    fun scheduleQuickReminder(minutes: Int) {
+        if (!ReminderPrefs.isEnabled(context)) return
+        val delayMs = Duration.ofMinutes(minutes.coerceAtLeast(1).toLong()).toMillis()
+        val request = OneTimeWorkRequestBuilder<ReminderWorker>()
+            .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+            .setInputData(workDataOf(ReminderWorker.KEY_SNOOZE to true))
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            REMINDER_SNOOZE_WORK_NAME,
+            ExistingWorkPolicy.REPLACE,
+            request,
+        )
+    }
+
     fun cancelSnooze() {
         WorkManager.getInstance(context).cancelUniqueWork(REMINDER_SNOOZE_WORK_NAME)
     }

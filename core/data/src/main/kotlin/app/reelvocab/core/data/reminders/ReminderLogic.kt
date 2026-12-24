@@ -212,6 +212,9 @@ sealed interface DailyContent {
 
 enum class DailyContentSkipReason { NoneDue, BelowMin }
 
+fun quickReminderAt(now: Instant, minutes: Int): Instant =
+    now.plus(Duration.ofMinutes(minutes.coerceAtLeast(1).toLong()))
+
 sealed interface NextReminderExplanation {
     data object Disabled : NextReminderExplanation
     data class Scheduled(val at: ZonedDateTime?) : NextReminderExplanation

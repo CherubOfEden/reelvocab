@@ -184,6 +184,28 @@ fun RemindersScreen(
                     }
                 }
 
+                Column(verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s)) {
+                    Text(
+                        text = stringResource(R.string.reminders_quick_label),
+                        style = ReelTheme.type.bodyL,
+                        color = colors.textPrimary,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s)) {
+                        listOf(
+                            30 to R.string.reminders_quick_30,
+                            60 to R.string.reminders_quick_60,
+                            180 to R.string.reminders_quick_180,
+                        ).forEach { (minutes, label) ->
+                            ReelButton(
+                                text = stringResource(label),
+                                onClick = { viewModel.scheduleQuickReminder(minutes) },
+                                enabled = state.settings.enabled,
+                                style = ReelButtonStyle.Secondary,
+                            )
+                        }
+                    }
+                }
+
                 if (state.showLateTip) {
                     CardSurface {
                         Text(
@@ -727,6 +749,7 @@ private fun noticeText(notice: RemindersNotice): String = when (notice) {
     RemindersNotice.TimeTooClose -> stringResource(R.string.reminders_time_too_close)
     RemindersNotice.DayRequired -> stringResource(R.string.reminders_days_required)
     RemindersNotice.AdaptiveRestored -> stringResource(R.string.reminders_adaptive_restored)
+    RemindersNotice.QuickReminderScheduled -> stringResource(R.string.reminders_quick_scheduled)
 }
 
 @Composable
