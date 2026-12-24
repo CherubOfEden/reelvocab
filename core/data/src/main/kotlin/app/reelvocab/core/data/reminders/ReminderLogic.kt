@@ -212,6 +212,50 @@ sealed interface DailyContent {
 
 enum class DailyContentSkipReason { NoneDue, BelowMin }
 
+sealed interface NextReminderExplanation {
+    data object Disabled : NextReminderExplanation
+    data class Scheduled(val at: ZonedDateTime?) : NextReminderExplanation
+    data class SlowedDown(val at: ZonedDateTime?) : NextReminderExplanation
+    data class ReviewedToday(val at: ZonedDateTime?) : NextReminderExplanation
+    data class QuietHours(val at: ZonedDateTime?) : NextReminderExplanation
+    data class BelowMinDue(
+        val at: ZonedDateTime?,
+        val due: Int,
+        val minDue: Int,
+    ) : NextReminderExplanation
+}
+
+fun explainNextReminder(
+    now: Instant,
+    zone: ZoneId,
+    settings: ReminderSettings,
+    stats: ReminderStats,
+    history: ReminderHistory = ReminderHistory(),
+): NextReminderExplanation {
+    val s = settings.validated()
+    if (!s.enabled) return NextReminderExplanation.Disabled
+    val next = nextReminderTime(
+        now = now,
+        zone = zone,
+        settings = s,
+        todaysCount = history.sentToday,
+        adaptiveState = history.adaptiveState,
+    )
+    if (s.adaptive && history.adaptiveState.backoff == AdaptiveBackoff.Paused) {
+        return NextReminderExplanation.SlowedDown(next)
+    }
+    if (s.skipIfReviewedToday && stats.reviewedToday) {
+        return NextReminderExplanation.ReviewedToday(next)
+    }
+    if (next != null && isQuietHours(next.toLocalTime(), s.quietStart, s.quietEnd)) {
+        return NextReminderExplanation.QuietHours(next)
+    }
+    if (stats.deckWords > 0 && stats.due in 1 until s.minDue) {
+        return NextReminderExplanation.BelowMinDue(next, stats.due, s.minDue)
+    }
+    return NextReminderExplanation.Scheduled(next)
+}
+
 fun dailyContent(
     deckWords: Int,
     due: Int,

@@ -9,14 +9,19 @@ import app.reelvocab.core.data.db.ReminderHistoryDao
 import app.reelvocab.core.data.reminders.AdaptiveBackoff
 import app.reelvocab.core.data.reminders.DEFAULT_REMINDER_TIME
 import app.reelvocab.core.data.reminders.NothingDuePolicy
+import app.reelvocab.core.data.reminders.NextReminderExplanation
+import app.reelvocab.core.data.reminders.ReminderHistory
 import app.reelvocab.core.data.reminders.ReminderHistoryType
+import app.reelvocab.core.data.reminders.ReminderStats
 import app.reelvocab.core.data.reminders.ReminderSettings
 import app.reelvocab.core.data.reminders.ReminderTimeFormat
+import app.reelvocab.core.data.reminders.explainNextReminder
 import app.reelvocab.core.data.reminders.lateTip
 import app.reelvocab.core.data.reminders.nextReminderTime
 import app.reelvocab.core.data.reminders.reminderRuntimeState
 import app.reelvocab.core.data.reminders.toReminderDelivery
 import app.reelvocab.core.data.reminders.validated
+import app.reelvocab.core.data.stats.StudyStatsRepository
 import app.reelvocab.reminders.EnableDailyReminder
 import app.reelvocab.reminders.EnableDailyReminderResult
 import app.reelvocab.reminders.ReminderCoordinator
@@ -52,6 +57,7 @@ data class RemindersUiState(
     val settings: ReminderSettings = ReminderSettings(),
     val effectiveIs24Hour: Boolean = false,
     val nextReminderAtMs: Long? = null,
+    val explanation: NextReminderExplanation? = null,
     val slowedDown: Boolean = false,
     val showLateTip: Boolean = false,
     val permissionStatus: ReminderPermissionStatus = ReminderPermissionStatus.NeedsPermission,
@@ -68,6 +74,7 @@ class RemindersViewModel @Inject constructor(
     private val coordinator: ReminderCoordinator,
     private val enableDailyReminder: EnableDailyReminder,
     private val historyDao: ReminderHistoryDao,
+    private val statsRepository: StudyStatsRepository,
     private val clock: Clock,
 ) : ViewModel() {
 
@@ -181,6 +188,22 @@ class RemindersViewModel @Inject constructor(
         } else {
             null
         }
+        val stats = runCatching { statsRepository.currentStats() }.getOrNull()
+        val explanation = explainNextReminder(
+            now = now,
+            zone = zone,
+            settings = settings,
+            stats = ReminderStats(
+                deckWords = stats?.totalWords ?: 0,
+                due = stats?.dueCount ?: 0,
+                reviewedToday = stats?.reviewedToday ?: false,
+                streak = stats?.streak ?: 0,
+            ),
+            history = ReminderHistory(
+                sentToday = runtime.todaysCount,
+                adaptiveState = runtime.adaptiveState,
+            ),
+        )
         val slowed = settings.adaptive &&
             runtime.adaptiveState.backoff != AdaptiveBackoff.Normal
         val showLateTip = lateTip(
@@ -193,6 +216,7 @@ class RemindersViewModel @Inject constructor(
                 settings = settings,
                 effectiveIs24Hour = ReminderPrefs.is24Hour(context),
                 nextReminderAtMs = nextMs,
+                explanation = explanation,
                 slowedDown = slowed,
                 showLateTip = showLateTip,
                 permissionStatus = permission,

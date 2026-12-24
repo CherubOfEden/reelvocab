@@ -199,6 +199,50 @@ class ReminderLogicTest {
     }
 
     @Test
+    fun `explainNextReminder reports scheduled and skip reasons`() {
+        val now = localInstant(lagos, 2026, 12, 1, 8, 0)
+        val settings = ReminderSettings(enabled = true)
+        val stats = ReminderStats(10, 5, false, 0)
+
+        val scheduled = explainNextReminder(now, lagos, settings, stats)
+        assertEquals(
+            NextReminderExplanation.Scheduled(zoned(lagos, 2026, 12, 1, 9, 0)),
+            scheduled,
+        )
+        assertEquals(
+            NextReminderExplanation.Disabled,
+            explainNextReminder(now, lagos, settings.copy(enabled = false), stats),
+        )
+        assertEquals(
+            NextReminderExplanation.ReviewedToday(zoned(lagos, 2026, 12, 1, 9, 0)),
+            explainNextReminder(now, lagos, settings, stats.copy(reviewedToday = true)),
+        )
+        assertEquals(
+            NextReminderExplanation.BelowMinDue(zoned(lagos, 2026, 12, 1, 9, 0), 2, 5),
+            explainNextReminder(now, lagos, settings, stats.copy(due = 2)),
+        )
+        assertEquals(
+            NextReminderExplanation.SlowedDown(null),
+            explainNextReminder(
+                now,
+                lagos,
+                settings,
+                stats,
+                ReminderHistory(adaptiveState = AdaptiveState(consecutiveIgnored = 10)),
+            ),
+        )
+        val quietSettings = settings.copy(
+            times = listOf(LocalTime.of(23, 0)),
+            quietStart = LocalTime.of(22, 0),
+            quietEnd = LocalTime.of(8, 0),
+        )
+        assertEquals(
+            NextReminderExplanation.QuietHours(zoned(lagos, 2026, 12, 1, 23, 0)),
+            explainNextReminder(now, lagos, quietSettings, stats),
+        )
+    }
+
+    @Test
     fun `nextReminderTime resolves daylight-saving gaps forward and overlaps earlier`() {
         val noQuiet = ReminderSettings(
             times = listOf(LocalTime.of(1, 30)),

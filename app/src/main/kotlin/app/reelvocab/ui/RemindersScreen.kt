@@ -51,6 +51,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.reelvocab.R
 import app.reelvocab.core.data.reminders.DEFAULT_REMINDER_TIME
 import app.reelvocab.core.data.reminders.NothingDuePolicy
+import app.reelvocab.core.data.reminders.NextReminderExplanation
 import app.reelvocab.core.data.reminders.QuietHoursConflict
 import app.reelvocab.core.data.reminders.ReminderTimeFormat
 import app.reelvocab.core.data.reminders.quietHoursConflict
@@ -159,11 +160,28 @@ fun RemindersScreen(
                 )
 
                 CardSurface {
-                    Text(
-                        text = statusLine(state),
-                        style = ReelTheme.type.bodyL,
-                        color = colors.textPrimary,
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s)) {
+                        Text(
+                            text = statusLine(state),
+                            style = ReelTheme.type.bodyL,
+                            color = colors.textPrimary,
+                        )
+                        val reason = explanationLine(state.explanation)
+                        if (reason != null) {
+                            Text(
+                                text = reason,
+                                style = ReelTheme.type.bodyM,
+                                color = colors.textSecondary,
+                            )
+                        }
+                        if (state.explanation is NextReminderExplanation.SlowedDown) {
+                            ReelButton(
+                                text = "Restore",
+                                onClick = viewModel::restoreAdaptive,
+                                style = ReelButtonStyle.Secondary,
+                            )
+                        }
+                    }
                 }
 
                 if (state.showLateTip) {
@@ -229,27 +247,6 @@ fun RemindersScreen(
                     }
                 }
 
-                if (state.slowedDown) {
-                    CardSurface {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.reminders_slowed_help),
-                                style = ReelTheme.type.bodyM,
-                                color = colors.secondary,
-                                modifier = Modifier.weight(1f),
-                            )
-                            ReelButton(
-                                text = "Restore",
-                                onClick = viewModel::restoreAdaptive,
-                                style = ReelButtonStyle.Secondary,
-                            )
-                        }
-                    }
-                }
             }
 
             ReminderSection(stringResource(R.string.reminders_section_schedule)) {
@@ -705,6 +702,19 @@ private fun statusLine(state: RemindersUiState): String {
         state.slowedDown -> stringResource(R.string.reminders_status_slowed)
         else -> stringResource(R.string.reminders_status_none)
     }
+}
+
+@Composable
+private fun explanationLine(explanation: NextReminderExplanation?): String? = when (explanation) {
+    is NextReminderExplanation.SlowedDown -> stringResource(R.string.reminders_explain_slowed)
+    is NextReminderExplanation.ReviewedToday -> stringResource(R.string.reminders_explain_reviewed)
+    is NextReminderExplanation.QuietHours -> stringResource(R.string.reminders_explain_quiet)
+    is NextReminderExplanation.BelowMinDue -> stringResource(
+        R.string.reminders_explain_below_min,
+        explanation.due,
+        explanation.minDue,
+    )
+    else -> null
 }
 
 @Composable
