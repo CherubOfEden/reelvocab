@@ -10,18 +10,20 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun Modifier.reelSurface(level: Int, shape: Shape): Modifier {
+fun Modifier.reelSurface(level: Int, shape: Shape, fill: Color? = null): Modifier {
     val colors = ReelTheme.colors
     val resolved = level.coerceIn(0, 3)
-    val fill = when (resolved) {
+    val surfaceFill = when (resolved) {
         0 -> colors.base
         1, 2 -> colors.surface
         else -> colors.surfaceHigh
     }
+    val resolvedFill = fill ?: surfaceFill
     var modifier = this
     if (!colors.isDark && resolved == 2) {
         modifier = modifier.shadow(
@@ -43,7 +45,7 @@ fun Modifier.reelSurface(level: Int, shape: Shape): Modifier {
     }
     modifier = modifier
         .clip(shape)
-        .background(fill, shape)
+        .background(resolvedFill, shape)
     if (colors.isDark && resolved == 2) {
         val glow = colors.gold.copy(alpha = 0.10f)
         val fade = colors.gold.copy(alpha = 0f)

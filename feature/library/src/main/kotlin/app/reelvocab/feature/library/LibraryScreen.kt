@@ -28,8 +28,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,6 +59,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.reelvocab.core.designsystem.component.EmptyState
 import app.reelvocab.core.designsystem.component.ReelChip
 import app.reelvocab.core.designsystem.component.ReelInlineSearchField
+import app.reelvocab.core.designsystem.component.ReelMenu
+import app.reelvocab.core.designsystem.component.ReelMenuItem
 import app.reelvocab.core.designsystem.component.ReelScreenHeader
 import app.reelvocab.core.designsystem.component.ReelUnderlineTab
 import app.reelvocab.core.designsystem.component.ReelRule
@@ -437,11 +437,11 @@ private fun VaultRow(
                         tint = colors.textSecondary,
                     )
                 }
-                DropdownMenu(
+                ReelMenu(
                     expanded = menuOpen,
                     onDismissRequest = { menuOpen = false },
                 ) {
-                    DropdownMenuItem(
+                    ReelMenuItem(
                         text = { Text(stringResource(R.string.library_details)) },
                         leadingIcon = { Icon(ReelIcons.Info, contentDescription = null) },
                         onClick = {
@@ -449,7 +449,7 @@ private fun VaultRow(
                             onDetails()
                         },
                     )
-                    DropdownMenuItem(
+                    ReelMenuItem(
                         text = { Text(stringResource(R.string.library_edit)) },
                         leadingIcon = { Icon(ReelIcons.Pencil, contentDescription = null) },
                         onClick = {
@@ -457,7 +457,7 @@ private fun VaultRow(
                             onEdit()
                         },
                     )
-                    DropdownMenuItem(
+                    ReelMenuItem(
                         text = { Text(stringResource(R.string.library_export)) },
                         leadingIcon = { Icon(ReelIcons.Share2, contentDescription = null) },
                         onClick = {
@@ -465,7 +465,7 @@ private fun VaultRow(
                             onExport()
                         },
                     )
-                    DropdownMenuItem(
+                    ReelMenuItem(
                         text = {
                             Text(
                                 text = stringResource(R.string.library_delete),
