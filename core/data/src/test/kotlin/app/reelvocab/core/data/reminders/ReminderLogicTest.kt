@@ -210,7 +210,7 @@ class ReminderLogicTest {
     @Test
     fun `explainNextReminder reports scheduled and skip reasons`() {
         val now = localInstant(lagos, 2026, 12, 1, 8, 0)
-        val settings = ReminderSettings(enabled = true)
+        val settings = ReminderSettings(enabled = true, minDue = 5)
         val stats = ReminderStats(10, 5, false, 0)
 
         val scheduled = explainNextReminder(now, lagos, settings, stats)
@@ -331,8 +331,8 @@ class ReminderLogicTest {
 
     @Test
     fun `dailyContent covers empty deck, due summary, suggestion and skips`() {
-        val quiet = ReminderSettings()
-        val suggest = ReminderSettings(whenNothingDue = NothingDuePolicy.SuggestWord)
+        val quiet = ReminderSettings(minDue = 5)
+        val suggest = ReminderSettings(minDue = 5, whenNothingDue = NothingDuePolicy.SuggestWord)
 
         assertEquals(DailyContent.SuggestWord("grit"), dailyContent(0, 0, quiet, "grit"))
         assertEquals(DailyContent.SuggestWord("grit"), dailyContent(0, 50, quiet, "grit"))
@@ -354,7 +354,7 @@ class ReminderLogicTest {
     fun `decide returns notify or every skip reason`() {
         val now = localInstant(lagos, 2026, 12, 1, 10, 0)
         val stats = ReminderStats(10, 5, false, 0, "grit")
-        val enabled = ReminderSettings(enabled = true)
+        val enabled = ReminderSettings(enabled = true, minDue = 5)
 
         assertEquals(
             ReminderDecision.Skip(ReminderSkipReason.Disabled),
