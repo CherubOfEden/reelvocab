@@ -13,6 +13,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -86,6 +88,7 @@ private sealed interface TimePickerTarget {
     data class QuietEnd(override val initial: LocalTime) : TimePickerTarget
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RemindersScreen(
     onBack: () -> Unit,
@@ -190,17 +193,21 @@ fun RemindersScreen(
                         style = ReelTheme.type.bodyL,
                         color = colors.textPrimary,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s)) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s),
+                        verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s),
+                    ) {
                         listOf(
                             30 to R.string.reminders_quick_30,
                             60 to R.string.reminders_quick_60,
                             180 to R.string.reminders_quick_180,
                         ).forEach { (minutes, label) ->
-                            ReelButton(
+                            ReelChip(
                                 text = stringResource(label),
+                                selected = false,
                                 onClick = { viewModel.scheduleQuickReminder(minutes) },
                                 enabled = state.settings.enabled,
-                                style = ReelButtonStyle.Secondary,
                             )
                         }
                     }
