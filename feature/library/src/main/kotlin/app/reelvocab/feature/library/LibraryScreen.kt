@@ -216,7 +216,6 @@ fun LibraryScreen(
                         onClick = { viewModel.setCategory(VaultKind.Audio) },
                     )
                 }
-                ReelRule()
 
                 LazyColumn(
                     modifier = Modifier.weight(1f),

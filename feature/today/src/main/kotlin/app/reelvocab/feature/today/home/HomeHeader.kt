@@ -23,7 +23,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.reelvocab.core.designsystem.component.ReelRule
 import app.reelvocab.core.designsystem.guide.GuideTargetId
 import app.reelvocab.core.designsystem.guide.GuideTargetShape
 import app.reelvocab.core.designsystem.guide.guideTarget
@@ -168,7 +167,6 @@ fun HomeHeader(
                 modifier = Modifier.padding(top = ReelTheme.spacing.xxs),
             )
         }
-        ReelRule()
     }
 }
 

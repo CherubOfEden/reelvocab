@@ -326,7 +326,6 @@ fun MediaScreen(
                 )
             }
         }
-        ReelRule()
 
         LazyColumn(
             modifier = Modifier.weight(1f),
