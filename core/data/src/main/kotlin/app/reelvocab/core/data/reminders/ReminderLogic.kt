@@ -22,7 +22,7 @@ data class ReminderSettings(
     val days: Set<DayOfWeek> = DayOfWeek.entries.toSet(),
     val quietStart: LocalTime = LocalTime.of(22, 0),
     val quietEnd: LocalTime = LocalTime.of(8, 0),
-    val minDue: Int = 5,
+    val minDue: Int = 1,
     val maxPerDay: Int = 2,
     val skipIfReviewedToday: Boolean = true,
     val streakProtection: Boolean = true,

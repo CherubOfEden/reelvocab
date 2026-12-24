@@ -57,7 +57,7 @@ class ReminderLogicTest {
         assertEquals(DayOfWeek.entries.toSet(), defaults.days)
         assertEquals(LocalTime.of(22, 0), defaults.quietStart)
         assertEquals(LocalTime.of(8, 0), defaults.quietEnd)
-        assertEquals(5, defaults.minDue)
+        assertEquals(1, defaults.minDue)
         assertEquals(2, defaults.maxPerDay)
         assertTrue(defaults.skipIfReviewedToday)
         assertTrue(defaults.streakProtection)

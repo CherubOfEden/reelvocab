@@ -170,6 +170,7 @@ object ReminderPrefs {
                 enabled = prefs.getBoolean(KEY_MORNING_ENABLED, false),
                 timeFormat = coreFormat,
                 times = listOf(time),
+                minDue = 5,
             ).validated()
         } else {
             ReminderSettings().validated()
