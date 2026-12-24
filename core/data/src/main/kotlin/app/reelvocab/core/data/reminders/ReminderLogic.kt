@@ -170,10 +170,9 @@ fun nextReminderTime(
     val today = nowZoned.toLocalDate()
     var date = today.plusDays(adaptiveDelayDays)
     repeat(MAX_SEARCH_DAYS) {
-        if ((date != today || todaysCount < s.maxPerDay) && date.dayOfWeek in s.days) {
+        if (date.dayOfWeek in s.days) {
             for (time in s.times) {
-                val resolved = resolveQuietHours(date, time, s.quietStart, s.quietEnd)
-                val candidate = ZonedDateTime.of(resolved, zone)
+                val candidate = ZonedDateTime.of(date.atTime(time), zone)
                 if (!candidate.toInstant().isBefore(now)) {
                     return candidate
                 }

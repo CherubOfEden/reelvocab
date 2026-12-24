@@ -112,6 +112,9 @@ class RemindersViewModel @Inject constructor(
                 onSuccess = { outcome ->
                     when (outcome) {
                         EnableDailyReminderResult.Enabled -> {
+                            runCatching { coordinator.resetAdaptiveTracking() }.onFailure {
+                                DiagLog.log("REMINDER adaptive reset failed ${it.javaClass.simpleName}")
+                            }
                             forcePermissionHelp = false
                             _state.update { it.copy(notice = null) }
                         }
@@ -202,12 +205,18 @@ class RemindersViewModel @Inject constructor(
     }
 
     private fun updateSettings(
+        resetAdaptive: Boolean = false,
         transform: (ReminderSettings) -> ReminderSettings,
     ) {
         viewModelScope.launch {
             val current = ReminderPrefs.settings(context).validated()
             val updated = transform(current).validated()
             ReminderPrefs.saveSettings(context, updated)
+            if (resetAdaptive) {
+                runCatching { coordinator.resetAdaptiveTracking() }.onFailure {
+                    DiagLog.log("REMINDER adaptive reset failed ${it.javaClass.simpleName}")
+                }
+            }
             if (updated.enabled) {
                 runCatching { coordinator.arm() }.onFailure {
                     DiagLog.log("REMINDER arm failed ${it.javaClass.simpleName}")
@@ -230,7 +239,7 @@ class RemindersViewModel @Inject constructor(
             _state.update { it.copy(notice = RemindersNotice.TimeTooClose) }
             return
         }
-        updateSettings { it.copy(times = it.times + time) }
+        updateSettings(resetAdaptive = true) { it.copy(times = it.times + time) }
     }
 
     fun replaceTime(index: Int, time: LocalTime) {
@@ -242,14 +251,14 @@ class RemindersViewModel @Inject constructor(
             _state.update { it.copy(notice = RemindersNotice.TimeTooClose) }
             return
         }
-        updateSettings { it.copy(times = replacement) }
+        updateSettings(resetAdaptive = true) { it.copy(times = replacement) }
     }
 
     fun removeTime(index: Int) {
         val current = ReminderPrefs.settings(context).validated()
         if (current.times.size <= 1 || index !in current.times.indices) return
         val remaining = current.times.toMutableList().also { it.removeAt(index) }
-        updateSettings { it.copy(times = remaining) }
+        updateSettings(resetAdaptive = true) { it.copy(times = remaining) }
     }
 
     fun toggleDay(day: DayOfWeek) {

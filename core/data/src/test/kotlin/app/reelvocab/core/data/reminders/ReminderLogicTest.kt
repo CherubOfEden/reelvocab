@@ -124,7 +124,7 @@ class ReminderLogicTest {
     }
 
     @Test
-    fun `nextReminderTime shifts a quiet-hours time to quietEnd`() {
+    fun `nextReminderTime keeps a quiet-hours time today instead of moving to tomorrow`() {
         val settings = ReminderSettings(times = listOf(LocalTime.of(23, 0)))
         val result = nextReminderTime(
             localInstant(lagos, 2026, 12, 1, 10, 0),
@@ -132,7 +132,7 @@ class ReminderLogicTest {
             settings,
             0,
         )
-        assertEquals(zoned(lagos, 2026, 12, 2, 8, 0), result)
+        assertEquals(zoned(lagos, 2026, 12, 1, 23, 0), result)
     }
 
     @Test
@@ -154,7 +154,7 @@ class ReminderLogicTest {
             days = setOf(DayOfWeek.MONDAY),
         )
         assertEquals(
-            zoned(lagos, 2026, 12, 8, 8, 0),
+            zoned(lagos, 2026, 12, 7, 23, 0),
             nextReminderTime(localInstant(lagos, 2026, 12, 6, 10, 0), lagos, mondayLate, 0),
         )
 
@@ -164,7 +164,7 @@ class ReminderLogicTest {
         )
         val now = localInstant(lagos, 2026, 12, 1, 10, 0)
         assertEquals(
-            zoned(lagos, 2026, 12, 2, 9, 0),
+            zoned(lagos, 2026, 12, 1, 15, 0),
             nextReminderTime(now, lagos, capSettings, 2),
         )
         assertEquals(
