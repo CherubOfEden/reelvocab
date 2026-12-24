@@ -51,7 +51,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.reelvocab.R
 import app.reelvocab.core.data.reminders.DEFAULT_REMINDER_TIME
 import app.reelvocab.core.data.reminders.NothingDuePolicy
+import app.reelvocab.core.data.reminders.QuietHoursConflict
 import app.reelvocab.core.data.reminders.ReminderTimeFormat
+import app.reelvocab.core.data.reminders.quietHoursConflict
 import app.reelvocab.core.data.reminders.formatTime
 import app.reelvocab.core.designsystem.component.CardSurface
 import app.reelvocab.core.designsystem.component.LoadingState
@@ -95,6 +97,8 @@ fun RemindersScreen(
     val colors = ReelTheme.colors
     var showRationale by remember { mutableStateOf(false) }
     var pickerTarget by remember { mutableStateOf<TimePickerTarget?>(null) }
+    var pendingTimeChange by remember { mutableStateOf<Pair<TimePickerTarget, LocalTime>?>(null) }
+    var quietConflict by remember { mutableStateOf<QuietHoursConflict?>(null) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -578,8 +582,15 @@ fun RemindersScreen(
             is24Hour = state.effectiveIs24Hour,
             onConfirm = { time ->
                 when (target) {
-                    is TimePickerTarget.Add -> viewModel.addTime(time)
-                    is TimePickerTarget.Edit -> viewModel.replaceTime(target.index, time)
+                    is TimePickerTarget.Add, is TimePickerTarget.Edit -> {
+                        val conflict = quietHoursConflict(state.settings, time)
+                        if (conflict != null) {
+                            pendingTimeChange = target to time
+                            quietConflict = conflict
+                        } else {
+                            applyTimeChange(viewModel, target, time)
+                        }
+                    }
                     is TimePickerTarget.QuietStart -> viewModel.setQuietStart(time)
                     is TimePickerTarget.QuietEnd -> viewModel.setQuietEnd(time)
                 }
@@ -587,6 +598,96 @@ fun RemindersScreen(
             },
             onDismiss = { pickerTarget = null },
         )
+    }
+
+    quietConflict?.let { conflict ->
+        val pending = pendingTimeChange
+        AlertDialog(
+            onDismissRequest = {
+                quietConflict = null
+                pendingTimeChange = null
+            },
+            title = {
+                Text(
+                    text = stringResource(R.string.reminders_quiet_conflict_title),
+                    style = ReelTheme.type.titleM,
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(
+                        R.string.reminders_quiet_conflict_body,
+                        formatTime(conflict.time, state.effectiveIs24Hour),
+                        formatTime(state.settings.quietStart, state.effectiveIs24Hour),
+                        formatTime(conflict.quietEnd, state.effectiveIs24Hour),
+                        formatTime(conflict.suggestedQuietEnd, state.effectiveIs24Hour),
+                    ),
+                    style = ReelTheme.type.bodyM,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pending?.let { (target, time) ->
+                            applyTimeChange(viewModel, target, time)
+                        }
+                        viewModel.setQuietEnd(conflict.suggestedQuietEnd)
+                        quietConflict = null
+                        pendingTimeChange = null
+                    },
+                ) {
+                    Text(
+                        text = stringResource(R.string.reminders_quiet_conflict_change),
+                        style = ReelTheme.type.label,
+                        color = colors.accent,
+                    )
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(
+                        onClick = {
+                            pending?.let { (target, time) ->
+                                applyTimeChange(viewModel, target, time)
+                            }
+                            quietConflict = null
+                            pendingTimeChange = null
+                        },
+                    ) {
+                        Text(
+                            text = stringResource(R.string.reminders_quiet_conflict_keep),
+                            style = ReelTheme.type.label,
+                            color = colors.textSecondary,
+                        )
+                    }
+                    TextButton(
+                        onClick = {
+                            quietConflict = null
+                            pendingTimeChange = null
+                        },
+                    ) {
+                        Text(
+                            text = stringResource(R.string.reminders_quiet_conflict_cancel),
+                            style = ReelTheme.type.label,
+                            color = colors.textSecondary,
+                        )
+                    }
+                }
+            },
+        )
+    }
+}
+
+private fun applyTimeChange(
+    viewModel: RemindersViewModel,
+    target: TimePickerTarget,
+    time: LocalTime,
+) {
+    when (target) {
+        is TimePickerTarget.Add -> viewModel.addTime(time)
+        is TimePickerTarget.Edit -> viewModel.replaceTime(target.index, time)
+        is TimePickerTarget.QuietStart -> viewModel.setQuietStart(time)
+        is TimePickerTarget.QuietEnd -> viewModel.setQuietEnd(time)
     }
 }
 

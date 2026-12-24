@@ -136,6 +136,25 @@ fun isQuietHours(
     else -> !time.isBefore(quietStart) || time.isBefore(quietEnd)
 }
 
+data class QuietHoursConflict(
+    val time: LocalTime,
+    val quietEnd: LocalTime,
+    val suggestedQuietEnd: LocalTime,
+)
+
+fun quietHoursConflict(
+    settings: ReminderSettings,
+    time: LocalTime,
+): QuietHoursConflict? {
+    val s = settings.validated()
+    if (!isQuietHours(time, s.quietStart, s.quietEnd)) return null
+    return QuietHoursConflict(
+        time = time,
+        quietEnd = s.quietEnd,
+        suggestedQuietEnd = time.minusMinutes(1),
+    )
+}
+
 fun resolveQuietHours(
     date: LocalDate,
     time: LocalTime,

@@ -370,6 +370,11 @@
     <string name="reminders_quiet_hours_label">Quiet hours</string>
     <string name="reminders_quiet_start">Quiet hours start</string>
     <string name="reminders_quiet_end">Quiet hours end</string>
+    <string name="reminders_quiet_conflict_title">Time is inside quiet hours</string>
+    <string name="reminders_quiet_conflict_body">The reminder at %1$s falls inside quiet hours (%2$s–%3$s). Change quiet hours to end at %4$s, keep quiet hours (the reminder will be skipped at that time), or cancel?</string>
+    <string name="reminders_quiet_conflict_change">Change quiet hours</string>
+    <string name="reminders_quiet_conflict_keep">Keep quiet hours</string>
+    <string name="reminders_quiet_conflict_cancel">Cancel</string>
     <string name="reminders_min_due_label">Only remind me when at least %1$d words are due</string>
     <string name="reminders_when_nothing_due_label">When nothing is due</string>
     <string name="reminders_when_nothing_quiet">Stay quiet</string>

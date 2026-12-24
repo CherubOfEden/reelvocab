@@ -174,6 +174,31 @@ class ReminderLogicTest {
     }
 
     @Test
+    fun `quietHoursConflict detects times inside quiet hours and suggests a safe end`() {
+        val settings = ReminderSettings(
+            quietStart = LocalTime.of(22, 0),
+            quietEnd = LocalTime.of(8, 0),
+        )
+        val late = quietHoursConflict(settings, LocalTime.of(23, 0))
+        assertEquals(LocalTime.of(23, 0), late?.time)
+        assertEquals(LocalTime.of(8, 0), late?.quietEnd)
+        assertEquals(LocalTime.of(22, 59), late?.suggestedQuietEnd)
+
+        val early = quietHoursConflict(settings, LocalTime.of(0, 30))
+        assertEquals(LocalTime.of(0, 29), early?.suggestedQuietEnd)
+
+        assertNull(quietHoursConflict(settings, LocalTime.of(8, 0)))
+        assertNull(quietHoursConflict(settings, LocalTime.of(21, 59)))
+        assertNull(quietHoursConflict(settings, LocalTime.of(12, 0)))
+
+        val disabled = settings.copy(
+            quietStart = LocalTime.of(22, 0),
+            quietEnd = LocalTime.of(22, 0),
+        )
+        assertNull(quietHoursConflict(disabled, LocalTime.of(23, 0)))
+    }
+
+    @Test
     fun `nextReminderTime resolves daylight-saving gaps forward and overlaps earlier`() {
         val noQuiet = ReminderSettings(
             times = listOf(LocalTime.of(1, 30)),
