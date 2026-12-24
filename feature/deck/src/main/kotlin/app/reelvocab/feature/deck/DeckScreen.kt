@@ -190,6 +190,7 @@ fun DeckScreen(
                     definitions = stringResource(R.string.deck_definitions),
                     synonyms = stringResource(R.string.deck_synonyms),
                     antonyms = stringResource(R.string.deck_antonyms),
+                    vulgar = stringResource(R.string.deck_vulgar),
                     notFound = stringResource(R.string.deck_not_found),
                     loading = stringResource(R.string.deck_lookup),
                     close = stringResource(R.string.deck_close),

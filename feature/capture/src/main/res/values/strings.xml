@@ -106,6 +106,7 @@
     <string name="capture_captured_line">CAPTURED LINE</string>
     <string name="capture_same_as">SAME AS</string>
     <string name="capture_opposite">OPPOSITE</string>
+    <string name="capture_vulgar">vulgar</string>
     <string name="capture_definition_ready">Definition is ready</string>
     <string name="capture_translation_ready">Translation ready</string>
     <string name="capture_translator_unavailable">Translation unavailable</string>

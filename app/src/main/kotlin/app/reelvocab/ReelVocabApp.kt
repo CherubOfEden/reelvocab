@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.ClipData
 import android.content.Context
 import android.content.pm.PackageManager
+import app.reelvocab.reminders.ReminderCoordinator
 import app.reelvocab.reminders.ReminderScheduler
 import app.reelvocab.core.common.DiagLog
 import app.reelvocab.core.data.feed.FeedScheduler
@@ -22,6 +23,7 @@ import java.util.Locale
 class ReelVocabApp : Application(), Configuration.Provider {
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
+    @Inject lateinit var reminderCoordinator: ReminderCoordinator
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
@@ -31,6 +33,7 @@ class ReelVocabApp : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         DiagLog.init(this)
+        reminderCoordinator.start()
         ReminderScheduler.scheduleIfEnabled(this)
         FeedScheduler.schedulePeriodic(this)
         

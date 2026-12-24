@@ -87,3 +87,50 @@ val MIGRATION_6_7 = object : Migration(6, 7) {
         )
     }
 }
+
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `notification_item` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`type` TEXT NOT NULL, " +
+                "`title` TEXT NOT NULL, " +
+                "`body` TEXT NOT NULL, " +
+                "`created_at` INTEGER NOT NULL, " +
+                "`is_read` INTEGER NOT NULL, " +
+                "`deep_link` TEXT)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_notification_item_created_at` " +
+                "ON `notification_item` (`created_at`)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_notification_item_is_read` " +
+                "ON `notification_item` (`is_read`)",
+        )
+    }
+}
+
+val MIGRATION_8_9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `reminder_history` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`type` TEXT NOT NULL, " +
+                "`planned_at` INTEGER NOT NULL, " +
+                "`posted_at` INTEGER NOT NULL, " +
+                "`opened_at` INTEGER, " +
+                "`dismissed_at` INTEGER, " +
+                "`was_suggestion` INTEGER NOT NULL, " +
+                "`count` INTEGER NOT NULL)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_reminder_history_posted_at` " +
+                "ON `reminder_history` (`posted_at`)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_reminder_history_type` " +
+                "ON `reminder_history` (`type`)",
+        )
+    }
+}

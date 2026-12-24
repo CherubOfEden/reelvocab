@@ -130,3 +130,17 @@ data class ReviewLogEntity(
     @ColumnInfo(name = "ease_factor") val easeFactor: Double,
     @ColumnInfo(name = "interval_days") val intervalDays: Int,
 )
+
+@Entity(
+    tableName = "notification_item",
+    indices = [Index("created_at"), Index("is_read")],
+)
+data class NotificationItemEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val type: String,
+    val title: String,
+    val body: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "is_read") val read: Boolean = false,
+    @ColumnInfo(name = "deep_link") val deepLink: String? = null,
+)

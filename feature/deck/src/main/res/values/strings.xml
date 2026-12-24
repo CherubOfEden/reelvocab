@@ -27,6 +27,7 @@
     <string name="deck_more">More options</string>
     <string name="deck_synonyms">Same as</string>
     <string name="deck_antonyms">Opposite</string>
+    <string name="deck_vulgar">vulgar</string>
     <string name="deck_delete">Delete card</string>
     <string name="deck_delete_title">Delete this card?</string>
     <string name="deck_delete_body">“%1$s” and its review history will be removed from this device.</string>

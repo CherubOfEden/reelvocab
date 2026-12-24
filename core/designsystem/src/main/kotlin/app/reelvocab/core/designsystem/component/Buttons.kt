@@ -148,6 +148,7 @@ fun ReelChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     leadingIcon: ImageVector? = null,
     leadingPainter: Painter? = null,
     leadingIconSize: Dp = 16.dp,
@@ -180,6 +181,7 @@ fun ReelChip(
         selected = selected,
         onClick = onClick,
         modifier = modifier,
+        enabled = enabled,
         label = { Text(text = text, style = ReelTheme.type.bodyM) },
         shape = RoundedCornerShape(ReelTheme.radius.chip),
         leadingIcon = leading,
@@ -187,6 +189,9 @@ fun ReelChip(
             containerColor = colors.elevated,
             labelColor = colors.textSecondary,
             iconColor = colors.textSecondary,
+            disabledContainerColor = colors.elevated,
+            disabledLabelColor = colors.textTertiary,
+            disabledLeadingIconColor = colors.textTertiary,
             selectedContainerColor = if (colors.isDark) {
                 colors.accent.copy(alpha = 0.16f)
             } else {
@@ -196,7 +201,7 @@ fun ReelChip(
             selectedLeadingIconColor = colors.accent,
         ),
         border = FilterChipDefaults.filterChipBorder(
-            enabled = true,
+            enabled = enabled,
             selected = selected,
             borderColor = colors.strokeSubtle,
             selectedBorderColor = colors.accent.copy(alpha = 0.5f),

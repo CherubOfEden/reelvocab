@@ -13,8 +13,10 @@ import androidx.room.RoomDatabase
         ReviewLogEntity::class,
         FeedItemEntity::class,
         SeenItemEntity::class,
+        NotificationItemEntity::class,
+        ReminderHistoryEntity::class,
     ],
-    version = 7,
+    version = 9,
     exportSchema = false,
 )
 abstract class ReelDatabase : RoomDatabase() {
@@ -24,4 +26,6 @@ abstract class ReelDatabase : RoomDatabase() {
     abstract fun reviewDao(): ReviewDao
     abstract fun feedItemDao(): FeedItemDao
     abstract fun seenItemDao(): SeenItemDao
+    abstract fun notificationDao(): NotificationDao
+    abstract fun reminderHistoryDao(): ReminderHistoryDao
 }

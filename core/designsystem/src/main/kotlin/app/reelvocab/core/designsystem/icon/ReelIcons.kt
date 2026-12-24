@@ -17,6 +17,14 @@ import androidx.compose.ui.unit.dp
  * Icons are tinted by [Icon]; the source strokes are intentionally neutral.
  */
 object ReelIcons {
+    val Grid2x2: ImageVector by lazy {
+        lucide("Grid2x2", autoMirror = false,
+            "M5 3h3a2 2 0 0 1 2 2v3a2 2 0 0 1 -2 2H5a2 2 0 0 1 -2 -2V5a2 2 0 0 1 2 -2Z",
+            "M16 3h3a2 2 0 0 1 2 2v3a2 2 0 0 1 -2 2h-3a2 2 0 0 1 -2 -2V5a2 2 0 0 1 2 -2Z",
+            "M5 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1 -2 2H5a2 2 0 0 1 -2 -2v-3a2 2 0 0 1 2 -2Z",
+            "M16 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1 -2 2h-3a2 2 0 0 1 -2 -2v-3a2 2 0 0 1 2 -2Z",
+        )
+    }
     val House: ImageVector by lazy {
         lucide("House", autoMirror = false,
             "M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8",

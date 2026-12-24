@@ -22,6 +22,14 @@ applyTo: '**'
 - B6 recording opacity + custom watermark: recording opacity slider, custom text watermark (up to 100 chars, font size, lines, stacked/linear layout, alignment), and custom image watermark (1 MB limit, size slider).
 - B8 grouped menu + default mode: WORDS / RECORD / MORE sections, bronze dot on the default mode, single-tap routing through `resolveTapAction`, one `launchCaptureMode` entry point, and a Settings checklist that curates visible menu items.
 
+## C2. Reminders (Phase 6)
+- Scheduling uses WorkManager only; no exact alarms and neither `SCHEDULE_EXACT_ALARM` nor `USE_EXACT_ALARM` is declared.
+- Study day starts at 04:00 local time (`DEFAULT_STUDY_DAY_START_HOUR = 4`) via `studyDayOf`; time logic uses injectable `Clock` and `ZoneId`.
+- Notifications: daily summary, due-word alert and empty-deck suggestion; one id per type per study day; due alerts are capped (default 2/day, 3h apart) and arrival batches within 30 min are grouped into one "N words due" notification.
+- Reminder taps open the launcher Activity directly through PendingIntent (no service/receiver trampoline); due alerts update or cancel on early review.
+- Full-screen reminder: on unlocked phone with "Display over other apps" permission the reminder overlay card shows with Snooze 10 min / Review now / Dismiss; when locked or permission missing a normal heads-up notification is posted. No lock-screen takeover, no `USE_FULL_SCREEN_INTENT`.
+- Synonyms: full definition panels (Dictionary tab, deck/review/today detail sheets, Smart definition panel) show all word-level synonyms and antonyms with a small "vulgar" mark for blocklisted terms (`OffensiveTerms`); compact surfaces (reminder overlay card, reminder notifications, Home WOTD card, deck card rows) show "Same as" only for single-sense words and omit blocklisted terms (`DictionaryEntry.displayThesaurus()`).
+
 ## D. Bubble rules
 - The bubble's Quick Settings tile toggle must use `Intent.FLAG_ACTIVITY_NO_USER_ACTION` and `FLAG_ACTIVITY_NO_ANIMATION` (through the `CaptureLaunch` helper) — otherwise the tile triggers Picture-in-Picture in video apps.
 - The bubble idle timer must be paused when `isActiveUse` is true (word capture, video, audio) — the timer must not sleep the bubble during active use.

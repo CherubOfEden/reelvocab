@@ -36,6 +36,7 @@
     <string name="settings_crop_mask_label">Dim area outside crop while recording</string>
     <string name="settings_crop_mask_help">Dims everything outside your crop area and ignores touches there while recording. System bars still work. Protected apps such as Netflix may record black.</string>
     <string name="settings_section_reminders">Reminders</string>
+    <string name="settings_reminders_label">Reminders</string>
     <string name="settings_reminder_label">Reminder</string>
     <string name="settings_reminder_time_label">Reminder time</string>
     <string name="settings_reminder_time_title">Reminder time</string>
@@ -46,9 +47,9 @@
     <string name="settings_reminder_on">On</string>
     <string name="settings_reminder_off">Off</string>
     <string name="settings_full_screen_label">Full-screen reminder</string>
-    <string name="settings_full_screen_allow_label">Allow full-screen alarms</string>
+    <string name="settings_full_screen_allow_label">Display over other apps</string>
     <string name="settings_full_screen_blocked">Not allowed yet</string>
-    <string name="settings_full_screen_summary">When the reminder fires, ReelVocab can wake the screen and open the reminder review over the lock screen. Android may ask you to allow full-screen alarms.</string>
+    <string name="settings_full_screen_summary">Shows over other apps while your phone is unlocked. When your phone is locked you get a normal notification with Snooze and Review.</string>
     <string name="settings_section_cloud">AI dictionary</string>
     <string name="settings_ai_title">Define words your dictionary misses</string>
     <string name="settings_ai_summary">Single words are checked in the bundled dictionary and the free Dictionary API first. Whole phrases go straight to ReelVocab AI.</string>
@@ -57,6 +58,7 @@
     <string name="settings_cloud_off">Off — no AI for phrases or missing words</string>
     <string name="settings_section_about">About</string>
     <string name="settings_version_label">Version</string>
+    <string name="settings_build_label">Build</string>
     <string name="settings_licenses_label">Fonts and licences</string>
     <string name="settings_design_system_label">Design system (debug)</string>
     <string name="settings_privacy_title">Your data stays here</string>
@@ -103,4 +105,5 @@
     <string name="settings_default_tag">Default</string>
     <string name="settings_save">Save</string>
     <string name="settings_bubble_add_tile_label">Add Quick Settings Tile</string>
+    <string name="settings_section_developer_debug">Developer (debug)</string>
 </resources>

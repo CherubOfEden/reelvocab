@@ -19,22 +19,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -105,17 +99,10 @@ fun SettingsScreen(
     themeMode: ThemeMode = ThemeMode.System,
     onThemeModeChange: ((ThemeMode) -> Unit)? = null,
     reminderEnabled: Boolean = false,
-    reminderHour: Int = 9,
-    reminderMinute: Int = 0,
-    reminderIs24Hour: Boolean = false,
-    onToggleReminder: (() -> Unit)? = null,
-    onReminderTimeChange: ((Int, Int, Boolean) -> Unit)? = null,
-    fullScreenAlarm: Boolean = true,
-    fullScreenAlarmAvailable: Boolean = true,
-    onToggleFullScreenAlarm: (() -> Unit)? = null,
-    onOpenFullScreenAlarmSettings: (() -> Unit)? = null,
+    onOpenReminders: (() -> Unit)? = null,
     appVersion: String = "",
     appVersionConfig: Int = 0,
+    appBuildSha: String = "",
     cloud: CloudSettingsUi = CloudSettingsUi(),
 onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
     onOpenDiag: (() -> Unit)? = null,
@@ -162,7 +149,6 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
         }
     }
     var showImageSizeDialog by remember { mutableStateOf(false) }
-    var showTimePicker by remember { mutableStateOf(false) }
     var showThemePicker by remember { mutableStateOf(false) }
     var showWordPicker by remember { mutableStateOf(false) }
     var showSleepOpacityDialog by remember { mutableStateOf(false) }
@@ -517,7 +503,7 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
         }
         item {
             SettingsRow(
-                label = stringResource(R.string.settings_reminder_label),
+                label = stringResource(R.string.settings_reminders_label),
                 value = stringResource(
                     if (reminderEnabled) {
                         R.string.settings_reminder_on
@@ -525,52 +511,8 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                         R.string.settings_reminder_off
                     },
                 ),
-                onClick = onToggleReminder,
+                onClick = onOpenReminders,
             )
-        }
-        item {
-            SettingsRow(
-                label = stringResource(R.string.settings_reminder_time_label),
-                value = reminderTimeLabel(reminderHour, reminderMinute, reminderIs24Hour),
-                onClick = if (onReminderTimeChange != null) {
-                    { showTimePicker = true }
-                } else {
-                    null
-                },
-            )
-        }
-        item {
-            SettingsRow(
-                label = stringResource(R.string.settings_full_screen_label),
-                value = stringResource(
-                    if (fullScreenAlarm) {
-                        R.string.settings_reminder_on
-                    } else {
-                        R.string.settings_reminder_off
-                    },
-                ),
-                onClick = onToggleFullScreenAlarm,
-            )
-        }
-        if (fullScreenAlarm && !fullScreenAlarmAvailable) {
-            item {
-                SettingsRow(
-                    label = stringResource(R.string.settings_full_screen_allow_label),
-                    value = stringResource(R.string.settings_full_screen_blocked),
-                    onClick = onOpenFullScreenAlarmSettings,
-                )
-            }
-        }
-        if (fullScreenAlarm) {
-            item {
-                CardSurface {
-                    Text(
-                        text = stringResource(R.string.settings_full_screen_summary),
-                        style = ReelTheme.type.bodyM,
-                        color = colors.textSecondary,
-                    )
-                }
-            }
         }
 
         item {
@@ -583,6 +525,14 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                     value = appVersion,
                 )
             }
+            if (appBuildSha.isNotEmpty()) {
+                item {
+                    SettingsRow(
+                        label = stringResource(R.string.settings_build_label),
+                        value = appBuildSha,
+                    )
+                }
+            }
             if (appVersionConfig > 0) {
                 item {
                     SettingsRow(
@@ -592,50 +542,12 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                 }
             }
         }
-            if (onOpenDiag != null) {
-            item {
-                SettingsRow(
-                    label = stringResource(R.string.settings_diag_title),
-                    value = null,
-                    onClick = onOpenDiag,
-                )
-            }
-        }
-
-        if (onOpenDebugStats != null) {
-            item {
-                SettingsRow(
-                    label = "Study stats (debug)",
-                    value = null,
-                    onClick = onOpenDebugStats,
-                )
-            }
-        }
-
         item {
             SettingsRow(
                 label = stringResource(R.string.settings_licenses_label),
                 value = null,
                 onClick = onOpenLicenses,
             )
-        }
-        if (onOpenDesignSystem != null) {
-            item {
-                SettingsRow(
-                    label = stringResource(R.string.settings_design_system_label),
-                    value = null,
-                    onClick = onOpenDesignSystem,
-                )
-            }
-        }
-        if (onOpenDictionaryProbe != null) {
-            item {
-                SettingsRow(
-                    label = stringResource(R.string.settings_dictionary_probe_label),
-                    value = null,
-                    onClick = onOpenDictionaryProbe,
-                )
-            }
         }
 
         item {
@@ -653,19 +565,54 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                 )
             }
         }
-    }
 
-    if (showTimePicker && onReminderTimeChange != null) {
-        ReminderTimePickerDialog(
-            initialHour = reminderHour,
-            initialMinute = reminderMinute,
-            initialIs24Hour = reminderIs24Hour,
-            onConfirm = { hour, minute, is24Hour ->
-                onReminderTimeChange(hour, minute, is24Hour)
-                showTimePicker = false
-            },
-            onDismiss = { showTimePicker = false },
-        )
+        val hasDeveloperTools = onOpenDiag != null ||
+            onOpenDebugStats != null ||
+            onOpenDesignSystem != null ||
+            onOpenDictionaryProbe != null
+        if (hasDeveloperTools) {
+            item {
+                SettingsSectionHeader(
+                    text = stringResource(R.string.settings_section_developer_debug),
+                )
+            }
+            if (onOpenDiag != null) {
+                item {
+                    SettingsRow(
+                        label = stringResource(R.string.settings_diag_title),
+                        value = null,
+                        onClick = onOpenDiag,
+                    )
+                }
+            }
+            if (onOpenDebugStats != null) {
+                item {
+                    SettingsRow(
+                        label = "Study stats (debug)",
+                        value = null,
+                        onClick = onOpenDebugStats,
+                    )
+                }
+            }
+            if (onOpenDesignSystem != null) {
+                item {
+                    SettingsRow(
+                        label = stringResource(R.string.settings_design_system_label),
+                        value = null,
+                        onClick = onOpenDesignSystem,
+                    )
+                }
+            }
+            if (onOpenDictionaryProbe != null) {
+                item {
+                    SettingsRow(
+                        label = stringResource(R.string.settings_dictionary_probe_label),
+                        value = null,
+                        onClick = onOpenDictionaryProbe,
+                    )
+                }
+            }
+        }
     }
 
     if (showWordPicker && onWordModeChange != null) {
@@ -1065,98 +1012,6 @@ private fun ThemePickerDialog(
             }
         },
     )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ReminderTimePickerDialog(
-    initialHour: Int,
-    initialMinute: Int,
-    initialIs24Hour: Boolean,
-    onConfirm: (Int, Int, Boolean) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val colors = ReelTheme.colors
-    var is24Hour by remember { mutableStateOf(initialIs24Hour) }
-    var hour by remember { mutableIntStateOf(initialHour) }
-    var minute by remember { mutableIntStateOf(initialMinute) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = colors.elevated,
-        titleContentColor = colors.textPrimary,
-        textContentColor = colors.textSecondary,
-        title = {
-            Text(
-                text = stringResource(R.string.settings_reminder_time_title),
-                style = ReelTheme.type.titleM,
-            )
-        },
-        text = {
-            Column {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s),
-                ) {
-                    TextButton(onClick = { is24Hour = false }) {
-                        Text(
-                            text = stringResource(R.string.settings_time_format_12),
-                            style = ReelTheme.type.label,
-                            color = if (!is24Hour) colors.accent else colors.textSecondary,
-                        )
-                    }
-                    TextButton(onClick = { is24Hour = true }) {
-                        Text(
-                            text = stringResource(R.string.settings_time_format_24),
-                            style = ReelTheme.type.label,
-                            color = if (is24Hour) colors.accent else colors.textSecondary,
-                        )
-                    }
-                }
-                key(is24Hour) {
-                    val picker = rememberTimePickerState(
-                        initialHour = hour,
-                        initialMinute = minute,
-                        is24Hour = is24Hour,
-                    )
-                    LaunchedEffect(picker.hour, picker.minute) {
-                        hour = picker.hour
-                        minute = picker.minute
-                    }
-                    TimePicker(state = picker)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(hour, minute, is24Hour) }) {
-                Text(
-                    text = stringResource(R.string.settings_time_save),
-                    style = ReelTheme.type.label,
-                    color = colors.accent,
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(
-                    text = stringResource(R.string.settings_time_cancel),
-                    style = ReelTheme.type.label,
-                    color = colors.textSecondary,
-                )
-            }
-        },
-    )
-}
-
-private fun reminderTimeLabel(hour: Int, minute: Int, is24Hour: Boolean): String {
-    val safeHour = hour.coerceIn(0, 23)
-    val safeMinute = minute.coerceIn(0, 59)
-    if (is24Hour) return String.format(Locale.US, "%02d:%02d", safeHour, safeMinute)
-    val suffix = if (safeHour < 12) "AM" else "PM"
-    val displayHour = when (val twelve = safeHour % 12) {
-        0 -> 12
-        else -> twelve
-    }
-    return String.format(Locale.US, "%d:%02d %s", displayHour, safeMinute, suffix)
 }
 
 @Composable

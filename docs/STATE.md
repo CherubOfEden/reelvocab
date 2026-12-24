@@ -55,17 +55,30 @@ Feature Editor v2:
 Redesign (Home quality + app shell):
 Plan: docs/work/redesign-plan.md
 - [x] R0.0 trace
-- [ ] R0.1 seen memory
-- [ ] R0.2 word of the day quality
-- [ ] R0.3 one save pipeline
-- [ ] R0.4 [APK] home UI bugs
+- [x] R0.1 seen memory
+- [x] R0.2 word of the day quality
+- [x] R0.3 one save pipeline
+- [x] R0.4 [APK] home UI bugs
 - [ ] R1.0 trace
-- [ ] R1.1 pure logic and tests
-- [ ] R1.2 [APK] fixed header
+- [x] R1.1 pure logic and tests — f4a6ef9
+- [x] R1.2 [APK] fixed header — 0b254c5
 - [ ] R1.3 [APK] menu drawer and info pages
+  - Owner review: Overview, Privacy and Capture methods info texts (info_overview_*, info_privacy_*, info_capture_* in app/src/main/res/values/strings.xml)
+  - Info page texts are first drafts; a content pass is planned once Transcription, Smart Listener and Movies exist.
 - [ ] R1.4 [APK] notification center
 - [ ] R1.5 [APK] spotlight guide
 - [ ] R1.6 docs
+
+Phase 6 reminders:
+Plan: docs/work/phase6-plan.md
+- [x] Rem0 trace
+- [x] Rem1 pure logic and tests
+- [x] Rem2 scheduling
+- [x] Rem3 notifications
+- [x] Rem4 [APK] settings UI
+- [x] Rem5 [APK] tracking and diagnostics
+- [ ] Rem6 [APK] checks
+- [x] Rem7 docs and logs
 
 ## Parked
 - Media Editor (parked after M0)

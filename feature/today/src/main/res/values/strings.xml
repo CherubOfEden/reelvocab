@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="today_title">Today</string>
+    <string name="today_wordmark">ReelVocab</string>
+    <string name="today_menu">Open menu</string>
+    <string name="today_label_notifications">Notifications</string>
+    <string name="today_unread_overflow">99+</string>
+    <string name="today_reviewed_today">Reviewed today</string>
     <string name="today_settings">Open settings</string>
     <string name="today_pip_on">Turn off floating word capture</string>
     <string name="today_pip_off">Turn on floating word capture</string>
@@ -14,6 +19,16 @@
     <string name="today_empty_title">Nothing on the reel yet</string>
     <string name="today_empty_body">Capture a word from a film and it lands here ready for its first quiz.</string>
     <string name="today_cta_deck">Open the deck</string>
+    <string name="today_status_welcome">Welcome</string>
+    <string name="today_status_line">%1$s · %2$s</string>
+    <plurals name="today_words_in_deck">
+        <item quantity="one">%d word in your deck</item>
+        <item quantity="other">%d words in your deck</item>
+    </plurals>
+    <plurals name="today_day_streak">
+        <item quantity="one">%d day streak</item>
+        <item quantity="other">%d day streak</item>
+    </plurals>
     <plurals name="today_streak">
         <item quantity="one">%d-day streak</item>
         <item quantity="other">%d-day streak</item>
@@ -25,6 +40,16 @@
         <item quantity="one">%d word due now</item>
         <item quantity="other">%d words due now</item>
     </plurals>
+    <string name="today_all_caught_up">All caught up</string>
+    <string name="today_goal_progress">%1$d / %2$d</string>
+    <string name="today_goal_reached">Goal reached</string>
+    <plurals name="today_new_cards_saved">
+        <item quantity="one">%d new card saved</item>
+        <item quantity="other">%d new cards saved</item>
+    </plurals>
+    <string name="today_first_review_at">First review tomorrow at %1$s</string>
+    <string name="today_first_review_tomorrow">First review tomorrow</string>
+    <string name="today_next_review">Next review: %1$s</string>
     <string name="today_deck_title">Your deck</string>
     <plurals name="today_deck_count">
         <item quantity="one">%d saved card, with its line and film</item>
@@ -51,6 +76,7 @@
     <string name="review_more">More</string>
     <string name="review_synonyms">Same as</string>
     <string name="review_antonyms">Opposite</string>
+    <string name="review_vulgar">vulgar</string>
 
     <string name="review_dictionary_title">Dictionary</string>
     <string name="review_definitions">Definitions</string>

@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -26,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,91 +78,6 @@ fun OfflineChipCard(modifier: Modifier = Modifier) {
             .border(ReelTheme.spacing.hairline, colors.strokeSubtle, shape)
             .padding(horizontal = ReelTheme.spacing.s, vertical = ReelTheme.spacing.xs),
     )
-}
-
-@Composable
-fun GreetingCard(
-    dateLabel: String,
-    streak: Int,
-    reviewedToday: Boolean,
-    onCaptureClick: () -> Unit = {},
-    onAlarmClick: () -> Unit = {},
-    onSettingsClick: () -> Unit = {},
-    modifier: Modifier = Modifier,
-) {
-    val colors = ReelTheme.colors
-    HomeCard(modifier = modifier) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = dateLabel,
-                style = ReelTheme.type.caption,
-                color = colors.textTertiary,
-                modifier = Modifier.weight(1f),
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.xxs)) {
-                IconButton(
-                    onClick = onCaptureClick,
-                    modifier = Modifier.size(ReelTheme.spacing.minTouchTarget),
-                ) {
-                    Icon(
-                        imageVector = ReelIcons.ScanText,
-                        contentDescription = "Capture",
-                        tint = colors.textSecondary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                IconButton(
-                    onClick = onAlarmClick,
-                    modifier = Modifier.size(ReelTheme.spacing.minTouchTarget),
-                ) {
-                    Icon(
-                        imageVector = ReelIcons.AlarmClock,
-                        contentDescription = "Alarm",
-                        tint = colors.textSecondary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                IconButton(
-                    onClick = onSettingsClick,
-                    modifier = Modifier.size(ReelTheme.spacing.minTouchTarget),
-                ) {
-                    Icon(
-                        imageVector = ReelIcons.Settings2,
-                        contentDescription = "Settings",
-                        tint = colors.textSecondary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(ReelTheme.spacing.xxs))
-        Text(
-            text = "Today",
-            style = ReelTheme.type.displayM,
-            color = colors.textPrimary,
-        )
-        Spacer(Modifier.height(ReelTheme.spacing.xs))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = if (streak > 0) "$streak-day streak" else "New here",
-                style = ReelTheme.type.sectionTitle,
-                color = colors.textSecondary,
-            )
-            if (reviewedToday) {
-                Spacer(Modifier.width(ReelTheme.spacing.xs))
-                Icon(
-                    imageVector = ReelIcons.Check,
-                    contentDescription = "Reviewed today",
-                    tint = colors.success,
-                    modifier = Modifier.size(ReelTheme.spacing.l),
-                )
-            }
-        }
-    }
 }
 
 @Composable
@@ -290,46 +205,86 @@ fun DailyGoalCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = ReelTheme.colors
+    val effectiveGoal = goal.coerceAtLeast(1)
+    val reached = reviewedToday >= effectiveGoal
     HomeCard(modifier = modifier) {
-        Text(
-            text = "Today: $reviewedToday / $goal",
-            style = ReelTheme.type.sectionTitle,
-            color = colors.textPrimary,
-        )
-        Spacer(Modifier.height(ReelTheme.spacing.s))
-        LinearProgressIndicator(
-            progress = {
-                (reviewedToday.toFloat() / goal.coerceAtLeast(1)).coerceIn(0f, 1f)
-            },
-            modifier = Modifier.fillMaxWidth(),
-            color = colors.gold,
-            trackColor = colors.strokeSubtle,
-        )
+        if (reached) {
+            Text(
+                text = stringResource(R.string.today_goal_reached),
+                style = ReelTheme.type.sectionTitle,
+                color = colors.gold,
+            )
+        } else {
+            Text(
+                text = stringResource(
+                    R.string.today_goal_progress,
+                    reviewedToday,
+                    effectiveGoal,
+                ),
+                style = ReelTheme.type.sectionTitle,
+                color = colors.textPrimary,
+            )
+            Spacer(Modifier.height(ReelTheme.spacing.s))
+            val shape = RoundedCornerShape(ReelTheme.radius.chip)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(ReelTheme.spacing.xs)
+                    .clip(shape)
+                    .background(colors.strokeSubtle),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(
+                            (reviewedToday.toFloat() / effectiveGoal).coerceIn(0f, 1f),
+                        )
+                        .height(ReelTheme.spacing.xs)
+                        .clip(shape)
+                        .background(colors.gold),
+                )
+            }
+        }
     }
 }
 
 @Composable
 fun AllCaughtUpCard(
     nextDueAtMs: Long?,
+    newToday: Int,
     modifier: Modifier = Modifier,
 ) {
     val colors = ReelTheme.colors
+    val title = if (newToday > 0) {
+        pluralStringResource(R.plurals.today_new_cards_saved, newToday, newToday)
+    } else {
+        stringResource(R.string.today_all_caught_up)
+    }
+    val body = when {
+        newToday > 0 && nextDueAtMs != null -> stringResource(
+            R.string.today_first_review_at,
+            formatClockTime(nextDueAtMs),
+        )
+        newToday > 0 -> stringResource(R.string.today_first_review_tomorrow)
+        nextDueAtMs != null -> stringResource(
+            R.string.today_next_review,
+            formatNextReview(nextDueAtMs),
+        )
+        else -> null
+    }
     HomeCard(modifier = modifier) {
         Text(
-            text = "Nothing due yet",
+            text = title,
             style = ReelTheme.type.titleL,
             color = colors.textPrimary,
         )
-        Spacer(Modifier.height(ReelTheme.spacing.xs))
-        Text(
-            text = if (nextDueAtMs != null) {
-                "Next review: ${formatNextReview(nextDueAtMs)}"
-            } else {
-                "Capture a word to get started"
-            },
-            style = ReelTheme.type.bodyM,
-            color = colors.textSecondary,
-        )
+        if (body != null) {
+            Spacer(Modifier.height(ReelTheme.spacing.xs))
+            Text(
+                text = body,
+                style = ReelTheme.type.bodyM,
+                color = colors.textSecondary,
+            )
+        }
     }
 }
 
@@ -722,6 +677,11 @@ private fun formatRelativeTime(ms: Long): String {
     }
 }
 
+private fun formatClockTime(ms: Long): String =
+    DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+        .withLocale(Locale.getDefault())
+        .format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))
+
 private fun formatNextReview(ms: Long): String {
     val zone = ZoneId.systemDefault()
     val target = Instant.ofEpochMilli(ms).atZone(zone)
@@ -741,18 +701,6 @@ enum class CinemaCardKind { Fact, Recommendation }
 @Composable
 private fun OfflineChipCardPreview() {
     ReelTheme { OfflineChipCard() }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun GreetingCardPreview() {
-    ReelTheme {
-        GreetingCard(
-            dateLabel = "Wednesday, December 16, 2026",
-            streak = 5,
-            reviewedToday = true,
-        )
-    }
 }
 
 @Preview(showBackground = true)
@@ -788,7 +736,12 @@ private fun DailyGoalCardPreview() {
 @Preview(showBackground = true)
 @Composable
 private fun AllCaughtUpCardPreview() {
-    ReelTheme { AllCaughtUpCard(nextDueAtMs = null) }
+    ReelTheme {
+        AllCaughtUpCard(
+            nextDueAtMs = 1_800_000_000_000L,
+            newToday = 2,
+        )
+    }
 }
 
 @Preview(showBackground = true)

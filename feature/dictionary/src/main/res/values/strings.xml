@@ -14,6 +14,7 @@
     <string name="dictionary_definitions">Definitions</string>
     <string name="dictionary_synonyms">Same as</string>
     <string name="dictionary_antonyms">Opposite</string>
+    <string name="dictionary_vulgar">vulgar</string>
     <string name="dictionary_not_found">No entry found offline, online, or with AI.</string>
     <string name="dictionary_lookup">Looking up…</string>
     <string name="dictionary_close">Close</string>

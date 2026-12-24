@@ -2,6 +2,7 @@ package app.reelvocab.core.data.stats
 
 import android.content.Context
 import app.reelvocab.core.data.dictionary.DictionaryAsset
+import app.reelvocab.core.domain.model.OffensiveTerms
 import app.reelvocab.core.domain.model.WordClass
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -109,17 +110,5 @@ class LocalDictionarySource @Inject constructor(
         }
     }
 
-    suspend fun loadBlocklist(): Set<String> {
-        return try {
-            context.assets.open("blocklist.txt").bufferedReader().use { reader ->
-                reader.lineSequence()
-                    .map { it.trim() }
-                    .filter { it.isNotEmpty() && !it.startsWith("#") }
-                    .map { it.lowercase() }
-                    .toSet()
-            }
-        } catch (e: Exception) {
-            emptySet()
-        }
-    }
+    suspend fun loadBlocklist(): Set<String> = OffensiveTerms.words
 }

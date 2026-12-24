@@ -1,6 +1,7 @@
 package app.reelvocab.navigation
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -18,27 +19,35 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,6 +55,8 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -70,9 +81,16 @@ import androidx.navigation.toRoute
 import app.reelvocab.BuildConfig
 import app.reelvocab.R
 import app.reelvocab.core.designsystem.component.ReelRule
+import app.reelvocab.core.designsystem.guide.GuideTargetRegistry
+import app.reelvocab.core.designsystem.guide.LocalGuideTargetRegistry
 import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.data.bubble.BubbleSettings
+import app.reelvocab.core.data.guide.GuideStep
+import app.reelvocab.core.data.notifications.NotificationTarget
+import app.reelvocab.core.data.notifications.notificationTarget
+import app.reelvocab.core.data.shell.MenuDestination
+import app.reelvocab.core.data.shell.MenuItemId
 import app.reelvocab.feature.capture.CapturePreferences
 import app.reelvocab.feature.capture.BubbleTileService
 import app.reelvocab.feature.capture.CaptureSessionService
@@ -108,21 +126,35 @@ import app.reelvocab.feature.today.ReviewScreen
 import app.reelvocab.feature.today.TodayRoute
 import app.reelvocab.feature.today.TodayScreen
 import app.reelvocab.feature.today.TodayViewModel
-import app.reelvocab.reminders.FullScreenAlarms
+import app.reelvocab.guide.GuideViewModel
+import app.reelvocab.guide.SpotlightHost
+import app.reelvocab.reminders.EnableDailyReminderResult
 import app.reelvocab.reminders.ReminderPrefs
 import app.reelvocab.reminders.ReminderTimeFormat
 import app.reelvocab.reminders.ReminderScheduler
+import app.reelvocab.reminders.enableDailyReminder
 import app.reelvocab.ui.CloudSettingsState
 import app.reelvocab.ui.CloudSettingsViewModel
 import app.reelvocab.ui.DesignSystemGallery
 import app.reelvocab.ui.DesignSystemRoute
 import app.reelvocab.ui.DictionaryProbeRoute
 import app.reelvocab.ui.DictionaryProbeScreen
+import app.reelvocab.ui.InfoPageRoute
 import app.reelvocab.ui.LicensesRoute
 import app.reelvocab.ui.LicensesScreen
+import app.reelvocab.ui.MenuDrawerContent
+import app.reelvocab.ui.MenuInfoPage
+import app.reelvocab.ui.NotificationCenterRoute
+import app.reelvocab.ui.NotificationCenterScreen
+import app.reelvocab.ui.NotificationCenterViewModel
+import app.reelvocab.ui.ReminderDiagnosticsRoute
+import app.reelvocab.ui.ReminderDiagnosticsScreen
+import app.reelvocab.ui.RemindersRoute
+import app.reelvocab.ui.RemindersScreen
 import kotlin.reflect.KClass
 import kotlin.reflect.typeOf
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -138,6 +170,11 @@ private enum class ReelTab(
     Dictionary(R.string.tab_dictionary, ReelIcons.BookA, DictionaryRoute, DictionaryRoute::class),
     Library(R.string.tab_library, ReelIcons.Library, LibraryRoute, LibraryRoute::class),
     Notes(R.string.tab_notes, ReelIcons.NotebookPen, NotesRoute, NotesRoute::class),
+}
+
+private enum class PendingReminderSource {
+    Home,
+    Guide,
 }
 
 private object PlayerTrackListNavType : NavType<List<PlayerTrack>>(isNullableAllowed = false) {
@@ -169,6 +206,14 @@ fun MainScaffold(
 ) {
     val navController = rememberNavController()
     val context = LocalContext.current
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    val notificationViewModel: NotificationCenterViewModel = hiltViewModel()
+    val notificationState by notificationViewModel.state.collectAsStateWithLifecycle()
+    val guideViewModel: GuideViewModel = hiltViewModel()
+    val guideState by guideViewModel.state.collectAsStateWithLifecycle()
+    val guideTargets = remember { GuideTargetRegistry() }
+    var reopenDrawerOnHome by rememberSaveable { mutableStateOf(false) }
     var showAlarmPicker by remember { mutableStateOf(false) }
     var wordMode by remember { mutableStateOf(CapturePreferences.wordCaptureMode(context)) }
     var cropOverlayEnabled by remember {
@@ -181,14 +226,72 @@ fun MainScaffold(
         mutableStateOf(CapturePreferences.cropMaskEnabled(context))
     }
     var bubbleSettings by remember { mutableStateOf(CapturePreferences.bubbleSettings(context)) }
+    var remindersEnabled by remember { mutableStateOf(ReminderPrefs.isEnabled(context)) }
+    var pendingReminderSource by remember { mutableStateOf<PendingReminderSource?>(null) }
+    var retryReminderSource by remember { mutableStateOf<PendingReminderSource?>(null) }
+    var guideReminderMessage by remember { mutableStateOf<String?>(null) }
+    var guideReminderActionLabel by remember { mutableStateOf<String?>(null) }
+    var guideReminderIntent by remember { mutableStateOf<Intent?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val appLifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(appLifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                remindersEnabled = ReminderPrefs.isEnabled(context)
+            }
+        }
+        appLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { appLifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    suspend fun showHomeReminderDenied(
+        message: String,
+        actionLabel: String,
+        settingsIntent: Intent?,
+    ) {
+        val result = snackbarHostState.showSnackbar(
+            message = message,
+            actionLabel = actionLabel,
+            duration = SnackbarDuration.Long,
+        )
+        if (result == SnackbarResult.ActionPerformed) {
+            val intent = settingsIntent ?: notificationSettingsIntent(context)
+            runCatching { context.startActivity(intent) }
+        }
+    }
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
-    ) { }
+    ) { granted ->
+        val source = pendingReminderSource
+        pendingReminderSource = null
+        if (source != null) {
+            if (granted) {
+                retryReminderSource = source
+            } else {
+                val message = context.getString(R.string.reminder_permission_denied)
+                val actionLabel = context.getString(R.string.reminder_open_settings)
+                when (source) {
+                    PendingReminderSource.Home -> scope.launch {
+                        showHomeReminderDenied(
+                            message = message,
+                            actionLabel = actionLabel,
+                            settingsIntent = notificationSettingsIntent(context),
+                        )
+                    }
+                    PendingReminderSource.Guide -> {
+                        guideReminderMessage = message
+                        guideReminderActionLabel = actionLabel
+                        guideReminderIntent = notificationSettingsIntent(context)
+                    }
+                }
+            }
+        }
+    }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
     LaunchedEffect(openReviewRequest) {
         if (openReviewRequest) {
+            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
             navController.navigate(ReviewRoute) {
                 launchSingleTop = true
             }
@@ -197,6 +300,7 @@ fun MainScaffold(
     }
     LaunchedEffect(openSettingsRequest) {
         if (openSettingsRequest) {
+            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
             navController.navigate(SettingsRoute) {
                 launchSingleTop = true
             }
@@ -207,10 +311,31 @@ fun MainScaffold(
         tab.routeClass.qualifiedName?.let { name -> currentRoute?.contains(name) } == true
     } ?: ReelTab.Home
 
+    val isHomeRoute = currentRoute?.contains(TodayRoute::class.qualifiedName ?: "") == true
+    LaunchedEffect(currentRoute) {
+        val decision = DrawerBackPolicy.onRouteShown(reopenDrawerOnHome, isHomeRoute)
+        if (decision.reopenDrawer && !guideState.active) {
+            drawerState.open()
+        }
+        if (decision.clearFlag) {
+            reopenDrawerOnHome = false
+        }
+    }
+    LaunchedEffect(guideState.active) {
+        if (guideState.active && drawerState.isOpen) {
+            drawerState.close()
+        }
+    }
+
     val isPlayerRoute = currentRoute?.contains(PlayerRoute::class.qualifiedName ?: "") == true
     val isEditorRoute = currentRoute?.contains(EditorRoute::class.qualifiedName ?: "") == true
     val showMiniPlayer = currentRoute?.contains(PlayerRoute::class.qualifiedName ?: "") != true
     val pipActive by CaptureSessionService.runningFlow.collectAsStateWithLifecycle()
+    LaunchedEffect(guideState.active, guideState.step, pipActive) {
+        if (guideState.active && guideState.step == GuideStep.Bubble && pipActive) {
+            guideViewModel.onBubbleTurnedOn()
+        }
+    }
     val playbackController = rememberPlaybackController()
     var nowPlayingUri by remember { mutableStateOf<String?>(null) }
     DisposableEffect(playbackController) {
@@ -284,352 +409,538 @@ fun MainScaffold(
             )
         }
     }
-
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = ReelTheme.colors.base,
-        contentWindowInsets = if (immersivePlayer) {
-            WindowInsets(0, 0, 0, 0)
-        } else {
-            ScaffoldDefaults.contentWindowInsets
-        },
-        bottomBar = {
-            Column {
-                if (showMiniPlayer) {
-                    MediaMiniPlayer(
-                        controller = playbackController,
-                        onOpen = { route -> navController.navigate(route) },
+    val enableHomeReminder: () -> Unit = {
+        scope.launch {
+            val outcome = runCatching { enableDailyReminder(context)() }.getOrNull()
+            when (outcome) {
+                EnableDailyReminderResult.Enabled -> {
+                    remindersEnabled = true
+                    val result = snackbarHostState.showSnackbar(
+                        message = context.getString(
+                            R.string.home_reminder_enabled,
+                            ReminderPrefs.timeLabel(context),
+                        ),
+                        actionLabel = context.getString(R.string.home_reminder_change),
+                        duration = SnackbarDuration.Long,
                     )
-                }
-                if (showBottomBar) {
-                    ReelBottomBar(
-                        selectedTab = selectedTab,
-                        onSelect = { tab -> navController.navigateTab(tab, currentRoute) },
-                    )
-                }
-            }
-        },
-        floatingActionButton = {
-            if (showBottomBar && selectedTab == ReelTab.Home) {
-                FloatingActionButton(
-                    onClick = {
-                        if (pipActive) {
-                            CaptureSessionService.requestCapture(context)
-                        } else {
-                            startPip()
-                        }
-                    },
-                    containerColor = ReelTheme.colors.accent,
-                    contentColor = ReelTheme.colors.onAccent,
-                    shape = CircleShape,
-                ) {
-                    Icon(
-                        imageVector = ReelIcons.ScanText,
-                        contentDescription = stringResource(R.string.capture_fab),
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-            }
-        },
-    ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = TodayRoute,
-            modifier = Modifier.padding(innerPadding),
-            enterTransition = { navEnter },
-            exitTransition = { navExit },
-            popEnterTransition = { navPopEnter },
-            popExitTransition = { navPopExit },
-        ) {
-            composable<TodayRoute> {
-                val todayViewModel: TodayViewModel = hiltViewModel()
-                val todayState by todayViewModel.state.collectAsStateWithLifecycle()
-                LaunchedEffect(Unit) {
-                    todayViewModel.refresh()
-                }
-                TodayScreen(
-                    state = todayState,
-                    pipActive = pipActive,
-                    onTogglePip = {
-                        if (pipActive) {
-                            CaptureSessionService.stop(context)
-                        } else {
-                            startPip()
-                        }
-                    },
-                    onOpenAlarm = { showAlarmPicker = true },
-                    onOpenSettings = { navController.navigate(SettingsRoute) },
-                    onOpenDeck = { navController.navigateTab(ReelTab.Deck, currentRoute) },
-                    onStartReview = { navController.navigate(ReviewRoute) },
-                    onExploreWord = { navController.navigate(DictionaryRoute) },
-                )
-            }
-
-            composable<ReviewRoute> {
-                ReviewScreen(onBack = { navController.popBackStack() })
-            }
-
-            composable<DeckRoute> { entry ->
-                val route = entry.toRoute<DeckRoute>()
-                DeckScreen(
-                    initialFilter = route.filter,
-                    onOpenLibrary = { navController.navigateTab(ReelTab.Library, currentRoute) },
-                )
-            }
-
-            composable<DictionaryRoute> {
-                DictionaryScreen()
-            }
-
-            composable<LibraryRoute> {
-                LibraryScreen(
-                    onOpenDeck = { navController.navigateTab(ReelTab.Deck, currentRoute) },
-                    onEdit = { uri, title, kind ->
-                        navController.navigate(
-                            EditorRoute(uri = uri, title = title, kind = kind),
-                        )
-                    },
-                    onPlayMedia = { playerRoute -> navController.navigate(playerRoute) },
-                    nowPlayingUri = nowPlayingUri,
-                )
-            }
-
-            composable<EditorRoute> { entry ->
-                val route = entry.toRoute<EditorRoute>()
-                MediaEditorScreen(
-                    route = route,
-                    onBack = { navController.popBackStack() },
-                    onSaved = { navController.popBackStack() },
-                )
-            }
-
-            /*
-            composable<Editor2Route> { entry ->
-                val route = entry.toRoute<Editor2Route>()
-                Editor2Screen(
-                    onBack = { navController.popBackStack() },
-                    uri = route.uri,
-                    contentW = route.width,
-                    contentH = route.height,
-                )
-            }
-            */
-
-            composable<NotesRoute> {
-                NotesScreen()
-            }
-
-            composable<MediaRoute> {
-                MediaScreen(
-                    onPlay = { playerRoute -> navController.navigate(playerRoute) },
-                    onEdit = { uri, title, kind ->
-                        navController.navigate(
-                            EditorRoute(uri = uri, title = title, kind = kind),
-                        )
-                    },
-                    nowPlayingUri = nowPlayingUri,
-                )
-            }
-
-            composable<PlayerRoute>(
-                typeMap = mapOf(typeOf<List<PlayerTrack>>() to PlayerTrackListNavType),
-            ) { entry ->
-                val route = entry.toRoute<PlayerRoute>()
-                PlayerScreen(
-                    route = route,
-                    onBack = { navController.popBackStack() },
-                )
-            }
-
-            composable<SettingsRoute> {
-                val cloudViewModel: CloudSettingsViewModel = hiltViewModel()
-                val cloudState by cloudViewModel.state.collectAsStateWithLifecycle()
-                var reminderEnabled by remember {
-                    mutableStateOf(ReminderPrefs.isEnabled(context))
-                }
-                var reminderHour by remember {
-                    mutableIntStateOf(ReminderPrefs.hour(context))
-                }
-                var reminderMinute by remember {
-                    mutableIntStateOf(ReminderPrefs.minute(context))
-                }
-                var reminderIs24Hour by remember {
-                    mutableStateOf(ReminderPrefs.is24Hour(context))
-                }
-                var fullScreenAlarm by remember {
-                    mutableStateOf(ReminderPrefs.fullScreen(context))
-                }
-                var fullScreenAvailable by remember {
-                    mutableStateOf(FullScreenAlarms.isAllowed(context))
-                }
-                val lifecycleOwner = LocalLifecycleOwner.current
-                DisposableEffect(lifecycleOwner) {
-                    val observer = LifecycleEventObserver { _, event ->
-                        if (event == Lifecycle.Event.ON_RESUME) {
-                            fullScreenAvailable = FullScreenAlarms.isAllowed(context)
-                        }
+                    if (result == SnackbarResult.ActionPerformed) {
+                        reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                        navController.navigate(RemindersRoute)
                     }
-                    lifecycleOwner.lifecycle.addObserver(observer)
-                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
                 }
-                val notificationPermission = rememberLauncherForActivityResult(
-                    ActivityResultContracts.RequestPermission(),
-                ) { }
-                SettingsScreen(
-                    onOpenLicenses = { navController.navigate(LicensesRoute) },
-                    onOpenDesignSystem = if (BuildConfig.DEBUG) {
-                        { navController.navigate(DesignSystemRoute) }
-                    } else {
-                        null
-                    },
-                    onOpenDictionaryProbe = if (BuildConfig.DEBUG) {
-                        { navController.navigate(DictionaryProbeRoute) }
-                    } else {
-                        null
-                    },
-                    onOpenDiag = if (BuildConfig.DEBUG) {
-                        { navController.navigate(DiagRoute) }
-                    } else {
-                        null
-                    },
-                    onOpenDebugStats = if (BuildConfig.DEBUG) {
-                        { navController.navigate(DebugStatsRoute) }
-                    } else {
-                        null
-                    },
-                    onEnableFloatingCapture = startPip,
-                    wordMode = wordMode.toSettingsMode(),
-                    onWordModeChange = { mode ->
-                        val captureMode = mode.toCaptureMode()
-                        CapturePreferences.setWordCaptureMode(context, captureMode)
-                        wordMode = captureMode
-                    },
-                    cropOverlayEnabled = cropOverlayEnabled,
-                    onToggleCropOverlay = {
-                        val enabled = !cropOverlayEnabled
-                        CapturePreferences.setShowCropOverlay(context, enabled)
-                        cropOverlayEnabled = enabled
-                    },
-                    cropStyle = cropStyle,
-                    onCropStyleChange = { style ->
-                        CapturePreferences.setCropStyle(context, style)
-                        cropStyle = style
-                    },
-                    cropMaskEnabled = cropMaskEnabled,
-                    onToggleCropMask = {
-                        val enabled = !cropMaskEnabled
-                        CapturePreferences.setCropMaskEnabled(context, enabled)
-                        cropMaskEnabled = enabled
-                    },
-                    overlayAvailable = Settings.canDrawOverlays(context),
-                    onOpenOverlaySettings = {
-                        runCatching {
-                            context.startActivity(
-                                Intent(
-                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                    Uri.parse("package:${context.packageName}"),
-                                ),
-                            )
-                        }
-                    },
-                    themeMode = themeMode,
-                    onThemeModeChange = onThemeModeChange,
-                    reminderEnabled = reminderEnabled,
-                    reminderHour = reminderHour,
-                    reminderMinute = reminderMinute,
-                    reminderIs24Hour = reminderIs24Hour,
-                    onToggleReminder = {
-                        val enabled = !reminderEnabled
-                        ReminderPrefs.setEnabled(context, enabled)
-                        if (enabled) {
-                            if (
-                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                ContextCompat.checkSelfPermission(
-                                    context,
-                                    Manifest.permission.POST_NOTIFICATIONS,
-                                ) != PackageManager.PERMISSION_GRANTED
-                            ) {
-                                notificationPermission.launch(
-                                    Manifest.permission.POST_NOTIFICATIONS,
-                                )
-                            }
-                            ReminderScheduler.schedule(context)
+                EnableDailyReminderResult.NeedsPermission -> {
+                    pendingReminderSource = PendingReminderSource.Home
+                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+                is EnableDailyReminderResult.Denied -> {
+                    showHomeReminderDenied(
+                        message = outcome.message,
+                        actionLabel = outcome.actionLabel,
+                        settingsIntent = outcome.settingsIntent,
+                    )
+                }
+                null -> {
+                    showHomeReminderDenied(
+                        message = context.getString(R.string.reminder_enable_failed),
+                        actionLabel = context.getString(R.string.reminder_open_settings),
+                        settingsIntent = notificationSettingsIntent(context),
+                    )
+                }
+            }
+        }
+    }
+    val enableGuideReminder: () -> Unit = {
+        scope.launch {
+            val outcome = runCatching { enableDailyReminder(context)() }.getOrNull()
+            when (outcome) {
+                EnableDailyReminderResult.Enabled -> {
+                    guideReminderMessage = null
+                    guideReminderActionLabel = null
+                    guideReminderIntent = null
+                    guideViewModel.onRemindersHandled()
+                }
+                EnableDailyReminderResult.NeedsPermission -> {
+                    pendingReminderSource = PendingReminderSource.Guide
+                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+                is EnableDailyReminderResult.Denied -> {
+                    guideReminderMessage = outcome.message
+                    guideReminderActionLabel = outcome.actionLabel
+                    guideReminderIntent = outcome.settingsIntent
+                }
+                null -> {
+                    guideReminderMessage = context.getString(R.string.reminder_enable_failed)
+                    guideReminderActionLabel = context.getString(R.string.reminder_open_settings)
+                    guideReminderIntent = notificationSettingsIntent(context)
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(retryReminderSource) {
+        when (val source = retryReminderSource) {
+            PendingReminderSource.Home -> {
+                retryReminderSource = null
+                enableHomeReminder()
+            }
+            PendingReminderSource.Guide -> {
+                retryReminderSource = null
+                enableGuideReminder()
+            }
+            null -> Unit
+        }
+    }
+    LaunchedEffect(guideState.active) {
+        if (!guideState.active) {
+            guideReminderMessage = null
+            guideReminderActionLabel = null
+            guideReminderIntent = null
+        }
+    }
+
+    CompositionLocalProvider(LocalGuideTargetRegistry provides guideTargets) {
+        Box(modifier = modifier.fillMaxSize()) {
+            ModalNavigationDrawer(
+        modifier = Modifier.fillMaxSize(),
+        drawerState = drawerState,
+        gesturesEnabled = showBottomBar && selectedTab == ReelTab.Home && !guideState.active,
+        drawerContent = {
+            ModalDrawerSheet(
+                drawerState = drawerState,
+                drawerContainerColor = ReelTheme.colors.surface,
+                drawerContentColor = ReelTheme.colors.textPrimary,
+                drawerTonalElevation = 0.dp,
+            ) {
+                MenuDrawerContent(
+                    onItemClick = { item ->
+                        scope.launch { drawerState.close() }
+                        if (item.destination == MenuDestination.Notes) {
+                            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
                         } else {
-                            ReminderScheduler.cancel(context)
+                            reopenDrawerOnHome = DrawerBackPolicy.onDrawerEntryClicked()
                         }
-                        reminderEnabled = enabled
+                        when (item.destination) {
+                            MenuDestination.InfoPage,
+                            MenuDestination.Guide,
+                            MenuDestination.Games -> navController.navigate(InfoPageRoute(item.id.name))
+                            MenuDestination.Notes ->
+                                navController.navigateTab(ReelTab.Notes, currentRoute)
+                            MenuDestination.Reminders ->
+                                navController.navigate(RemindersRoute)
+                            MenuDestination.Settings -> navController.navigate(SettingsRoute)
+                        }
                     },
-                    onReminderTimeChange = { hour, minute, is24Hour ->
-                        ReminderPrefs.setTime(context, hour, minute)
-                        ReminderPrefs.setTimeFormat(
-                            context,
-                            if (is24Hour) {
-                                ReminderTimeFormat.TwentyFourHour
-                            } else {
-                                ReminderTimeFormat.TwelveHour
+                )
+            }
+        },
+    ) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = ReelTheme.colors.base,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            contentWindowInsets = if (immersivePlayer) {
+                WindowInsets(0, 0, 0, 0)
+            } else {
+                ScaffoldDefaults.contentWindowInsets
+            },
+            bottomBar = {
+                Column {
+                    if (showMiniPlayer) {
+                        MediaMiniPlayer(
+                            controller = playbackController,
+                            onOpen = { route ->
+                                reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                                navController.navigate(route)
                             },
                         )
-                        reminderHour = hour
-                        reminderMinute = minute
-                        reminderIs24Hour = is24Hour
-                        if (reminderEnabled) {
-                            ReminderScheduler.schedule(context)
+                    }
+                    if (showBottomBar) {
+                        ReelBottomBar(
+                            selectedTab = selectedTab,
+                            onSelect = { tab ->
+                                reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                                navController.navigateTab(tab, currentRoute)
+                            },
+                        )
+                    }
+                }
+            },
+        ) { innerPadding ->
+            NavHost(
+                navController = navController,
+                startDestination = TodayRoute,
+                modifier = Modifier.padding(innerPadding),
+                enterTransition = { navEnter },
+                exitTransition = { navExit },
+                popEnterTransition = { navPopEnter },
+                popExitTransition = { navPopExit },
+            ) {
+                composable<TodayRoute> {
+                    val todayViewModel: TodayViewModel = hiltViewModel()
+                    val todayState by todayViewModel.state.collectAsStateWithLifecycle()
+                    LaunchedEffect(Unit) {
+                        todayViewModel.refresh()
+                    }
+                    LaunchedEffect(remindersEnabled) {
+                        todayViewModel.setRemindersEnabled(remindersEnabled)
+                    }
+                    TodayScreen(
+                        state = todayState,
+                        pipActive = pipActive,
+                        onTogglePip = {
+                            if (pipActive) {
+                                CaptureSessionService.stop(context)
+                            } else {
+                                startPip()
+                            }
+                        },
+                        onOpenAlarm = { showAlarmPicker = true },
+                        onOpenSettings = {
+                            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                            navController.navigate(SettingsRoute)
+                        },
+                        onOpenDeck = {
+                            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                            navController.navigateTab(ReelTab.Deck, currentRoute)
+                        },
+                        onStartReview = {
+                            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                            navController.navigate(ReviewRoute)
+                        },
+                        onOpenMenu = { scope.launch { drawerState.open() } },
+                        onOpenNotifications = {
+                            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                            navController.navigate(NotificationCenterRoute)
+                        },
+                        remindersEnabled = remindersEnabled,
+                        onEnableReminders = enableHomeReminder,
+                        onDismissReminderPrompt = todayViewModel::dismissReminderPrompt,
+                        unreadCount = notificationState.unreadCount,
+                        onExploreWord = {
+                            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                            navController.navigate(DictionaryRoute)
+                        },
+                    )
+                }
+
+                composable<ReviewRoute> {
+                    ReviewScreen(onBack = { navController.popBackStack() })
+                }
+
+                composable<NotificationCenterRoute> {
+                    NotificationCenterScreen(
+                        state = notificationState,
+                        onBack = { navController.popBackStack() },
+                        onMarkAllRead = notificationViewModel::markAllRead,
+                        onDelete = notificationViewModel::delete,
+                        onClearAll = notificationViewModel::clearAll,
+                        onUndo = notificationViewModel::undo,
+                        onUndoDismissed = notificationViewModel::dismissUndo,
+                        onItemClick = { item ->
+                            notificationViewModel.markRead(item.id)
+                            when (notificationTarget(item.deepLink)) {
+                                NotificationTarget.Review -> {
+                                    reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                                    navController.navigate(ReviewRoute)
+                                }
+                                NotificationTarget.Reminders -> {
+                                    reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                                    navController.navigate(RemindersRoute)
+                                }
+                                NotificationTarget.Settings -> {
+                                    reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                                    navController.navigate(SettingsRoute)
+                                }
+                                NotificationTarget.None -> Unit
+                            }
+                        },
+                        onAddSampleNotification = if (BuildConfig.DEBUG) {
+                            { notificationViewModel.addSample() }
+                        } else {
+                            null
+                        },
+                    )
+                }
+
+                composable<DeckRoute> { entry ->
+                    val route = entry.toRoute<DeckRoute>()
+                    DeckScreen(
+                        initialFilter = route.filter,
+                        onOpenLibrary = {
+                            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                            navController.navigateTab(ReelTab.Library, currentRoute)
+                        },
+                    )
+                }
+
+                composable<DictionaryRoute> {
+                    DictionaryScreen()
+                }
+
+                composable<LibraryRoute> {
+                    LibraryScreen(
+                        onOpenDeck = {
+                            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                            navController.navigateTab(ReelTab.Deck, currentRoute)
+                        },
+                        onEdit = { uri, title, kind ->
+                            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                            navController.navigate(
+                                EditorRoute(uri = uri, title = title, kind = kind),
+                            )
+                        },
+                        onPlayMedia = { playerRoute ->
+                            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                            navController.navigate(playerRoute)
+                        },
+                        nowPlayingUri = nowPlayingUri,
+                    )
+                }
+
+                composable<EditorRoute> { entry ->
+                    val route = entry.toRoute<EditorRoute>()
+                    MediaEditorScreen(
+                        route = route,
+                        onBack = { navController.popBackStack() },
+                        onSaved = { navController.popBackStack() },
+                    )
+                }
+
+                /*
+                composable<Editor2Route> { entry ->
+                    val route = entry.toRoute<Editor2Route>()
+                    Editor2Screen(
+                        onBack = { navController.popBackStack() },
+                        uri = route.uri,
+                        contentW = route.width,
+                        contentH = route.height,
+                    )
+                }
+                */
+
+                composable<NotesRoute> {
+                    NotesScreen()
+                }
+
+                composable<MediaRoute> {
+                    MediaScreen(
+                        onPlay = { playerRoute ->
+                            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                            navController.navigate(playerRoute)
+                        },
+                        onEdit = { uri, title, kind ->
+                            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                            navController.navigate(
+                                EditorRoute(uri = uri, title = title, kind = kind),
+                            )
+                        },
+                        nowPlayingUri = nowPlayingUri,
+                    )
+                }
+
+                composable<PlayerRoute>(
+                    typeMap = mapOf(typeOf<List<PlayerTrack>>() to PlayerTrackListNavType),
+                ) { entry ->
+                    val route = entry.toRoute<PlayerRoute>()
+                    PlayerScreen(
+                        route = route,
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+
+                composable<RemindersRoute> {
+                    RemindersScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenReminderDiagnostics = if (BuildConfig.DEBUG) {
+                            { navController.navigate(ReminderDiagnosticsRoute) }
+                        } else {
+                            null
+                        },
+                    )
+                }
+
+                composable<SettingsRoute> {
+                    val cloudViewModel: CloudSettingsViewModel = hiltViewModel()
+                    val cloudState by cloudViewModel.state.collectAsStateWithLifecycle()
+                    var reminderEnabled by remember {
+                        mutableStateOf(ReminderPrefs.isEnabled(context))
+                    }
+                    val lifecycleOwner = LocalLifecycleOwner.current
+                    DisposableEffect(lifecycleOwner) {
+                        val observer = LifecycleEventObserver { _, event ->
+                            if (event == Lifecycle.Event.ON_RESUME) {
+                                reminderEnabled = ReminderPrefs.isEnabled(context)
+                            }
                         }
-                    },
-                    fullScreenAlarm = fullScreenAlarm,
-                    fullScreenAlarmAvailable = fullScreenAvailable,
-                    onToggleFullScreenAlarm = {
-                        val enabled = !fullScreenAlarm
-                        ReminderPrefs.setFullScreen(context, enabled)
-                        fullScreenAlarm = enabled
-                        fullScreenAvailable = FullScreenAlarms.isAllowed(context)
-                    },
-                    onOpenFullScreenAlarmSettings = {
-                        FullScreenAlarms.settingsIntent(context)?.let { intent ->
-                            runCatching { context.startActivity(intent) }
-                        }
-                    },
-                    appVersion = BuildConfig.VERSION_NAME,
-                    appVersionConfig = BuildConfig.VERSION_CONFIG,
-                    cloud = CloudSettingsUi(enabled = cloudState.enabled),
-                    onCloudChange = { ui ->
-                        cloudViewModel.save(CloudSettingsState(enabled = ui.enabled))
-                    },
-                    bubbleSettings = bubbleSettings,
-                    onBubbleSettingsChange = { settings ->
-                        CapturePreferences.setBubbleSettings(context, settings)
-                        bubbleSettings = settings
-                    },
-                    onRequestAddTile = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        { BubbleTileService.requestAddTile(context) }
-                    } else {
-                        null
-                    },
-                )
-            }
+                        lifecycleOwner.lifecycle.addObserver(observer)
+                        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                    }
+                    SettingsScreen(
+                        onOpenLicenses = {
+                            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                            navController.navigate(LicensesRoute)
+                        },
+                        onOpenDesignSystem = if (BuildConfig.DEBUG) {
+                            {
+                                reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                                navController.navigate(DesignSystemRoute)
+                            }
+                        } else {
+                            null
+                        },
+                        onOpenDictionaryProbe = if (BuildConfig.DEBUG) {
+                            {
+                                reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                                navController.navigate(DictionaryProbeRoute)
+                            }
+                        } else {
+                            null
+                        },
+                        onOpenDiag = if (BuildConfig.DEBUG) {
+                            {
+                                reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                                navController.navigate(DiagRoute)
+                            }
+                        } else {
+                            null
+                        },
+                        onOpenDebugStats = if (BuildConfig.DEBUG) {
+                            {
+                                reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                                navController.navigate(DebugStatsRoute)
+                            }
+                        } else {
+                            null
+                        },
+                        onEnableFloatingCapture = startPip,
+                        wordMode = wordMode.toSettingsMode(),
+                        onWordModeChange = { mode ->
+                            val captureMode = mode.toCaptureMode()
+                            CapturePreferences.setWordCaptureMode(context, captureMode)
+                            wordMode = captureMode
+                        },
+                        cropOverlayEnabled = cropOverlayEnabled,
+                        onToggleCropOverlay = {
+                            val enabled = !cropOverlayEnabled
+                            CapturePreferences.setShowCropOverlay(context, enabled)
+                            cropOverlayEnabled = enabled
+                        },
+                        cropStyle = cropStyle,
+                        onCropStyleChange = { style ->
+                            CapturePreferences.setCropStyle(context, style)
+                            cropStyle = style
+                        },
+                        cropMaskEnabled = cropMaskEnabled,
+                        onToggleCropMask = {
+                            val enabled = !cropMaskEnabled
+                            CapturePreferences.setCropMaskEnabled(context, enabled)
+                            cropMaskEnabled = enabled
+                        },
+                        overlayAvailable = Settings.canDrawOverlays(context),
+                        onOpenOverlaySettings = {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(
+                                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                        Uri.parse("package:${context.packageName}"),
+                                    ),
+                                )
+                            }
+                        },
+                        themeMode = themeMode,
+                        onThemeModeChange = onThemeModeChange,
+                        reminderEnabled = reminderEnabled,
+                        onOpenReminders = {
+                            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                            navController.navigate(RemindersRoute)
+                        },
+                        appVersion = BuildConfig.VERSION_NAME,
+                        appVersionConfig = BuildConfig.VERSION_CONFIG,
+                        appBuildSha = BuildConfig.BUILD_SHA.take(7),
+                        cloud = CloudSettingsUi(enabled = cloudState.enabled),
+                        onCloudChange = { ui ->
+                            cloudViewModel.save(CloudSettingsState(enabled = ui.enabled))
+                        },
+                        bubbleSettings = bubbleSettings,
+                        onBubbleSettingsChange = { settings ->
+                            CapturePreferences.setBubbleSettings(context, settings)
+                            bubbleSettings = settings
+                        },
+                        onRequestAddTile = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            { BubbleTileService.requestAddTile(context) }
+                        } else {
+                            null
+                        },
+                    )
+                }
 
-            composable<DiagRoute> {
-                DiagScreen(onBack = { navController.popBackStack() })
-            }
+                composable<DiagRoute> {
+                    DiagScreen(onBack = { navController.popBackStack() })
+                }
 
-            if (BuildConfig.DEBUG) {
-                composable<DebugStatsRoute> {
-                    DebugStatsScreen()
+                if (BuildConfig.DEBUG) {
+                    composable<DebugStatsRoute> {
+                        DebugStatsScreen()
+                    }
+                    composable<ReminderDiagnosticsRoute> {
+                        ReminderDiagnosticsScreen()
+                    }
+                }
+
+                composable<LicensesRoute> {
+                    LicensesScreen(onBack = { navController.popBackStack() })
+                }
+
+                composable<InfoPageRoute> { entry ->
+                    val route = entry.toRoute<InfoPageRoute>()
+                    val menuId = MenuItemId.entries.firstOrNull { it.name == route.page }
+                        ?: MenuItemId.Overview
+                    MenuInfoPage(
+                        menuId = menuId,
+                        onBack = { navController.popBackStack() },
+                        onStartGuide = {
+                            reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
+                            navController.navigateTab(ReelTab.Home, currentRoute)
+                            guideViewModel.startGuide()
+                        },
+                        onResetGuideState = if (BuildConfig.DEBUG) {
+                            { guideViewModel.resetGuideState() }
+                        } else {
+                            null
+                        },
+                    )
+                }
+
+                if (BuildConfig.DEBUG) {
+                    composable<DesignSystemRoute> {
+                        DesignSystemGallery(onBack = { navController.popBackStack() })
+                    }
+                    composable<DictionaryProbeRoute> {
+                        DictionaryProbeScreen(onBack = { navController.popBackStack() })
+                    }
                 }
             }
-
-            composable<LicensesRoute> {
-                LicensesScreen(onBack = { navController.popBackStack() })
+        }
             }
-
-            if (BuildConfig.DEBUG) {
-                composable<DesignSystemRoute> {
-                    DesignSystemGallery(onBack = { navController.popBackStack() })
-                }
-                composable<DictionaryProbeRoute> {
-                    DictionaryProbeScreen(onBack = { navController.popBackStack() })
-                }
-            }
+            SpotlightHost(
+                state = guideState,
+                targetRegistry = guideTargets,
+                onNext = guideViewModel::next,
+                onSkip = guideViewModel::skip,
+                onEnableReminder = enableGuideReminder,
+                onRemindersDismiss = {
+                    guideReminderMessage = null
+                    guideReminderActionLabel = null
+                    guideReminderIntent = null
+                    guideViewModel.onRemindersHandled()
+                },
+                reminderMessage = guideReminderMessage,
+                reminderActionLabel = guideReminderActionLabel,
+                onOpenReminderSettings = {
+                    val intent = guideReminderIntent ?: notificationSettingsIntent(context)
+                    runCatching { context.startActivity(intent) }
+                },
+            )
         }
     }
 
@@ -802,6 +1113,11 @@ private fun NavController.navigateTab(tab: ReelTab, currentRoute: String?) {
         restoreState = true
     }
 }
+
+private fun notificationSettingsIntent(context: Context): Intent =
+    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
 private fun WordCaptureMode.toSettingsMode(): WordMode = when (this) {
     WordCaptureMode.Ask -> WordMode.Ask

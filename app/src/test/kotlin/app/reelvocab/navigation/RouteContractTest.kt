@@ -10,6 +10,7 @@ import app.reelvocab.feature.media.PlayerTrack
 import app.reelvocab.feature.notes.NotesRoute
 import app.reelvocab.feature.settings.SettingsRoute
 import app.reelvocab.feature.today.TodayRoute
+import app.reelvocab.ui.NotificationCenterRoute
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -70,6 +71,10 @@ class RouteContractTest {
         assertEquals(
             "app.reelvocab.feature.settings.SettingsRoute",
             SettingsRoute.serializer().descriptor.serialName,
+        )
+        assertEquals(
+            "app.reelvocab.ui.NotificationCenterRoute",
+            NotificationCenterRoute.serializer().descriptor.serialName,
         )
     }
 

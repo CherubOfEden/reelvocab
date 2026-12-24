@@ -40,7 +40,8 @@ class StudyStatsRepository @Inject constructor(
             // But dueCount(nowMs) is what we have.
             val nowMs = clock.millis()
             val dueCountVal = try { reviewDao.dueCount(nowMs) } catch (e: Exception) { 0 }
-            computeStats(cardEntities, logEntities, nowMs, dueCountVal)
+            val nextDueAtVal = try { reviewDao.nextDueAt(nowMs) } catch (e: Exception) { null }
+            computeStats(cardEntities, logEntities, nowMs, dueCountVal, nextDueAtVal)
         }
     }
 
@@ -49,10 +50,17 @@ class StudyStatsRepository @Inject constructor(
         val logs = reviewDao.getAllLogs()
         val nowMs = clock.millis()
         val dueCountVal = reviewDao.dueCount(nowMs)
-        return computeStats(cards, logs, nowMs, dueCountVal)
+        val nextDueAtVal = reviewDao.nextDueAt(nowMs)
+        return computeStats(cards, logs, nowMs, dueCountVal, nextDueAtVal)
     }
 
-    private fun computeStats(cards: List<CardEntity>, logs: List<ReviewLogEntity>, nowMs: Long, dueCountVal: Int): StudyStats {
+    private fun computeStats(
+        cards: List<CardEntity>,
+        logs: List<ReviewLogEntity>,
+        nowMs: Long,
+        dueCountVal: Int,
+        nextDueAtVal: Long?,
+    ): StudyStats {
         val todayStudyDay = studyDayOf(Instant.ofEpochMilli(nowMs), zone)
 
         val totalWords = cards.size
@@ -74,6 +82,7 @@ class StudyStatsRepository @Inject constructor(
 
         return StudyStats(
             dueCount = dueCountVal,
+            nextDueAtMs = nextDueAtVal,
             totalWords = totalWords,
             newToday = newTodayVal,
             reviewedToday = reviewedTodayVal,

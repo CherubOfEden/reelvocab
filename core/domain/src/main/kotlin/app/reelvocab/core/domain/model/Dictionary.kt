@@ -40,4 +40,38 @@ data class DictionaryEntry(
     val senses: List<DictionarySense>,
     val thesaurus: Thesaurus,
     val fallbackWarning: String? = null,
-)
+) {
+    fun pickBestSense(): DictionarySense? =
+        senses.firstOrNull { it.allExamples.isNotEmpty() } ?: senses.firstOrNull()
+}
+
+fun Thesaurus.withoutBlockedTerms(blockedTerms: Set<String>): Thesaurus {
+    if (blockedTerms.isEmpty()) return this
+    val blocked = blockedTerms.mapTo(HashSet()) { it.trim().lowercase() }
+    return Thesaurus(
+        synonyms = synonyms.filterNot { it.trim().lowercase() in blocked },
+        antonyms = antonyms.filterNot { it.trim().lowercase() in blocked },
+    )
+}
+
+fun DictionaryEntry.displayThesaurus(
+    blockedTerms: Set<String> = OffensiveTerms.words,
+): Thesaurus =
+    if (senses.size == 1) {
+        thesaurus.withoutBlockedTerms(blockedTerms)
+    } else {
+        Thesaurus()
+    }
+
+private fun normalizeBlocked(blockedTerms: Set<String>): Set<String> =
+    blockedTerms.mapTo(HashSet()) { it.trim().lowercase() }
+
+fun Thesaurus.blockedSynonyms(blockedTerms: Set<String> = OffensiveTerms.words): Set<String> {
+    val blocked = normalizeBlocked(blockedTerms)
+    return synonyms.filter { it.trim().lowercase() in blocked }.toSet()
+}
+
+fun Thesaurus.blockedAntonyms(blockedTerms: Set<String> = OffensiveTerms.words): Set<String> {
+    val blocked = normalizeBlocked(blockedTerms)
+    return antonyms.filter { it.trim().lowercase() in blocked }.toSet()
+}

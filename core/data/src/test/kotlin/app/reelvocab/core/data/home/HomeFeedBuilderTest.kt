@@ -12,6 +12,7 @@ class HomeFeedBuilderTest {
         deckWordCount: Int = 5,
         dueCount: Int = 3,
         dueNext24HoursCount: Int = 2,
+        newToday: Int = 0,
         streak: Int = 1,
         reviewedToday: Int = 1,
         currentHourLocal: Int = 10,
@@ -33,6 +34,7 @@ class HomeFeedBuilderTest {
         deckWordCount = deckWordCount,
         dueCount = dueCount,
         dueNext24HoursCount = dueNext24HoursCount,
+        newToday = newToday,
         streak = streak,
         reviewedToday = reviewedToday,
         currentHourLocal = currentHourLocal,
@@ -62,11 +64,10 @@ class HomeFeedBuilderTest {
     @Test
     fun emptyDeck_withWordAndCinema_hasExpectedCards() {
         val cards = build(inputs(deckWordCount = 0, hasWordOfTheDay = true, hasCinemaContent = true))
-        assertTrue(cards.contains(HomeCard.Greeting(0, false)))
         assertTrue(cards.contains(HomeCard.Onboarding))
         assertTrue(cards.contains(HomeCard.WordOfTheDay))
         assertTrue(cards.contains(HomeCard.CinemaCard))
-        assertTrue(cards.contains(HomeCard.RestoreCard))
+        assertFalse(cards.contains(HomeCard.RestoreCard))
         assertTrue(cards.contains(HomeCard.GamesMenu))
         assertFalse(cards.any { it is HomeCard.DueWords })
         assertFalse(cards.any { it is HomeCard.DailyGoal })
@@ -84,7 +85,7 @@ class HomeFeedBuilderTest {
     fun wordsExist_duePositive_hour10_streak2_hasDueAndGoalNoRisk() {
         val cards = build(inputs(deckWordCount = 5, dueCount = 3, currentHourLocal = 10, streak = 2, reviewedToday = 1))
         assertTrue(cards.contains(HomeCard.DueWords(3, 2)))
-        assertTrue(cards.any { it is HomeCard.DailyGoal })
+        assertTrue(cards.contains(HomeCard.DailyGoal(1, 4)))
         assertFalse(cards.any { it is HomeCard.StreakAtRisk })
     }
 
@@ -124,10 +125,51 @@ class HomeFeedBuilderTest {
     }
 
     @Test
+    fun dueZero_withNewTodayAndNextDue_passesBothIntoAllCaughtUp() {
+        val nextDue = 1_800_000_000_000L
+        val cards = build(
+            inputs(
+                deckWordCount = 5,
+                dueCount = 0,
+                newToday = 2,
+                nextDueAtMs = nextDue,
+            ),
+        )
+        assertTrue(cards.contains(HomeCard.AllCaughtUp(nextDueAtMs = nextDue, newToday = 2)))
+    }
+
+    @Test
     fun dueZero_reviewedFive_hasAllCaughtUpAndDailyGoal() {
         val cards = build(inputs(deckWordCount = 5, dueCount = 0, reviewedToday = 5))
         assertTrue(cards.any { it is HomeCard.AllCaughtUp })
-        assertTrue(cards.contains(HomeCard.DailyGoal(5, 10)))
+        assertTrue(cards.contains(HomeCard.DailyGoal(5, 5)))
+    }
+
+    @Test
+    fun effectiveDailyGoal_capsAtRemainingWork() {
+        assertEquals(4, effectiveDailyGoal(dailyGoal = 10, reviewedToday = 1, dueNow = 3))
+    }
+
+    @Test
+    fun effectiveDailyGoal_keepsDailyGoalWhenWorkIsHigher() {
+        assertEquals(10, effectiveDailyGoal(dailyGoal = 10, reviewedToday = 8, dueNow = 5))
+    }
+
+    @Test
+    fun effectiveDailyGoal_isNeverZero() {
+        assertEquals(1, effectiveDailyGoal(dailyGoal = 10, reviewedToday = 0, dueNow = 0))
+    }
+
+    @Test
+    fun dailyGoal_duePositive_reviewedZero_usesDueCountAsGoal() {
+        val cards = build(inputs(deckWordCount = 5, dueCount = 3, reviewedToday = 0))
+        assertTrue(cards.contains(HomeCard.DailyGoal(0, 3)))
+    }
+
+    @Test
+    fun dailyGoal_reviewedAboveDailyGoal_keepsDailyGoal() {
+        val cards = build(inputs(deckWordCount = 5, dueCount = 0, reviewedToday = 12, goal = 10))
+        assertTrue(cards.contains(HomeCard.DailyGoal(12, 10)))
     }
 
     @Test
@@ -142,15 +184,15 @@ class HomeFeedBuilderTest {
     }
 
     @Test
-    fun backupNudge_presentAtDeck30_neverBackedUp() {
-        assertTrue(build(inputs(deckWordCount = 30, lastBackupAtMs = null)).any { it is HomeCard.BackupNudge })
+    fun backupNudge_hiddenAtDeck30_neverBackedUp() {
+        assertFalse(build(inputs(deckWordCount = 30, lastBackupAtMs = null)).any { it is HomeCard.BackupNudge })
     }
 
     @Test
-    fun backupNudge_presentAtDeck30_lastBackup20DaysAgo() {
+    fun backupNudge_hiddenAtDeck30_lastBackup20DaysAgo() {
         val now = 100L * 24L * 60L * 60L * 1000L
         val last = now - 20L * 24L * 60L * 60L * 1000L
-        assertTrue(build(inputs(deckWordCount = 30, lastBackupAtMs = last, nowMs = now)).any { it is HomeCard.BackupNudge })
+        assertFalse(build(inputs(deckWordCount = 30, lastBackupAtMs = last, nowMs = now)).any { it is HomeCard.BackupNudge })
     }
 
     @Test

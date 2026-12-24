@@ -33,6 +33,7 @@ interface ReviewRepository {
     fun observeDueCount(nowEpochMs: Long): Flow<Int>
     fun observeDueCardIds(nowEpochMs: Long): Flow<Set<Long>>
     suspend fun dueCards(nowEpochMs: Long, limit: Int = 50): List<ReviewCard>
+    suspend fun cardForReview(cardId: Long): ReviewCard?
     suspend fun grade(cardId: Long, grade: ReviewGrade, nowEpochMs: Long): ReviewState?
     suspend fun ensureScheduled(cardId: Long, nowEpochMs: Long): ReviewState
     suspend fun history(cardId: Long, limit: Int = 20): List<ReviewLog>
