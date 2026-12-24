@@ -110,6 +110,7 @@ fun TodayScreen(
                     start = ReelTheme.spacing.l,
                     top = ReelTheme.spacing.m,
                     end = ReelTheme.spacing.l,
+                    bottom = ReelTheme.spacing.screenBottom,
                 ),
                 verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
             ) {
