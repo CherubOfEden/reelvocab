@@ -11,12 +11,12 @@ import org.junit.Test
 class LibraryGroupingTest {
     private val zone = ZoneId.of("UTC")
 
-    private fun item(id: String, date: LocalDate): VaultItem = VaultItem(
+    private fun item(id: String, date: LocalDate, hour: Int = 12): VaultItem = VaultItem(
         id = id,
         uri = "file:///tmp/$id.mp4",
         title = id,
         kind = VaultKind.Video,
-        createdAtEpochMs = ZonedDateTime.of(date.atTime(12, 0), zone).toInstant().toEpochMilli(),
+        createdAtEpochMs = ZonedDateTime.of(date.atTime(hour, 0), zone).toInstant().toEpochMilli(),
     )
 
     @Test
@@ -50,8 +50,8 @@ class LibraryGroupingTest {
             .toEpochMilli()
         val result = groupVaultItems(
             items = listOf(
-                item("older", LocalDate.of(2026, 12, 24)),
-                item("newer", LocalDate.of(2026, 12, 25)),
+                item("older", LocalDate.of(2026, 12, 25), hour = 8),
+                item("newer", LocalDate.of(2026, 12, 25), hour = 18),
             ),
             nowMs = now,
             zoneId = zone,
