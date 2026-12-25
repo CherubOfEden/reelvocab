@@ -45,7 +45,13 @@ fun ListRow(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = rowMinHeight)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(
+                if (onClick != null) {
+                    Modifier.reelPress().clickable(onClick = onClick)
+                } else {
+                    Modifier
+                },
+            )
             .padding(horizontal = spacing.cardPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing.cardGap),

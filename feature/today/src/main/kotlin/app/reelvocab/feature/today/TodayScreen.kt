@@ -21,6 +21,7 @@ import app.reelvocab.core.designsystem.component.DictionaryDetailSheet
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.feature.today.home.CinemaCard
 import app.reelvocab.feature.today.home.CinemaCardUi
+import app.reelvocab.feature.today.home.DailyGoalCard
 import app.reelvocab.feature.today.home.DueNowCard
 import app.reelvocab.feature.today.home.HomeHeader
 import app.reelvocab.feature.today.home.OfflineChipCard
@@ -50,6 +51,9 @@ data class TodayUiState(
     val cinemaCard: CinemaCardUi? = null,
     val cinemaCyclesAvailable: Boolean = true,
     val dateLabel: String = "",
+    val goal: Int = 10,
+    val goalCelebrationToken: Int = 0,
+    val goalCelebrationVisible: Boolean = false,
     val wordDetail: DictionaryDetailModel? = null,
     val wordDetailLoading: Boolean = false,
     val wordDetailMissingWord: String? = null,
@@ -130,6 +134,22 @@ fun TodayScreen(
                                 viewModel.openWordDetail(row.word, row.fullMeaning)
                             },
                         )
+                    }
+                }
+                if (state.cardCount > 0) {
+                    state.stats?.let { stats ->
+                        item(key = "daily-goal") {
+                            DailyGoalCard(
+                                reviewedToday = stats.reviewedToday,
+                                goal = state.goal,
+                                celebrationToken = if (state.goalCelebrationVisible) {
+                                    state.goalCelebrationToken
+                                } else {
+                                    0
+                                },
+                                onCelebrationFinished = viewModel::clearGoalCelebration,
+                            )
+                        }
                     }
                 }
                 if (state.recentRows.isNotEmpty()) {

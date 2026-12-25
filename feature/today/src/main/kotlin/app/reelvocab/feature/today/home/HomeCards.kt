@@ -36,9 +36,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.reelvocab.core.designsystem.component.GoalRing
 import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.component.ReelButtonStyle
 import app.reelvocab.core.designsystem.component.ReelSpeakButton
+import app.reelvocab.core.designsystem.component.reelPress
+import app.reelvocab.core.designsystem.component.rememberCountUpValue
 import app.reelvocab.core.designsystem.component.SectionHeader
 import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
@@ -124,6 +127,7 @@ fun RestoreCard(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = ReelTheme.spacing.minTouchTarget)
+            .reelPress()
             .clip(shape)
             .background(colors.surface)
             .border(ReelTheme.spacing.hairline, colors.strokeSubtle, shape)
@@ -184,6 +188,7 @@ fun DueNowCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = ReelTheme.colors
+    val shownDueCount = rememberCountUpValue(dueCount)
     val shape = RoundedCornerShape(ReelTheme.radius.card)
     Column(
         modifier = modifier
@@ -200,7 +205,7 @@ fun DueNowCard(
                 )
                 Spacer(Modifier.height(ReelTheme.spacing.xxs))
                 Text(
-                    text = pluralStringResource(R.plurals.today_words_ready, dueCount, dueCount),
+                    text = pluralStringResource(R.plurals.today_words_ready, dueCount, shownDueCount),
                     style = ReelTheme.type.bodyM,
                     color = colors.textSecondary,
                 )
@@ -328,6 +333,7 @@ private fun PreviewWordRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .reelPress()
             .clickable(onClick = onClick)
             .height(IntrinsicSize.Min)
             .padding(vertical = ReelTheme.spacing.s),
@@ -378,51 +384,48 @@ fun DailyGoalCard(
     reviewedToday: Int,
     goal: Int,
     modifier: Modifier = Modifier,
+    celebrationToken: Int = 0,
+    onCelebrationFinished: () -> Unit = {},
 ) {
     val colors = ReelTheme.colors
     val effectiveGoal = goal.coerceAtLeast(1)
     val reached = reviewedToday >= effectiveGoal
+    val shownReviewed = rememberCountUpValue(reviewedToday)
+    val shownGoal = rememberCountUpValue(effectiveGoal)
     HomeCard(modifier = modifier) {
-        if (reached) {
-            Text(
-                text = stringResource(R.string.today_goal_reached),
-                style = ReelTheme.type.sectionTitle,
-                color = colors.gold,
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.l),
+        ) {
+            GoalRing(
+                reviewedToday = reviewedToday,
+                goal = effectiveGoal,
+                diameter = 72.dp,
+                celebrationToken = celebrationToken,
+                onCelebrationFinished = onCelebrationFinished,
             )
-        } else {
-            Text(
-                text = stringResource(
-                    R.string.today_goal_progress,
-                    reviewedToday,
-                    effectiveGoal,
-                ),
-                style = ReelTheme.type.sectionTitle,
-                color = colors.textPrimary,
-            )
-            Spacer(Modifier.height(ReelTheme.spacing.s))
-            val shape = RoundedCornerShape(ReelTheme.radius.chip)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(ReelTheme.spacing.xs)
-                    .clip(shape)
-                    .background(colors.strokeSubtle),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(
-                            (reviewedToday.toFloat() / effectiveGoal).coerceIn(0f, 1f),
-                        )
-                        .height(ReelTheme.spacing.xs)
-                        .clip(shape)
-                        .background(colors.gold),
+            Column(modifier = Modifier.weight(1f)) {
+                if (reached) {
+                    Text(
+                        text = stringResource(R.string.today_goal_reached),
+                        style = ReelTheme.type.sectionTitle,
+                        color = colors.gold,
+                    )
+                }
+                Text(
+                    text = stringResource(
+                        R.string.today_goal_progress,
+                        shownReviewed,
+                        shownGoal,
+                    ),
+                    style = if (reached) ReelTheme.type.bodyM else ReelTheme.type.sectionTitle,
+                    color = if (reached) colors.textSecondary else colors.textPrimary,
                 )
             }
         }
     }
 }
-
-
 
 @Composable
 fun WordOfTheDayCard(
@@ -437,6 +440,7 @@ fun WordOfTheDayCard(
     example: String? = null,
 ) {
     val colors = ReelTheme.colors
+    val haptics = ReelTheme.haptics
     HomeCard(modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -489,7 +493,10 @@ fun WordOfTheDayCard(
         ) {
             ReelButton(
                 text = if (isSaved) "Saved" else "Save to deck",
-                onClick = onSave,
+                onClick = {
+                    if (!isSaved) haptics.confirm()
+                    onSave()
+                },
                 style = if (isSaved) ReelButtonStyle.Ghost else ReelButtonStyle.Secondary,
                 modifier = Modifier.weight(1f),
             )
@@ -628,6 +635,7 @@ fun RecentCapturesCard(
             .clip(shape)
             .background(colors.surface)
             .border(ReelTheme.spacing.hairline, colors.strokeSubtle, shape)
+            .reelPress()
             .clickable(onClick = onClick)
             .padding(ReelTheme.spacing.l),
         verticalAlignment = Alignment.CenterVertically,

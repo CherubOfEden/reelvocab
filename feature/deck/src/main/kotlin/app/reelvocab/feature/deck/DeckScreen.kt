@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -26,10 +27,10 @@ import app.reelvocab.core.designsystem.component.ConfirmDestructive
 import app.reelvocab.core.designsystem.component.DictionaryDetailLabels
 import app.reelvocab.core.designsystem.component.DictionaryDetailSheet
 import app.reelvocab.core.designsystem.component.EmptyState
-import app.reelvocab.core.designsystem.component.LoadingState
 import app.reelvocab.core.designsystem.component.ReelChip
 import app.reelvocab.core.designsystem.component.ReelScreenHeader
 import app.reelvocab.core.designsystem.component.ReelSearchField
+import app.reelvocab.core.designsystem.component.SkeletonList
 import app.reelvocab.core.designsystem.component.TagEditorLabels
 import app.reelvocab.core.designsystem.component.TagEditorSheet
 import app.reelvocab.core.designsystem.component.WordCard
@@ -137,7 +138,7 @@ fun DeckScreen(
 
             when {
                 state.loading -> item(key = "loading") {
-                    LoadingState()
+                    SkeletonList(rows = 3, rowHeight = 96.dp)
                 }
 
                 state.cards.isEmpty() -> item(key = "empty") {

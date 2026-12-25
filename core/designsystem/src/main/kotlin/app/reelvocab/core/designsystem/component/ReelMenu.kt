@@ -84,6 +84,7 @@ fun ReelMenuItem(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = ReelTheme.spacing.minTouchTarget)
+            .reelPress(enabled = enabled)
             .clickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,

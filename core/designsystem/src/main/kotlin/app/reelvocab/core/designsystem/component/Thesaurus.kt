@@ -74,7 +74,9 @@ private fun ThesaurusTag(
         modifier = Modifier
             .clip(RoundedCornerShape(ReelTheme.radius.chip))
             .background(tint.copy(alpha = 0.12f))
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(
+                if (onClick != null) Modifier.reelPress().clickable(onClick = onClick) else Modifier,
+            )
             .padding(
                 horizontal = ReelTheme.spacing.s,
                 vertical = ReelTheme.spacing.xxs,

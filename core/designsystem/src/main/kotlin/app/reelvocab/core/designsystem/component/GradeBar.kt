@@ -84,12 +84,21 @@ private fun GradeSegment(
     onGrade: (GradeTone) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val haptics = ReelTheme.haptics
     Box(
         modifier = modifier
             .height(ReelTheme.spacing.controlHeight)
+            .reelPress(enabled = enabled)
             .clip(RoundedCornerShape(ReelTheme.radius.input))
             .background(if (enabled) color else color.copy(alpha = 0.4f))
-            .clickable(enabled = enabled) { onGrade(tone) },
+            .clickable(enabled = enabled) {
+                when (tone) {
+                    GradeTone.Good, GradeTone.Easy -> haptics.success()
+                    GradeTone.Again -> haptics.error()
+                    GradeTone.Hard -> haptics.tick()
+                }
+                onGrade(tone)
+            },
         contentAlignment = Alignment.Center,
     ) {
         Text(

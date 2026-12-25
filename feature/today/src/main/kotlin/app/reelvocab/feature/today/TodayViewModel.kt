@@ -14,6 +14,8 @@ import app.reelvocab.core.data.home.HomeDayMemory
 import app.reelvocab.core.data.home.HomeFeedBuilder
 import app.reelvocab.core.data.home.HomeFeedInputs
 import app.reelvocab.core.data.home.HomeMemoryStore
+import app.reelvocab.core.data.home.effectiveDailyGoal
+import app.reelvocab.core.data.home.shouldCelebrateGoal
 import app.reelvocab.core.data.home.ReminderPromptState
 import app.reelvocab.core.data.home.ReminderPromptStore
 import app.reelvocab.core.data.home.WordOfTheDaySelector
@@ -143,6 +145,16 @@ class TodayViewModel @Inject constructor(
                 val nowMs = clock.millis()
                 val studyDay = currentStudyDay(nowMs)
                 val memory = homeMemoryStore.read(studyDay)
+                val goal = effectiveDailyGoal(DAILY_GOAL, stats.reviewedToday, stats.dueCount)
+                val celebrateGoal = shouldCelebrateGoal(
+                    reviewedToday = stats.reviewedToday,
+                    goal = goal,
+                    studyDay = studyDay,
+                    celebratedForStudyDay = memory.goalCelebratedFor,
+                )
+                if (celebrateGoal) {
+                    homeMemoryStore.markGoalCelebrated(studyDay)
+                }
                 val wordOfDay = computeWordOfTheDay(deckWordIds, studyDay, memory.wordOfDayId, nowMs)
                 val existingCinema = _state.value.cinemaCard
                     .takeIf { cinemaState?.studyDay == studyDay }
@@ -180,6 +192,13 @@ class TodayViewModel @Inject constructor(
                         cinemaCyclesAvailable = CinemaCycle.canShowAnother(cinemaCycleUsed),
                         dateLabel = formatDateLabel(nowMs),
                         stats = stats,
+                        goal = goal,
+                        goalCelebrationToken = if (celebrateGoal) {
+                            it.goalCelebrationToken + 1
+                        } else {
+                            it.goalCelebrationToken
+                        },
+                        goalCelebrationVisible = celebrateGoal || it.goalCelebrationVisible,
                         loading = false,
                     )
                 }
@@ -197,6 +216,10 @@ class TodayViewModel @Inject constructor(
 
     fun dismissReminderPrompt() {
         viewModelScope.launch { reminderPromptStore.dismiss(clock.millis()) }
+    }
+
+    fun clearGoalCelebration() {
+        _state.update { it.copy(goalCelebrationVisible = false) }
     }
 
     fun saveWordOfDay() {
@@ -472,7 +495,7 @@ class TodayViewModel @Inject constructor(
         hasCinemaContent = cinema != null,
         nextDueAtMs = stats.nextDueAtMs,
         announcementText = feedRepository.readCachedFeed()?.announcement?.text?.takeIf { it.isNotBlank() },
-        goal = 10,
+        goal = DAILY_GOAL,
         nowMs = nowMs,
     )
 
@@ -485,6 +508,7 @@ class TodayViewModel @Inject constructor(
 
     private companion object {
         const val DUE_REFRESH_MS = 30_000L
+        const val DAILY_GOAL = 10
     }
 }
 

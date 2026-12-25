@@ -82,6 +82,7 @@
     <string name="review_play">Play pronunciation</string>
     <string name="review_tag">Tag</string>
     <string name="review_more">More</string>
+    <string name="review_tap_to_reveal">Tap to reveal</string>
     <string name="review_synonyms">Same as</string>
     <string name="review_antonyms">Opposite</string>
     <string name="review_vulgar">vulgar</string>

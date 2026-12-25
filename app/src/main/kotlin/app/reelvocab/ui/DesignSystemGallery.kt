@@ -2,6 +2,16 @@ package app.reelvocab.ui
 
 import app.reelvocab.core.designsystem.icon.ReelIcons
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +35,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -39,6 +50,9 @@ import app.reelvocab.R
 import app.reelvocab.core.designsystem.component.AudioBarState
 import app.reelvocab.core.designsystem.component.AudioPlayerBar
 import app.reelvocab.core.designsystem.component.ConfirmDestructive
+import app.reelvocab.core.designsystem.component.CountUpText
+import app.reelvocab.core.designsystem.component.FlipCard
+import app.reelvocab.core.designsystem.component.GoalRing
 import app.reelvocab.core.designsystem.component.EmptyState
 import app.reelvocab.core.designsystem.component.ErrorState
 import app.reelvocab.core.designsystem.component.GradeBar
@@ -58,6 +72,8 @@ import app.reelvocab.core.designsystem.component.ReviewProgressDots
 import app.reelvocab.core.designsystem.component.SectionHeader
 import app.reelvocab.core.designsystem.component.SettingsGroup
 import app.reelvocab.core.designsystem.component.SettingsGroupItem
+import app.reelvocab.core.designsystem.component.Skeleton
+import app.reelvocab.core.designsystem.component.SkeletonList
 import app.reelvocab.core.designsystem.component.StatTile
 import app.reelvocab.core.designsystem.component.StreakRing
 import app.reelvocab.core.designsystem.component.WaveformMini
@@ -90,6 +106,12 @@ fun DesignSystemGallery(
     var sheet by remember { mutableStateOf(GallerySheet.None) }
     var selectedChip by remember { mutableStateOf(0) }
     var switchOn by remember { mutableStateOf(true) }
+    var motionTab by remember { mutableIntStateOf(0) }
+    var screenPushed by remember { mutableStateOf(false) }
+    var countValue by remember { mutableIntStateOf(12) }
+    var showSkeleton by remember { mutableStateOf(true) }
+    var flipDemo by remember { mutableStateOf(false) }
+    var goalFireToken by remember { mutableIntStateOf(0) }
 
     Column(
         modifier = modifier
@@ -392,7 +414,6 @@ fun DesignSystemGallery(
                         labels = gradeLabels,
                         onGrade = { tone ->
                             lastGrade = tone
-                            haptics.save()
                         },
                     )
                     val grade = lastGrade
@@ -480,6 +501,191 @@ fun DesignSystemGallery(
                         onPlayPause = {},
                         onKeep = null,
                     )
+                }
+            }
+
+            GallerySection(title = stringResource(R.string.gallery_section_motion)) {
+                val motion = ReelTheme.motion
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
+                    ReelButton(
+                        text = stringResource(R.string.gallery_motion_press),
+                        onClick = { haptics.tick() },
+                        style = ReelButtonStyle.Secondary,
+                    )
+                    ReelButton(
+                        text = stringResource(R.string.gallery_motion_tab),
+                        onClick = { motionTab = if (motionTab == 0) 1 else 0 },
+                        style = ReelButtonStyle.Secondary,
+                    )
+                    AnimatedContent(
+                        targetState = motionTab,
+                        transitionSpec = {
+                            if (motion.tabMs == 0) {
+                                EnterTransition.None togetherWith ExitTransition.None
+                            } else {
+                                (
+                                    fadeIn(tween(motion.tabMs, easing = motion.standardEasing)) +
+                                        slideInVertically(
+                                            animationSpec = tween(
+                                                motion.tabMs,
+                                                easing = motion.standardEasing,
+                                            ),
+                                            initialOffsetY = { it },
+                                        )
+                                    ).togetherWith(
+                                    fadeOut(tween(motion.tabMs, easing = motion.standardEasing)) +
+                                        slideOutVertically(
+                                            animationSpec = tween(
+                                                motion.tabMs,
+                                                easing = motion.standardEasing,
+                                            ),
+                                            targetOffsetY = { -it },
+                                        ),
+                                )
+                            }
+                        },
+                        label = "galleryTabTransition",
+                    ) { tab ->
+                        Text(
+                            text = stringResource(
+                                if (tab == 0) {
+                                    R.string.gallery_motion_tab_a
+                                } else {
+                                    R.string.gallery_motion_tab_b
+                                },
+                            ),
+                            style = ReelTheme.type.bodyL,
+                            color = colors.textPrimary,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.s),
+                    ) {
+                        ReelButton(
+                            text = stringResource(R.string.gallery_motion_push),
+                            onClick = { screenPushed = true },
+                            style = ReelButtonStyle.Secondary,
+                            fillWidth = false,
+                            modifier = Modifier.weight(1f),
+                        )
+                        ReelButton(
+                            text = stringResource(R.string.gallery_motion_pop),
+                            onClick = { screenPushed = false },
+                            style = ReelButtonStyle.Secondary,
+                            fillWidth = false,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    AnimatedContent(
+                        targetState = screenPushed,
+                        transitionSpec = {
+                            if (motion.pushEnterMs == 0) {
+                                EnterTransition.None togetherWith ExitTransition.None
+                            } else {
+                                (
+                                    fadeIn(
+                                        tween(
+                                            motion.pushEnterMs,
+                                            easing = motion.standardEasing,
+                                        ),
+                                    ) + scaleIn(
+                                        animationSpec = tween(
+                                            motion.pushEnterMs,
+                                            easing = motion.standardEasing,
+                                        ),
+                                        initialScale = motion.pushScaleFrom,
+                                    )
+                                    ).togetherWith(
+                                    fadeOut(
+                                        tween(
+                                            motion.pushExitMs,
+                                            easing = motion.standardEasing,
+                                        ),
+                                    ),
+                                )
+                            }
+                        },
+                        label = "galleryPushPop",
+                    ) { pushed ->
+                        Text(
+                            text = stringResource(
+                                if (pushed) {
+                                    R.string.gallery_motion_screen_b
+                                } else {
+                                    R.string.gallery_motion_screen_a
+                                },
+                            ),
+                            style = ReelTheme.type.bodyL,
+                            color = colors.textPrimary,
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(spacing.m),
+                    ) {
+                        CountUpText(
+                            value = countValue,
+                            style = ReelTheme.type.sectionTitle,
+                            color = colors.textPrimary,
+                        )
+                        ReelButton(
+                            text = stringResource(R.string.gallery_motion_count),
+                            onClick = { countValue = if (countValue == 12) 48 else 12 },
+                            style = ReelButtonStyle.Secondary,
+                            fillWidth = false,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    ReelButton(
+                        text = stringResource(R.string.gallery_motion_skeleton),
+                        onClick = { showSkeleton = !showSkeleton },
+                        style = ReelButtonStyle.Secondary,
+                    )
+                    if (showSkeleton) {
+                        SkeletonList(rows = 2, rowHeight = 56.dp)
+                    } else {
+                        Skeleton(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(40.dp),
+                        )
+                    }
+                    ReelButton(
+                        text = stringResource(R.string.gallery_motion_flip),
+                        onClick = { flipDemo = !flipDemo },
+                        style = ReelButtonStyle.Secondary,
+                    )
+                    FlipCard(
+                        flipped = flipDemo,
+                        front = {
+                            MotionDemoFace(
+                                text = stringResource(R.string.gallery_motion_front),
+                            )
+                        },
+                        back = {
+                            MotionDemoFace(
+                                text = stringResource(R.string.gallery_motion_back),
+                            )
+                        },
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(spacing.l),
+                    ) {
+                        GoalRing(
+                            reviewedToday = 10,
+                            goal = 10,
+                            celebrationToken = goalFireToken,
+                        )
+                        ReelButton(
+                            text = stringResource(R.string.gallery_motion_goal),
+                            onClick = { goalFireToken += 1 },
+                            style = ReelButtonStyle.Secondary,
+                            fillWidth = false,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
 
@@ -596,6 +802,26 @@ fun DesignSystemGallery(
             dismissLabel = stringResource(R.string.gallery_confirm_no),
             onConfirm = { sheet = GallerySheet.None },
             onDismiss = { sheet = GallerySheet.None },
+        )
+    }
+}
+
+@Composable
+private fun MotionDemoFace(text: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(72.dp)
+            .reelSurface(
+                level = 1,
+                shape = RoundedCornerShape(ReelTheme.radius.card),
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = ReelTheme.type.titleM,
+            color = ReelTheme.colors.textPrimary,
         )
     }
 }

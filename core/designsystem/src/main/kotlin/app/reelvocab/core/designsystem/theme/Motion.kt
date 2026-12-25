@@ -10,6 +10,8 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 @Immutable
 class ReelMotion(
@@ -21,6 +23,19 @@ class ReelMotion(
     val captureScaleFrom: Float,
     val pulseMs: Int,
     val standardEasing: Easing,
+    val tabMs: Int = 180,
+    val tabSlide: Dp = 8.dp,
+    val pushExitMs: Int = 90,
+    val pushEnterMs: Int = 210,
+    val pushScaleFrom: Float = 0.96f,
+    val countUpMs: Int = 400,
+    val countUpEasing: Easing = CubicBezierEasing(0f, 0f, 0.2f, 1f),
+    val flipMs: Int = 320,
+    val celebrationMs: Int = 700,
+    val skeletonMs: Int = 1200,
+    val pressScale: Float = 0.97f,
+    val pressStiffness: Float = 900f,
+    val pressDampingRatio: Float = 0.72f,
 ) {
     val fastSpec: FiniteAnimationSpec<Float>
         get() = tween(durationMillis = fastMs, easing = standardEasing)
@@ -37,6 +52,12 @@ class ReelMotion(
             stiffness = sheetStiffness,
         )
 
+    val pressSpec: FiniteAnimationSpec<Float>
+        get() = spring(
+            dampingRatio = pressDampingRatio,
+            stiffness = pressStiffness,
+        )
+
     companion object {
         val Standard = ReelMotion(
             fastMs = 150,
@@ -47,6 +68,19 @@ class ReelMotion(
             captureScaleFrom = 0.96f,
             pulseMs = 200,
             standardEasing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f),
+            tabMs = 180,
+            tabSlide = 8.dp,
+            pushExitMs = 90,
+            pushEnterMs = 210,
+            pushScaleFrom = 0.96f,
+            countUpMs = 400,
+            countUpEasing = CubicBezierEasing(0f, 0f, 0.2f, 1f),
+            flipMs = 320,
+            celebrationMs = 700,
+            skeletonMs = 1200,
+            pressScale = 0.97f,
+            pressStiffness = 900f,
+            pressDampingRatio = 0.72f,
         )
 
         val Reduced = ReelMotion(
@@ -58,25 +92,63 @@ class ReelMotion(
             captureScaleFrom = 1f,
             pulseMs = 0,
             standardEasing = LinearEasing,
+            tabMs = 0,
+            tabSlide = 0.dp,
+            pushExitMs = 0,
+            pushEnterMs = 0,
+            pushScaleFrom = 1f,
+            countUpMs = 0,
+            countUpEasing = LinearEasing,
+            flipMs = 0,
+            celebrationMs = 0,
+            skeletonMs = 0,
+            pressScale = 1f,
+            pressStiffness = 900f,
+            pressDampingRatio = 1f,
         )
     }
 }
 
-class ReelHaptics internal constructor(private val view: View?) {
+class ReelHaptics internal constructor(
+    private val view: View?,
+    private val enabled: Boolean = view != null,
+) {
     fun tick() {
-        view?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        perform(HapticFeedbackConstants.KEYBOARD_TAP)
     }
 
-    fun save() {
-        view?.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+    fun confirm() {
+        perform(HapticFeedbackConstants.CONTEXT_CLICK)
     }
+
+    fun save() = confirm()
 
     fun success() {
-        view?.performHapticFeedback(confirmOrLongPress())
+        perform(confirmOrLongPress())
     }
 
     fun error() {
-        view?.performHapticFeedback(rejectOrLongPress())
+        perform(rejectOrLongPress())
+    }
+
+    fun doubleTap() {
+        if (!enabled) return
+        val target = view ?: return
+        target.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        target.postDelayed(
+            { target.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) },
+            DOUBLE_TAP_DELAY_MS,
+        )
+    }
+
+    fun goalReached() {
+        success()
+        doubleTap()
+    }
+
+    private fun perform(constant: Int) {
+        if (!enabled) return
+        view?.performHapticFeedback(constant)
     }
 
     private fun confirmOrLongPress(): Int =
@@ -92,4 +164,8 @@ class ReelHaptics internal constructor(private val view: View?) {
         } else {
             HapticFeedbackConstants.LONG_PRESS
         }
+
+    private companion object {
+        const val DOUBLE_TAP_DELAY_MS = 90L
+    }
 }

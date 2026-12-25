@@ -23,11 +23,12 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.reelvocab.core.designsystem.component.DictionaryDetailLabels
 import app.reelvocab.core.designsystem.component.DictionaryDetailSheet
-import app.reelvocab.core.designsystem.component.LoadingState
 import app.reelvocab.core.designsystem.component.ReelRule
 import app.reelvocab.core.designsystem.component.ReelScreenHeader
 import app.reelvocab.core.designsystem.component.ReelSearchField
 import app.reelvocab.core.designsystem.component.ReelSpeakButton
+import app.reelvocab.core.designsystem.component.SkeletonList
+import app.reelvocab.core.designsystem.component.reelPress
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.domain.model.DictionaryEntry
 import kotlinx.serialization.Serializable
@@ -83,7 +84,7 @@ fun DictionaryScreen(
 
         when {
             state.searching -> item(key = "searching") {
-                LoadingState(message = stringResource(R.string.dictionary_searching))
+                SkeletonList(rows = 3, rowHeight = 92.dp)
             }
 
             state.aiError -> item(key = "ai-error") {
@@ -177,7 +178,7 @@ private fun DictionaryResult(
     onClick: () -> Unit,
 ) {
     val colors = ReelTheme.colors
-    Column(modifier = Modifier.clickable(onClick = onClick)) {
+    Column(modifier = Modifier.reelPress().clickable(onClick = onClick)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -248,7 +249,7 @@ private fun WordOfTheDayCard(
     onClick: () -> Unit,
 ) {
     val colors = ReelTheme.colors
-    Column(modifier = Modifier.clickable(onClick = onClick)) {
+    Column(modifier = Modifier.reelPress().clickable(onClick = onClick)) {
         ReelRule()
         Spacer(Modifier.height(ReelTheme.spacing.xl))
         Text(

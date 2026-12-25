@@ -50,10 +50,11 @@ fun ReelButton(
 ) {
     val colors = ReelTheme.colors
     val shape = RoundedCornerShape(ReelTheme.radius.button)
+    val active = enabled && !loading
     val size = modifier
         .heightIn(min = ReelTheme.spacing.minTouchTarget)
         .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
-    val active = enabled && !loading
+        .reelPress(enabled = active)
     val contentPadding = PaddingValues(horizontal = ReelTheme.spacing.xl)
     val flatElevation = ButtonDefaults.buttonElevation(
         defaultElevation = 0.dp,
@@ -160,6 +161,7 @@ fun ReelChip(
     leadingIconSize: Dp = 16.dp,
 ) {
     val colors = ReelTheme.colors
+    val haptics = ReelTheme.haptics
     val painter = leadingPainter
     val vector = leadingIcon
     val leading: (@Composable () -> Unit)? = when {
@@ -200,9 +202,12 @@ fun ReelChip(
         else -> colors.strokeSubtle
     }
     Surface(
-        onClick = onClick,
+        onClick = {
+            haptics.tick()
+            onClick()
+        },
         enabled = enabled,
-        modifier = modifier.heightIn(min = 32.dp),
+        modifier = modifier.heightIn(min = 32.dp).reelPress(enabled = enabled),
         shape = RoundedCornerShape(ReelTheme.radius.chip),
         color = container,
         contentColor = labelColor,

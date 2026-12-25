@@ -23,6 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.reelvocab.core.designsystem.component.rememberCountUpValue
 import app.reelvocab.core.designsystem.guide.GuideTargetId
 import app.reelvocab.core.designsystem.guide.GuideTargetShape
 import app.reelvocab.core.designsystem.guide.guideTarget
@@ -44,18 +45,20 @@ fun HomeHeader(
     modifier: Modifier = Modifier,
 ) {
     val colors = ReelTheme.colors
+    val shownDeckCount = rememberCountUpValue(deckWordCount)
+    val shownStreak = rememberCountUpValue(streak)
     val statusText = if (deckWordCount == 0) {
         stringResource(R.string.today_status_welcome)
     } else {
         val words = pluralStringResource(
             R.plurals.today_words_in_deck,
             deckWordCount,
-            deckWordCount,
+            shownDeckCount,
         )
         val streakLabel = pluralStringResource(
             R.plurals.today_day_streak,
             streak,
-            streak,
+            shownStreak,
         )
         stringResource(R.string.today_status_line, words, streakLabel)
     }

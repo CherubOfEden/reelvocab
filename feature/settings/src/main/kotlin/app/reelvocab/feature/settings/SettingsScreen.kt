@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
@@ -45,11 +46,14 @@ import app.reelvocab.core.data.bubble.encodeMenuModes
 import app.reelvocab.core.data.bubble.groupCaptureModes
 import app.reelvocab.core.data.bubble.parseMenuModes
 import app.reelvocab.core.designsystem.component.CardSurface
+import app.reelvocab.core.designsystem.component.ListRow
 import app.reelvocab.core.designsystem.component.ReelScreenHeader
+import app.reelvocab.core.designsystem.component.ReelSwitch
 import app.reelvocab.core.designsystem.component.SectionHeader
 import app.reelvocab.core.designsystem.component.SettingsGroup
 import app.reelvocab.core.designsystem.component.SettingsGroupItem
 import app.reelvocab.core.designsystem.theme.ReelTheme
+import app.reelvocab.core.designsystem.theme.systemAnimationsDisabled
 import java.io.File
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -99,6 +103,10 @@ fun SettingsScreen(
     onOpenOverlaySettings: (() -> Unit)? = null,
     themeMode: ThemeMode = ThemeMode.System,
     onThemeModeChange: ((ThemeMode) -> Unit)? = null,
+    hapticsEnabled: Boolean = false,
+    onHapticsEnabledChange: ((Boolean) -> Unit)? = null,
+    reduceMotionEnabled: Boolean = false,
+    onReduceMotionChange: ((Boolean) -> Unit)? = null,
     reminderEnabled: Boolean = false,
     onOpenReminders: (() -> Unit)? = null,
     appVersion: String = "",
@@ -255,6 +263,53 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
             )
         }
 
+        item {
+            SettingsSectionHeader(text = stringResource(R.string.settings_section_feel))
+        }
+        item {
+            val systemReduce = systemAnimationsDisabled(context)
+            val reduceChecked = reduceMotionEnabled || systemReduce
+            CardSurface(contentPadding = PaddingValues(0.dp)) {
+                ListRow(
+                    title = stringResource(R.string.settings_feel_haptics),
+                    trailing = {
+                        ReelSwitch(
+                            checked = hapticsEnabled,
+                            onCheckedChange = { onHapticsEnabledChange?.invoke(it) },
+                            enabled = onHapticsEnabledChange != null,
+                        )
+                    },
+                    onClick = onHapticsEnabledChange?.let { change ->
+                        { change(!hapticsEnabled) }
+                    },
+                )
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = ReelTheme.spacing.cardPadding),
+                    thickness = ReelTheme.spacing.hairline,
+                    color = colors.divider,
+                )
+                ListRow(
+                    title = stringResource(R.string.settings_feel_reduce_motion),
+                    subtitle = if (systemReduce) {
+                        stringResource(R.string.settings_feel_reduce_motion_system)
+                    } else {
+                        null
+                    },
+                    trailing = {
+                        ReelSwitch(
+                            checked = reduceChecked,
+                            onCheckedChange = { onReduceMotionChange?.invoke(it) },
+                            enabled = onReduceMotionChange != null && !systemReduce,
+                        )
+                    },
+                    onClick = if (onReduceMotionChange != null && !systemReduce) {
+                        { onReduceMotionChange(!reduceMotionEnabled) }
+                    } else {
+                        null
+                    },
+                )
+            }
+        }
         item {
             SettingsSectionHeader(text = stringResource(R.string.settings_section_capture))
         }

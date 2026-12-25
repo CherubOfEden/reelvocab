@@ -26,6 +26,7 @@ import app.reelvocab.core.designsystem.component.LoadingState
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.designsystem.tts.ProvideReelSpeaker
 import app.reelvocab.data.AppearancePrefs
+import app.reelvocab.data.FeelPrefs
 import app.reelvocab.feature.settings.ThemeMode
 import app.reelvocab.navigation.MainScaffold
 import app.reelvocab.onboarding.OnboardingScreen
@@ -66,12 +67,18 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
         setContent {
             var themeMode by remember { mutableStateOf(AppearancePrefs.themeMode(this)) }
+            var hapticsEnabled by remember { mutableStateOf(FeelPrefs.hapticsEnabled(this)) }
+            var reduceMotion by remember { mutableStateOf(FeelPrefs.reduceMotion(this)) }
             val darkTheme = when (themeMode) {
                 ThemeMode.System -> isSystemInDarkTheme()
                 ThemeMode.Dark -> true
                 ThemeMode.Light -> false
             }
-            ReelTheme(darkTheme = darkTheme) {
+            ReelTheme(
+                darkTheme = darkTheme,
+                hapticsEnabled = hapticsEnabled,
+                reduceMotion = reduceMotion,
+            ) {
                 SideEffect {
                     WindowCompat.getInsetsController(window, window.decorView).apply {
                         isAppearanceLightStatusBars = !darkTheme
@@ -103,6 +110,16 @@ class MainActivity : ComponentActivity() {
                                 onThemeModeChange = { mode ->
                                     AppearancePrefs.setThemeMode(this, mode)
                                     themeMode = mode
+                                },
+                                hapticsEnabled = hapticsEnabled,
+                                onHapticsEnabledChange = { enabled ->
+                                    FeelPrefs.setHapticsEnabled(this, enabled)
+                                    hapticsEnabled = enabled
+                                },
+                                reduceMotionEnabled = reduceMotion,
+                                onReduceMotionChange = { enabled ->
+                                    FeelPrefs.setReduceMotion(this, enabled)
+                                    reduceMotion = enabled
                                 },
                                 openReviewRequest = pendingReview,
                                 onReviewRequestHandled = {

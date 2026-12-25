@@ -5,6 +5,7 @@ import app.reelvocab.core.designsystem.icon.ReelIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,14 +20,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.reelvocab.core.designsystem.component.CardSurface
 import app.reelvocab.core.designsystem.component.DictionaryDetailLabels
 import app.reelvocab.core.designsystem.component.DictionaryDetailSheet
 import app.reelvocab.core.designsystem.component.EmptyState
+import app.reelvocab.core.designsystem.component.FlipCard
 import app.reelvocab.core.designsystem.component.GradeBar
 import app.reelvocab.core.designsystem.component.GradeLabels
 import app.reelvocab.core.designsystem.component.GradeTone
@@ -210,6 +216,7 @@ private fun ReviewBody(
         tags = card.card.tags,
     )
 
+    var flipped by remember(card.card.id) { mutableStateOf(false) }
     Column(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.SpaceBetween,
@@ -226,12 +233,24 @@ private fun ReviewBody(
                 modifier = Modifier.padding(top = ReelTheme.spacing.s),
             )
             Spacer(Modifier.height(ReelTheme.spacing.s))
-            WordCard(
-                model = model,
-                labels = cardLabels,
-                onClick = onOpenDetail,
-                onTag = onOpenTags,
-                onMore = onOpenDetail,
+            FlipCard(
+                flipped = flipped,
+                front = {
+                    ReviewFrontCard(
+                        model = model,
+                        hint = stringResource(R.string.review_tap_to_reveal),
+                        onClick = { flipped = true },
+                    )
+                },
+                back = {
+                    WordCard(
+                        model = model,
+                        labels = cardLabels,
+                        onClick = { flipped = false },
+                        onTag = onOpenTags,
+                        onMore = onOpenDetail,
+                    )
+                },
             )
         }
         GradeBar(
@@ -250,6 +269,48 @@ private fun ReviewBody(
                 top = ReelTheme.spacing.m,
                 bottom = ReelTheme.spacing.xxl,
             ),
+        )
+    }
+}
+
+
+@Composable
+private fun ReviewFrontCard(
+    model: WordCardModel,
+    hint: String,
+    onClick: () -> Unit,
+) {
+    val colors = ReelTheme.colors
+    CardSurface(
+        onClick = onClick,
+        contentPadding = PaddingValues(ReelTheme.spacing.xl),
+    ) {
+        Text(
+            text = model.headword,
+            style = ReelTheme.type.displayM,
+            color = colors.textPrimary,
+        )
+        if (model.ipa != null) {
+            Text(
+                text = model.ipa,
+                style = ReelTheme.type.ipa,
+                color = colors.textSecondary,
+                modifier = Modifier.padding(top = ReelTheme.spacing.xxs),
+            )
+        }
+        if (model.partOfSpeech != null) {
+            Text(
+                text = model.partOfSpeech,
+                style = ReelTheme.type.label,
+                color = colors.secondary,
+                modifier = Modifier.padding(top = ReelTheme.spacing.xs),
+            )
+        }
+        Spacer(Modifier.height(ReelTheme.spacing.xxl))
+        Text(
+            text = hint,
+            style = ReelTheme.type.bodyM,
+            color = colors.textTertiary,
         )
     }
 }

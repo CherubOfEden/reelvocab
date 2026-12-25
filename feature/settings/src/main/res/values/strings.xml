@@ -11,6 +11,10 @@
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_close">Close</string>
+    <string name="settings_section_feel">Feel</string>
+    <string name="settings_feel_haptics">Haptics</string>
+    <string name="settings_feel_reduce_motion">Reduce motion</string>
+    <string name="settings_feel_reduce_motion_system">On because system animations are off</string>
     <string name="settings_section_capture">Capture</string>
     <string name="settings_floating_capture_label">Floating word pill</string>
     <string name="settings_floating_capture_value">Tap over any app</string>

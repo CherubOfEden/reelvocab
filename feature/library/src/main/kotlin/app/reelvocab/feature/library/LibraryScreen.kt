@@ -62,6 +62,8 @@ import app.reelvocab.core.designsystem.component.ReelInlineSearchField
 import app.reelvocab.core.designsystem.component.ReelMenu
 import app.reelvocab.core.designsystem.component.ReelMenuItem
 import app.reelvocab.core.designsystem.component.ReelScreenHeader
+import app.reelvocab.core.designsystem.component.SkeletonList
+import app.reelvocab.core.designsystem.component.reelPress
 import app.reelvocab.core.designsystem.component.ReelUnderlineTab
 import app.reelvocab.core.designsystem.component.ReelRule
 import app.reelvocab.core.designsystem.illustration.ReelIllustration
@@ -229,11 +231,7 @@ fun LibraryScreen(
                 ) {
                 if (state.loading) {
                     item {
-                        Text(
-                            text = stringResource(R.string.library_loading),
-                            style = ReelTheme.type.bodyM,
-                            color = colors.textSecondary,
-                        )
+                        SkeletonList(rows = 4, rowHeight = 88.dp)
                     }
                 } else if (visible.isEmpty()) {
                     item {
@@ -375,7 +373,7 @@ private fun VaultRow(
     onDelete: () -> Unit,
 ) {
     val colors = ReelTheme.colors
-    Column(modifier = Modifier.clickable(onClick = onPlay)) {
+    Column(modifier = Modifier.reelPress().clickable(onClick = onPlay)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

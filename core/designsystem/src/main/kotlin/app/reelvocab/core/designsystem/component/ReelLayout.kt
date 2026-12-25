@@ -93,7 +93,9 @@ fun ReelListRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+                .then(
+                    if (onClick != null) Modifier.reelPress().clickable(onClick = onClick) else Modifier,
+                )
                 .padding(vertical = ReelTheme.spacing.l),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
