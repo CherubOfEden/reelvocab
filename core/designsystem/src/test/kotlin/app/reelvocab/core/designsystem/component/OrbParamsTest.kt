@@ -101,7 +101,10 @@ class OrbParamsTest {
         assertTrue(peak.glowAlpha > 0.35f)
         assertTrue(peak.glowAlpha <= 0.401f)
         assertEquals(0.20f, end.glowAlpha, 0.001f)
-        assertEquals(idle, orbParams(OrbState.Success, 0f, 0.75f))
+        assertEquals(
+            orbParams(OrbState.Idle, 0f, 0.75f),
+            orbParams(OrbState.Success, 0f, 0.75f),
+        )
     }
 
     @Test
