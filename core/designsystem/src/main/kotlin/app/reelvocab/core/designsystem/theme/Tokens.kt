@@ -54,9 +54,9 @@ val DefaultReelSpacing = ReelSpacing()
 val DefaultReelRadius = ReelRadius()
 
 val ReelShapes = Shapes(
-    extraSmall = RoundedCornerShape(DefaultReelRadius.chip),
-    small = RoundedCornerShape(DefaultReelRadius.input),
-    medium = RoundedCornerShape(DefaultReelRadius.card),
-    large = RoundedCornerShape(DefaultReelRadius.sheet),
-    extraLarge = RoundedCornerShape(DefaultReelRadius.sheetTop),
+    extraSmall = RoundedCornerShape(12.dp),
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )

@@ -47,7 +47,7 @@ fun ReelMenu(
     val colors = ReelTheme.colors
     val shape = RoundedCornerShape(ReelTheme.radius.cardSmall)
     val density = LocalDensity.current
-    val gapPx = with(density) { ReelTheme.spacing.xs.roundToPx() }
+    val gapPx = with(density) { ReelTheme.spacing.xxs.roundToPx() }
     val edgePx = with(density) { ReelTheme.spacing.s.roundToPx() }
     val positionProvider = remember(density, gapPx, edgePx) {
         ReelMenuPositionProvider(gapPx = gapPx, edgePx = edgePx)
@@ -60,7 +60,7 @@ fun ReelMenu(
         CompositionLocalProvider(LocalContentColor provides colors.textPrimary) {
             Column(
                 modifier = modifier
-                    .widthIn(min = 180.dp)
+                    .widthIn(min = 180.dp, max = 280.dp)
                     .heightIn(max = 320.dp)
                     .reelSurface(level = 2, shape = shape, fill = colors.surfaceHigh)
                     .verticalScroll(rememberScrollState()),
