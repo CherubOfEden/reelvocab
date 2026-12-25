@@ -13,6 +13,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,11 +31,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import app.reelvocab.R
 import app.reelvocab.core.designsystem.component.AudioBarState
 import app.reelvocab.core.designsystem.component.AudioPlayerBar
+import app.reelvocab.core.designsystem.component.BubbleOrb
 import app.reelvocab.core.designsystem.component.ConfirmDestructive
 import app.reelvocab.core.designsystem.component.CountUpText
 import app.reelvocab.core.designsystem.component.FlipCard
@@ -62,6 +70,7 @@ import app.reelvocab.core.designsystem.component.InlineError
 import app.reelvocab.core.designsystem.component.ListRow
 import app.reelvocab.core.designsystem.component.LoadingState
 import app.reelvocab.core.designsystem.component.OfflineBanner
+import app.reelvocab.core.designsystem.component.OrbState
 import app.reelvocab.core.designsystem.component.PermissionSheet
 import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.component.ReelButtonStyle
@@ -93,6 +102,7 @@ data object DesignSystemRoute
 
 private enum class GallerySheet { None, Cards, Permission, Confirm }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DesignSystemGallery(
     onBack: () -> Unit,
@@ -112,6 +122,8 @@ fun DesignSystemGallery(
     var showSkeleton by remember { mutableStateOf(true) }
     var flipDemo by remember { mutableStateOf(false) }
     var goalFireToken by remember { mutableIntStateOf(0) }
+    var orbState by remember { mutableStateOf(OrbState.Idle) }
+    var orbLevel by remember { mutableFloatStateOf(0.5f) }
 
     Column(
         modifier = modifier
@@ -689,6 +701,63 @@ fun DesignSystemGallery(
                 }
             }
 
+            GallerySection(title = stringResource(R.string.gallery_section_orb)) {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.m)) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BubbleOrb(
+                            state = orbState,
+                            level = orbLevel,
+                            size = 120.dp,
+                        )
+                    }
+                    SingleChoiceSegmentedButtonRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                    ) {
+                        OrbState.entries.forEachIndexed { index, entry ->
+                            SegmentedButton(
+                                selected = orbState == entry,
+                                onClick = { orbState = entry },
+                                shape = SegmentedButtonDefaults.itemShape(
+                                    index = index,
+                                    count = OrbState.entries.size,
+                                ),
+                            ) {
+                                Text(
+                                    text = stringResource(entry.labelRes()),
+                                    style = ReelTheme.type.label,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(spacing.m),
+                    ) {
+                        Text(
+                            text = stringResource(
+                                R.string.gallery_orb_level,
+                                (orbLevel * 100f).toInt(),
+                            ),
+                            style = ReelTheme.type.label,
+                            color = colors.textSecondary,
+                        )
+                        Slider(
+                            value = orbLevel,
+                            onValueChange = { orbLevel = it },
+                            valueRange = 0f..1f,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+
             GallerySection(title = stringResource(R.string.gallery_section_states)) {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.m)) {
                     LoadingState(
@@ -804,6 +873,14 @@ fun DesignSystemGallery(
             onDismiss = { sheet = GallerySheet.None },
         )
     }
+}
+
+private fun OrbState.labelRes(): Int = when (this) {
+    OrbState.Idle -> R.string.gallery_orb_idle
+    OrbState.Listening -> R.string.gallery_orb_listening
+    OrbState.Thinking -> R.string.gallery_orb_thinking
+    OrbState.Sleeping -> R.string.gallery_orb_sleeping
+    OrbState.Success -> R.string.gallery_orb_success
 }
 
 @Composable

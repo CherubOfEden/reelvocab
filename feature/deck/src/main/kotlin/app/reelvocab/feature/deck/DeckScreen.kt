@@ -27,6 +27,7 @@ import app.reelvocab.core.designsystem.component.ConfirmDestructive
 import app.reelvocab.core.designsystem.component.DictionaryDetailLabels
 import app.reelvocab.core.designsystem.component.DictionaryDetailSheet
 import app.reelvocab.core.designsystem.component.EmptyState
+import app.reelvocab.core.designsystem.component.OrbState
 import app.reelvocab.core.designsystem.component.ReelChip
 import app.reelvocab.core.designsystem.component.ReelScreenHeader
 import app.reelvocab.core.designsystem.component.ReelSearchField
@@ -149,6 +150,7 @@ fun DeckScreen(
                             ctaLabel = stringResource(R.string.deck_cta_library),
                             onCta = onOpenLibrary,
                             illustration = ReelIllustration.EmptyDeck,
+                            orbState = OrbState.Listening,
                         )
                     }
                 }

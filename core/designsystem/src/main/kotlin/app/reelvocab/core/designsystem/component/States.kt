@@ -69,6 +69,7 @@ fun EmptyState(
     onCta: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     illustration: ReelIllustration = ReelIllustration.Poster,
+    orbState: OrbState? = null,
 ) {
     val colors = ReelTheme.colors
     Column(
@@ -77,7 +78,11 @@ fun EmptyState(
             .padding(horizontal = ReelTheme.spacing.xxl, vertical = ReelTheme.spacing.xxxl),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        ReelIllustrationArt(illustration = illustration)
+        if (orbState != null) {
+            BubbleOrb(state = orbState)
+        } else {
+            ReelIllustrationArt(illustration = illustration)
+        }
         Spacer(Modifier.height(ReelTheme.spacing.xxl))
         Text(
             text = title,
