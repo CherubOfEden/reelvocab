@@ -290,17 +290,17 @@ private fun ReviewFrontCard(
             style = ReelTheme.type.displayM,
             color = colors.textPrimary,
         )
-        if (model.ipa != null) {
+        model.ipa?.let { ipa ->
             Text(
-                text = model.ipa,
+                text = ipa,
                 style = ReelTheme.type.ipa,
                 color = colors.textSecondary,
                 modifier = Modifier.padding(top = ReelTheme.spacing.xxs),
             )
         }
-        if (model.partOfSpeech != null) {
+        model.partOfSpeech?.let { partOfSpeech ->
             Text(
-                text = model.partOfSpeech,
+                text = partOfSpeech,
                 style = ReelTheme.type.label,
                 color = colors.secondary,
                 modifier = Modifier.padding(top = ReelTheme.spacing.xs),
