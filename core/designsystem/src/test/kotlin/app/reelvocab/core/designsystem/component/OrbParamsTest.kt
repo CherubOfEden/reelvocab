@@ -9,30 +9,50 @@ class OrbParamsTest {
     fun allOutputsStayInRangeForEveryStateAndLevel() {
         var level = 0f
         while (level <= 1f) {
-            OrbState.entries.forEach { state ->
-                var time = 0f
-                while (time <= 120f) {
-                    val params = orbParams(state, level, time)
-                    assertTrue(
-                        "$state level=$level time=$time scale=${params.scale}",
-                        params.scale in 0.9f..1.1f,
-                    )
-                    assertTrue(
-                        "$state level=$level time=$time rim=${params.rimRotation}",
-                        params.rimRotation in 0f..360f,
-                    )
-                    assertTrue(
-                        "$state level=$level time=$time glow=${params.glowAlpha}",
-                        params.glowAlpha in 0f..0.41f,
-                    )
-                    assertTrue(
-                        "$state level=$level time=$time mix=${params.glowColourMix}",
-                        params.glowColourMix in 0f..1f,
-                    )
-                    time += 0.5f
+            listOf(true, false).forEach { isDark ->
+                OrbState.entries.forEach { state ->
+                    var time = 0f
+                    while (time <= 120f) {
+                        val params = orbParams(state, level, time, isDark)
+                        assertTrue(
+                            "$state dark=$isDark level=$level time=$time scale=${params.scale}",
+                            params.scale in 0.9f..1.1f,
+                        )
+                        assertTrue(
+                            "$state dark=$isDark level=$level time=$time rim=${params.rimRotation}",
+                            params.rimRotation in 0f..360f,
+                        )
+                        assertTrue(
+                            "$state dark=$isDark level=$level time=$time glow=${params.glowAlpha}",
+                            params.glowAlpha in 0f..0.91f,
+                        )
+                        assertTrue(
+                            "$state dark=$isDark level=$level time=$time mix=${params.glowColourMix}",
+                            params.glowColourMix in 0f..1f,
+                        )
+                        time += 0.5f
+                    }
                 }
             }
             level += 0.05f
+        }
+    }
+
+    @Test
+    fun lightGlowIsStrongerThanDark() {
+        val levels = listOf(0f, 0.5f, 1f)
+        val times = listOf(0f, 0.25f, 1f, 3f, 12f, 45f)
+        OrbState.entries.forEach { state ->
+            levels.forEach { level ->
+                times.forEach { time ->
+                    val light = orbParams(state, level, time, isDark = false)
+                    val dark = orbParams(state, level, time, isDark = true)
+                    assertTrue(
+                        "$state level=$level time=$time light=${light.glowAlpha} dark=${dark.glowAlpha}",
+                        light.glowAlpha > dark.glowAlpha,
+                    )
+                }
+            }
         }
     }
 
@@ -116,7 +136,7 @@ class OrbParamsTest {
         )
         assertTrue(params.scale in 0.9f..1.1f)
         assertTrue(params.rimRotation in 0f..360f)
-        assertTrue(params.glowAlpha in 0f..0.41f)
+        assertTrue(params.glowAlpha in 0f..0.91f)
         assertTrue(params.glowColourMix in 0f..1f)
     }
 }

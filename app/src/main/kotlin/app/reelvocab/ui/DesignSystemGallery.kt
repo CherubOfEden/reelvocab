@@ -703,15 +703,41 @@ fun DesignSystemGallery(
 
             GallerySection(title = stringResource(R.string.gallery_section_orb)) {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.m)) {
-                    Box(
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.Center,
+                        horizontalArrangement = Arrangement.spacedBy(spacing.m),
                     ) {
-                        BubbleOrb(
+                        OrbThemePreview(
+                            label = stringResource(
+                                if (colors.isDark) {
+                                    R.string.gallery_orb_dark
+                                } else {
+                                    R.string.gallery_orb_light
+                                },
+                            ),
                             state = orbState,
                             level = orbLevel,
-                            size = 120.dp,
+                            modifier = Modifier.weight(1f),
                         )
+                        Box(modifier = Modifier.weight(1f)) {
+                            ReelTheme(
+                                darkTheme = !colors.isDark,
+                                reduceMotion = ReelTheme.motion.standardMs == 0,
+                            ) {
+                                OrbThemePreview(
+                                    label = stringResource(
+                                        if (colors.isDark) {
+                                            R.string.gallery_orb_light
+                                        } else {
+                                            R.string.gallery_orb_dark
+                                        },
+                                    ),
+                                    state = orbState,
+                                    level = orbLevel,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
                     }
                     SingleChoiceSegmentedButtonRow(
                         modifier = Modifier
@@ -899,6 +925,43 @@ private fun MotionDemoFace(text: String) {
             text = text,
             style = ReelTheme.type.titleM,
             color = ReelTheme.colors.textPrimary,
+        )
+    }
+}
+
+
+@Composable
+private fun OrbThemePreview(
+    label: String,
+    state: OrbState,
+    level: Float,
+    modifier: Modifier = Modifier,
+) {
+    val colors = ReelTheme.colors
+    val spacing = ReelTheme.spacing
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(spacing.s),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(ReelTheme.radius.cardSmall))
+                .background(colors.surface)
+                .padding(vertical = spacing.m),
+            contentAlignment = Alignment.Center,
+        ) {
+            BubbleOrb(
+                state = state,
+                level = level,
+                size = 120.dp,
+            )
+        }
+        Text(
+            text = label,
+            style = ReelTheme.type.caption,
+            color = colors.textSecondary,
         )
     }
 }

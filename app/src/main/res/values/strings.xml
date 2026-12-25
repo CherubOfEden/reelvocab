@@ -101,6 +101,8 @@
     <string name="gallery_orb_sleeping">Sleeping</string>
     <string name="gallery_orb_success">Success</string>
     <string name="gallery_orb_level">Level %1$d%%</string>
+    <string name="gallery_orb_dark">Dark</string>
+    <string name="gallery_orb_light">Light</string>
     <string name="gallery_motion_press">Press feedback</string>
     <string name="gallery_motion_tab">Tab transition</string>
     <string name="gallery_motion_push">Screen push</string>

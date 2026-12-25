@@ -9,8 +9,12 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.matchParentSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -20,8 +24,10 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -44,7 +50,6 @@ import app.reelvocab.core.designsystem.theme.ReelTheme
 enum class OrbState { Idle, Listening, Thinking, Sleeping, Success }
 
 private const val ORB_TIME_CYCLE_MS = 3_600_000
-private const val GLOW_RADIUS_MULTIPLIER = 1.35f
 private const val ORB_RADIUS_FIT = 1.40f
 private const val STATIC_SUCCESS_TIME = 0.25f
 
@@ -58,6 +63,7 @@ fun BubbleOrb(
     val colors = ReelTheme.colors
     val motion = ReelTheme.motion
     val reduced = motion.standardMs == 0
+    val darkTheme = colors.isDark
     val lifecycleOwner = LocalLifecycleOwner.current
     var visible by remember(lifecycleOwner) {
         mutableStateOf(
@@ -119,13 +125,36 @@ fun BubbleOrb(
         }
     }
 
-    Spacer(
-        modifier = modifier
-            .size(size)
-            .drawWithCache {
-                val center = Offset(this.size.width / 2f, this.size.height / 2f)
-                val radius = this.size.minDimension / 2f / ORB_RADIUS_FIT
-                val glowRadius = radius * GLOW_RADIUS_MULTIPLIER
+    Box(
+        modifier = modifier.size(size),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (!darkTheme) {
+            Spacer(
+                modifier = Modifier
+                    .size((size.value / ORB_RADIUS_FIT).dp)
+                    .offset(y = ORB_LIGHT_SHADOW_OFFSET_DP.dp)
+                    .shadow(
+                        elevation = ORB_LIGHT_SHADOW_BLUR_DP.dp,
+                        shape = CircleShape,
+                        clip = false,
+                        ambientColor = colors.auraViolet.copy(alpha = ORB_LIGHT_SHADOW_ALPHA),
+                        spotColor = colors.auraViolet.copy(alpha = ORB_LIGHT_SHADOW_ALPHA),
+                    ),
+            )
+        }
+        Spacer(
+            modifier = Modifier
+                .matchParentSize()
+                .drawWithCache {
+                    val center = Offset(this.size.width / 2f, this.size.height / 2f)
+                    val radius = this.size.minDimension / 2f / ORB_RADIUS_FIT
+                    val glowRadiusMultiplier = if (darkTheme) {
+                        ORB_GLOW_RADIUS_MULTIPLIER
+                    } else {
+                        ORB_LIGHT_GLOW_RADIUS_MULTIPLIER
+                    }
+                    val glowRadius = radius * glowRadiusMultiplier
 
                 val goldGlow = Brush.radialGradient(
                     colors = listOf(colors.auraGold, Color.Transparent),
@@ -223,8 +252,8 @@ fun BubbleOrb(
                         blend,
                     )
                     val glowAlpha = lerpOrb(
-                        orbGlowAlpha(previous, levelValue, previousTime),
-                        orbGlowAlpha(current, levelValue, currentTime),
+                        orbGlowAlpha(previous, levelValue, previousTime, darkTheme),
+                        orbGlowAlpha(current, levelValue, currentTime, darkTheme),
                         blend,
                     )
                     val glowMix = lerpOrb(
@@ -232,7 +261,17 @@ fun BubbleOrb(
                         orbGlowColourMix(current, currentTime),
                         blend,
                     ).coerceIn(0f, 1f)
-                    val orbAlpha = (glowAlpha / ORB_IDLE_GLOW_ALPHA).coerceIn(0f, 1f)
+                    val idleGlow = if (darkTheme) {
+                        ORB_IDLE_GLOW_ALPHA
+                    } else {
+                        ORB_LIGHT_IDLE_GLOW_ALPHA
+                    }
+                    val orbAlpha = (glowAlpha / idleGlow).coerceIn(0f, 1f)
+                    val rimAlpha = if (darkTheme) {
+                        orbAlpha
+                    } else {
+                        (ORB_LIGHT_RIM_ALPHA * orbAlpha).coerceIn(0f, 1f)
+                    }
                     val goldAlpha = (glowAlpha * (1f - glowMix)).coerceIn(0f, 1f)
                     val violetAlpha = (glowAlpha * glowMix).coerceIn(0f, 1f)
 
@@ -260,7 +299,7 @@ fun BubbleOrb(
                                 brush = rimBrush,
                                 radius = radius * 0.93f,
                                 center = center,
-                                alpha = orbAlpha,
+                                alpha = rimAlpha,
                                 style = rimStyle,
                             )
                         }
@@ -284,8 +323,9 @@ fun BubbleOrb(
                         }
                     }
                 }
-            },
-    )
+                },
+        )
+    }
 }
 
 private fun orbStateTime(
