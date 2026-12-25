@@ -1,5 +1,6 @@
 package app.reelvocab.core.designsystem.theme
 
+import android.content.Context
 import android.provider.Settings
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -85,12 +86,14 @@ val LocalReelHaptics = staticCompositionLocalOf<ReelHaptics> { NoopReelHaptics }
 @Composable
 fun ReelTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    hapticsEnabled: Boolean = true,
+    reduceMotion: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val reelColors = if (darkTheme) ReelDarkColors else ReelLightColors
     val scheme = remember(darkTheme) { reelColors.toMaterialScheme(darkTheme) }
-    val motion = rememberReelMotion()
-    val haptics = rememberReelHaptics()
+    val motion = rememberReelMotion(reduceMotion)
+    val haptics = rememberReelHaptics(hapticsEnabled)
 
     CompositionLocalProvider(
         LocalReelColors provides reelColors,
@@ -123,27 +126,29 @@ object ReelTheme {
     val type: ReelType get() = ReelTypography
 }
 
-@Composable
-fun rememberReelMotion(): ReelMotion {
-    val context = LocalContext.current
-    val reduced = remember(context) {
-        runCatching {
-            listOf(
-                Settings.Global.ANIMATOR_DURATION_SCALE,
-                Settings.Global.TRANSITION_ANIMATION_SCALE,
-                Settings.Global.WINDOW_ANIMATION_SCALE,
-            ).any { key ->
-                Settings.Global.getFloat(context.contentResolver, key, 1f) == 0f
-            }
-        }.getOrDefault(false)
+fun systemAnimationsDisabled(context: Context): Boolean = runCatching {
+    listOf(
+        Settings.Global.ANIMATOR_DURATION_SCALE,
+        Settings.Global.TRANSITION_ANIMATION_SCALE,
+        Settings.Global.WINDOW_ANIMATION_SCALE,
+    ).any { key ->
+        Settings.Global.getFloat(context.contentResolver, key, 1f) == 0f
     }
-    return if (reduced) ReelMotion.Reduced else ReelMotion.Standard
+}.getOrDefault(false)
+
+@Composable
+fun rememberReelMotion(reduceMotion: Boolean = false): ReelMotion {
+    val context = LocalContext.current
+    val systemReduced = remember(context) { systemAnimationsDisabled(context) }
+    return if (reduceMotion || systemReduced) ReelMotion.Reduced else ReelMotion.Standard
 }
 
 @Composable
-fun rememberReelHaptics(): ReelHaptics {
+fun rememberReelHaptics(enabled: Boolean = true): ReelHaptics {
     val view = LocalView.current
-    return remember(view) { ReelHaptics(view) }
+    return remember(view, enabled) {
+        if (enabled) ReelHaptics(view) else NoopReelHaptics
+    }
 }
 
-val NoopReelHaptics = ReelHaptics(null)
+val NoopReelHaptics = ReelHaptics(null, enabled = false)

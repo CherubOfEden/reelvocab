@@ -28,9 +28,14 @@ fun ReelUnderlineTab(
     modifier: Modifier = Modifier,
 ) {
     val colors = ReelTheme.colors
+    val haptics = ReelTheme.haptics
     Column(
         modifier = modifier
-            .clickable(onClick = onClick)
+            .reelPress()
+            .clickable {
+                haptics.tick()
+                onClick()
+            }
             .padding(horizontal = ReelTheme.spacing.s, vertical = ReelTheme.spacing.xs),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

@@ -33,7 +33,7 @@ fun AIBadge(
         modifier = modifier
             .clip(RoundedCornerShape(ReelTheme.radius.chip))
             .background(colors.secondary.copy(alpha = 0.14f))
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+            .padding(horizontal = ReelTheme.spacing.s, vertical = ReelTheme.spacing.xxs),
     ) {
         Text(text = label, style = ReelTheme.type.label, color = colors.secondary)
     }
@@ -50,7 +50,9 @@ fun TagChip(
         modifier = modifier
             .clip(RoundedCornerShape(ReelTheme.radius.chip))
             .background(colors.accent.copy(alpha = 0.12f))
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(
+                if (onClick != null) Modifier.reelPress().clickable(onClick = onClick) else Modifier,
+            )
             .padding(horizontal = ReelTheme.spacing.s, vertical = ReelTheme.spacing.xxs),
     ) {
         Text(

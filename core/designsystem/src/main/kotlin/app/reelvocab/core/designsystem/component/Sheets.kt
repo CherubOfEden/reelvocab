@@ -45,7 +45,7 @@ fun ReelSheet(
     val colors = ReelTheme.colors
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = colors.elevated,
+        containerColor = colors.surfaceHigh,
         contentColor = colors.textPrimary,
         scrimColor = colors.scrim,
         shape = RoundedCornerShape(
@@ -145,7 +145,7 @@ fun ConfirmDestructive(
     val colors = ReelTheme.colors
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = colors.elevated,
+        containerColor = colors.surfaceHigh,
         titleContentColor = colors.textPrimary,
         textContentColor = colors.textSecondary,
         shape = RoundedCornerShape(ReelTheme.radius.sheet),

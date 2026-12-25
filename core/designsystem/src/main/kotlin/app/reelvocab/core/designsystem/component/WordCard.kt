@@ -287,7 +287,9 @@ fun SourceChip(
         modifier = modifier
             .clip(shape)
             .background(tint.copy(alpha = 0.16f))
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(
+                if (onClick != null) Modifier.reelPress().clickable(onClick = onClick) else Modifier,
+            )
             .padding(horizontal = ReelTheme.spacing.s, vertical = ReelTheme.spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {

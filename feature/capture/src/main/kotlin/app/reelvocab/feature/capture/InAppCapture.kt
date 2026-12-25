@@ -769,7 +769,7 @@ private fun WordChip(
     onLongClick: () -> Unit,
 ) {
     val colors = ReelTheme.colors
-    val shape = RoundedCornerShape(ReelTheme.radius.chip)
+    val shape = RoundedCornerShape(ReelTheme.radius.tile)
     val active = selected || checked
     val accent = if (checked) colors.success else colors.accent
     val container = if (active) accent.copy(alpha = 0.16f) else colors.elevated

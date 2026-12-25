@@ -14,6 +14,8 @@ import app.reelvocab.core.data.home.HomeDayMemory
 import app.reelvocab.core.data.home.HomeFeedBuilder
 import app.reelvocab.core.data.home.HomeFeedInputs
 import app.reelvocab.core.data.home.HomeMemoryStore
+import app.reelvocab.core.data.home.effectiveDailyGoal
+import app.reelvocab.core.data.home.shouldCelebrateGoal
 import app.reelvocab.core.data.home.ReminderPromptState
 import app.reelvocab.core.data.home.ReminderPromptStore
 import app.reelvocab.core.data.home.WordOfTheDaySelector
@@ -38,7 +40,11 @@ import app.reelvocab.core.domain.model.DictionaryRepository
 import app.reelvocab.core.domain.model.NewCard
 import app.reelvocab.core.domain.model.ReviewRepository
 import app.reelvocab.feature.today.home.CinemaCardUi
+import app.reelvocab.feature.today.home.PREVIEW_LIMIT
+import app.reelvocab.feature.today.home.PreviewCard
+import app.reelvocab.feature.today.home.PreviewRows
 import app.reelvocab.feature.today.home.WordOfDayUi
+import app.reelvocab.feature.today.home.previewRows
 import app.reelvocab.feature.today.home.difficultyToLevel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
@@ -50,6 +56,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -96,6 +103,7 @@ class TodayViewModel @Inject constructor(
 
     private var cinemaCycleUsed: Int = 0
     private var cinemaState: CinemaDayState? = null
+    private var detailJob: Job? = null
 
     private val stats: StateFlow<app.reelvocab.core.data.stats.StudyStats?> = statsRepository.flow()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
@@ -137,6 +145,16 @@ class TodayViewModel @Inject constructor(
                 val nowMs = clock.millis()
                 val studyDay = currentStudyDay(nowMs)
                 val memory = homeMemoryStore.read(studyDay)
+                val goal = effectiveDailyGoal(DAILY_GOAL, stats.reviewedToday, stats.dueCount)
+                val celebrateGoal = shouldCelebrateGoal(
+                    reviewedToday = stats.reviewedToday,
+                    goal = goal,
+                    studyDay = studyDay,
+                    celebratedForStudyDay = memory.goalCelebratedFor,
+                )
+                if (celebrateGoal) {
+                    homeMemoryStore.markGoalCelebrated(studyDay)
+                }
                 val wordOfDay = computeWordOfTheDay(deckWordIds, studyDay, memory.wordOfDayId, nowMs)
                 val existingCinema = _state.value.cinemaCard
                     .takeIf { cinemaState?.studyDay == studyDay }
@@ -151,17 +169,39 @@ class TodayViewModel @Inject constructor(
                     nowMs = nowMs,
                 )
                 val homeCards = HomeFeedBuilder.buildHomeFeed(inputs)
-                _state.update {
-                        it.copy(
-                            homeCards = homeCards,
-                            wordOfTheDay = wordOfDay,
-                            cinemaCard = cinemaCard,
-                            cinemaCyclesAvailable = CinemaCycle.canShowAnother(cinemaCycleUsed),
-                            dateLabel = formatDateLabel(nowMs),
-                            stats = stats,
-                            loading = false,
+                val duePreview = loadDuePreview(nowMs, stats.dueCount)
+                val recentPreview = previewRows(
+                    cards = cardsList.take(PREVIEW_LIMIT).map { card ->
+                        PreviewCard(
+                            id = card.id,
+                            word = card.headword,
+                            meaning = card.meaning,
                         )
-                    }
+                    },
+                    limit = PREVIEW_LIMIT,
+                )
+                _state.update {
+                    it.copy(
+                        homeCards = homeCards,
+                        dueCount = stats.dueCount,
+                        dueRows = duePreview.rows,
+                        dueMoreCount = duePreview.moreCount,
+                        recentRows = recentPreview.rows,
+                        wordOfTheDay = wordOfDay,
+                        cinemaCard = cinemaCard,
+                        cinemaCyclesAvailable = CinemaCycle.canShowAnother(cinemaCycleUsed),
+                        dateLabel = formatDateLabel(nowMs),
+                        stats = stats,
+                        goal = goal,
+                        goalCelebrationToken = if (celebrateGoal) {
+                            it.goalCelebrationToken + 1
+                        } else {
+                            it.goalCelebrationToken
+                        },
+                        goalCelebrationVisible = celebrateGoal || it.goalCelebrationVisible,
+                        loading = false,
+                    )
+                }
                 }
         }
     }
@@ -178,6 +218,10 @@ class TodayViewModel @Inject constructor(
         viewModelScope.launch { reminderPromptStore.dismiss(clock.millis()) }
     }
 
+    fun clearGoalCelebration() {
+        _state.update { it.copy(goalCelebrationVisible = false) }
+    }
+
     fun saveWordOfDay() {
         val word = _state.value.wordOfTheDay ?: return
         if (word.isSaved) return
@@ -189,6 +233,11 @@ class TodayViewModel @Inject constructor(
 
     fun openWordOfDayDetail() {
         val word = _state.value.wordOfTheDay ?: return
+        openWordDetail(word.word, word.definition)
+    }
+
+    fun openWordDetail(word: String, meaning: String?) {
+        detailJob?.cancel()
         _state.update {
             it.copy(
                 wordDetail = null,
@@ -196,14 +245,14 @@ class TodayViewModel @Inject constructor(
                 wordDetailMissingWord = null,
             )
         }
-        viewModelScope.launch {
+        detailJob = viewModelScope.launch {
             try {
-                val entry = dictionaryRepository.lookupLocal(word.word)
-                val model = entry?.toWordDetailModel(word.definition)
-                    ?: if (!word.definition.isNullOrBlank()) {
+                val entry = dictionaryRepository.lookupLocal(word)
+                val model = entry?.toWordDetailModel(meaning)
+                    ?: if (!meaning.isNullOrBlank()) {
                         DictionaryDetailModel(
-                            headword = word.word,
-                            fallbackMeaning = word.definition,
+                            headword = word,
+                            fallbackMeaning = meaning,
                             isKnown = true,
                         )
                     } else {
@@ -214,7 +263,7 @@ class TodayViewModel @Inject constructor(
                         it.copy(
                             wordDetail = null,
                             wordDetailLoading = false,
-                            wordDetailMissingWord = word.word,
+                            wordDetailMissingWord = word,
                         )
                     }
                 } else {
@@ -229,7 +278,7 @@ class TodayViewModel @Inject constructor(
                     it.copy(
                         wordDetail = null,
                         wordDetailLoading = false,
-                        wordDetailMissingWord = word.word,
+                        wordDetailMissingWord = word,
                     )
                 }
             }
@@ -237,6 +286,7 @@ class TodayViewModel @Inject constructor(
     }
 
     fun closeWordOfDayDetail() {
+        detailJob?.cancel()
         _state.update { it.copy(wordDetail = null, wordDetailLoading = false) }
     }
 
@@ -281,13 +331,44 @@ class TodayViewModel @Inject constructor(
 
     private suspend fun refreshDueCount() {
         try {
-            val due = reviews.observeDueCount(clock.millis()).first()
-            _state.update { it.copy(dueCount = due) }
+            val nowMs = clock.millis()
+            val due = reviews.observeDueCount(nowMs).first()
+            val duePreview = loadDuePreview(nowMs, due)
+            _state.update {
+                it.copy(
+                    dueCount = due,
+                    dueRows = duePreview.rows,
+                    dueMoreCount = duePreview.moreCount,
+                )
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (error: Exception) {
-            _state.update { it.copy(dueCount = 0) }
+        } catch (_: Exception) {
+            _state.update {
+                it.copy(dueCount = 0, dueRows = emptyList(), dueMoreCount = 0)
+            }
         }
+    }
+
+    private suspend fun loadDuePreview(nowMs: Long, totalCount: Int): PreviewRows {
+        val dueCards = try {
+            reviews.dueCards(nowMs, PREVIEW_LIMIT)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            emptyList()
+        }
+        return previewRows(
+            cards = dueCards.map { reviewCard ->
+                PreviewCard(
+                    id = reviewCard.card.id,
+                    word = reviewCard.card.headword,
+                    meaning = reviewCard.card.meaning,
+                )
+            },
+            limit = PREVIEW_LIMIT,
+            totalCount = totalCount,
+        )
     }
 
     private suspend fun computeWordOfTheDay(
@@ -414,7 +495,7 @@ class TodayViewModel @Inject constructor(
         hasCinemaContent = cinema != null,
         nextDueAtMs = stats.nextDueAtMs,
         announcementText = feedRepository.readCachedFeed()?.announcement?.text?.takeIf { it.isNotBlank() },
-        goal = 10,
+        goal = DAILY_GOAL,
         nowMs = nowMs,
     )
 
@@ -427,6 +508,7 @@ class TodayViewModel @Inject constructor(
 
     private companion object {
         const val DUE_REFRESH_MS = 30_000L
+        const val DAILY_GOAL = 10
     }
 }
 

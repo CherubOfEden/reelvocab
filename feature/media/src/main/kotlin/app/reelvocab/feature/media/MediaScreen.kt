@@ -38,8 +38,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -74,6 +72,8 @@ import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.component.ReelButtonStyle
 import app.reelvocab.core.designsystem.component.ReelChip
 import app.reelvocab.core.designsystem.component.ReelInlineSearchField
+import app.reelvocab.core.designsystem.component.ReelMenu
+import app.reelvocab.core.designsystem.component.ReelMenuItem
 import app.reelvocab.core.designsystem.component.ReelRule
 import app.reelvocab.core.designsystem.component.ReelScreenHeader
 import app.reelvocab.core.designsystem.component.ReelUnderlineTab
@@ -326,7 +326,6 @@ fun MediaScreen(
                 )
             }
         }
-        ReelRule()
 
         LazyColumn(
             modifier = Modifier.weight(1f),
@@ -632,11 +631,11 @@ private fun MediaRow(
                         tint = colors.textSecondary,
                     )
                 }
-                DropdownMenu(
+                ReelMenu(
                     expanded = menuOpen,
                     onDismissRequest = { menuOpen = false },
                 ) {
-                    DropdownMenuItem(
+                    ReelMenuItem(
                         text = { Text(stringResource(R.string.media_menu_details)) },
                         leadingIcon = { Icon(ReelIcons.Info, contentDescription = null) },
                         onClick = {
@@ -644,7 +643,7 @@ private fun MediaRow(
                             onDetails()
                         },
                     )
-                    DropdownMenuItem(
+                    ReelMenuItem(
                         text = { Text(stringResource(R.string.media_menu_edit)) },
                         leadingIcon = { Icon(ReelIcons.Pencil, contentDescription = null) },
                         onClick = {
@@ -652,7 +651,7 @@ private fun MediaRow(
                             onEdit()
                         },
                     )
-                    DropdownMenuItem(
+                    ReelMenuItem(
                         text = { Text(stringResource(R.string.media_share)) },
                         leadingIcon = { Icon(ReelIcons.Share2, contentDescription = null) },
                         onClick = {
@@ -660,7 +659,7 @@ private fun MediaRow(
                             onShare()
                         },
                     )
-                    DropdownMenuItem(
+                    ReelMenuItem(
                         text = {
                             Text(
                                 text = stringResource(R.string.media_menu_delete),

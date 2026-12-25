@@ -78,6 +78,7 @@ fun DictionaryDetailSheet(
     saved: Boolean = false,
 ) {
     val colors = ReelTheme.colors
+    val haptics = ReelTheme.haptics
     ReelSheet(onDismiss = onDismiss, title = labels.title) {
         when {
             loading -> LoadingState(message = labels.loading)
@@ -285,7 +286,10 @@ ReelSpeakButton(
                     Spacer(Modifier.height(ReelTheme.spacing.xxl))
                     ReelButton(
                         text = if (saved) labels.saved else labels.save,
-                        onClick = onSave,
+                        onClick = {
+                            haptics.confirm()
+                            onSave()
+                        },
                         loading = saving,
                         enabled = !saved,
                     )

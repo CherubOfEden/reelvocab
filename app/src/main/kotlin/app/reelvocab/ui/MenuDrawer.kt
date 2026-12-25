@@ -11,14 +11,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -27,6 +23,7 @@ import app.reelvocab.R
 import app.reelvocab.core.data.shell.MenuItem
 import app.reelvocab.core.data.shell.MenuItemId
 import app.reelvocab.core.data.shell.defaultMenuItems
+import app.reelvocab.core.designsystem.component.ListRow
 import app.reelvocab.core.designsystem.component.ReelRule
 import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
@@ -63,35 +60,17 @@ fun MenuDrawerContent(
             }
         }
         items(defaultMenuItems, key = { it.id.name }) { item ->
-            NavigationDrawerItem(
-                label = {
-                    Column {
-                        Text(
-                            text = stringResource(item.id.labelRes()),
-                            style = ReelTheme.type.bodyM,
-                        )
-                        if (item.comingSoon) {
-                            Text(
-                                text = stringResource(R.string.menu_coming_soon),
-                                style = ReelTheme.type.caption,
-                                color = colors.textTertiary,
-                            )
-                        }
-                    }
+            ListRow(
+                title = stringResource(item.id.labelRes()),
+                subtitle = if (item.comingSoon) {
+                    stringResource(R.string.menu_coming_soon)
+                } else {
+                    null
                 },
-                selected = false,
-                onClick = { onItemClick(item) },
-                modifier = Modifier.padding(horizontal = ReelTheme.spacing.s),
                 icon = { MenuIcon(item.id) },
-                shape = RoundedCornerShape(ReelTheme.radius.input),
-                colors = NavigationDrawerItemDefaults.colors(
-                    unselectedContainerColor = Color.Transparent,
-                    unselectedIconColor = colors.textSecondary,
-                    unselectedTextColor = colors.textPrimary,
-                    selectedIconColor = colors.accent,
-                    selectedTextColor = colors.accent,
-                    selectedContainerColor = colors.accent.copy(alpha = 0.10f),
-                ),
+                onClick = { onItemClick(item) },
+                modifier = Modifier.padding(horizontal = ReelTheme.spacing.xs),
+                minHeight = ReelTheme.spacing.controlHeight,
             )
         }
     }
@@ -99,7 +78,7 @@ fun MenuDrawerContent(
 
 @Composable
 private fun MenuIcon(id: MenuItemId) {
-    val modifier = Modifier.size(22.dp)
+    val modifier = Modifier.size(ReelTheme.spacing.iconM)
     when (id) {
         MenuItemId.Overview -> DrawableMenuIcon(R.drawable.ic_menu_info, modifier)
         MenuItemId.Privacy -> DrawableMenuIcon(R.drawable.ic_menu_shield, modifier)

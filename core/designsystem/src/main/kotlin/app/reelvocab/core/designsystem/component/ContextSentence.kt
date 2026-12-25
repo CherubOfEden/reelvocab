@@ -38,6 +38,6 @@ fun ContextSentence(
         text = annotated,
         style = ReelTheme.type.bodyL,
         color = colors.textSecondary,
-        modifier = modifier.clickable(onClick = onTapTarget),
+        modifier = modifier.reelPress().clickable(onClick = onTapTarget),
     )
 }

@@ -25,6 +25,7 @@ data class HomeDayMemory(
     val cinemaCycleUsed: Int = 0,
     val cinemaShownIds: List<String> = emptyList(),
     val wordOfDayId: String? = null,
+    val goalCelebratedFor: LocalDate? = null,
 ) {
     fun cinemaState(): CinemaDayState? =
         if (cinemaShownIds.isEmpty()) null
@@ -43,13 +44,19 @@ class HomeMemoryStore @Inject constructor(
         } catch (_: Exception) {
             return HomeDayMemory(studyDay = studyDay)
         }
+        val celebratedFor = prefs[KEY_GOAL_CELEBRATED_FOR]?.let {
+            runCatching { LocalDate.parse(it) }.getOrNull()
+        }
         val savedDay = prefs[KEY_STUDY_DAY]?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-        if (savedDay != studyDay) return HomeDayMemory(studyDay = studyDay)
+        if (savedDay != studyDay) {
+            return HomeDayMemory(studyDay = studyDay, goalCelebratedFor = celebratedFor)
+        }
         return HomeDayMemory(
             studyDay = studyDay,
             cinemaCycleUsed = prefs[KEY_CINEMA_CYCLE_USED] ?: 0,
             cinemaShownIds = decodeIds(prefs[KEY_CINEMA_SHOWN_IDS].orEmpty()),
             wordOfDayId = prefs[KEY_WORD_OF_DAY_ID],
+            goalCelebratedFor = celebratedFor,
         )
     }
 
@@ -66,6 +73,12 @@ class HomeMemoryStore @Inject constructor(
         }
     }
 
+    suspend fun markGoalCelebrated(studyDay: LocalDate) {
+        updateForDay(studyDay) { prefs ->
+            prefs[KEY_GOAL_CELEBRATED_FOR] = studyDay.toString()
+        }
+    }
+
     private suspend fun updateForDay(
         studyDay: LocalDate,
         update: (MutablePreferences) -> Unit,
@@ -77,6 +90,7 @@ class HomeMemoryStore @Inject constructor(
                     prefs.remove(KEY_CINEMA_CYCLE_USED)
                     prefs.remove(KEY_CINEMA_SHOWN_IDS)
                     prefs.remove(KEY_WORD_OF_DAY_ID)
+                    prefs.remove(KEY_GOAL_CELEBRATED_FOR)
                     prefs[KEY_STUDY_DAY] = studyDay.toString()
                 }
                 update(prefs)
@@ -98,5 +112,6 @@ class HomeMemoryStore @Inject constructor(
         val KEY_CINEMA_CYCLE_USED = intPreferencesKey("cinema_cycle_used")
         val KEY_CINEMA_SHOWN_IDS = stringPreferencesKey("cinema_shown_ids")
         val KEY_WORD_OF_DAY_ID = stringPreferencesKey("word_of_day_id")
+        val KEY_GOAL_CELEBRATED_FOR = stringPreferencesKey("goal_celebrated_for")
     }
 }

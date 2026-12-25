@@ -37,7 +37,7 @@ fun StreakRing(
     }
     Column(
         modifier = modifier.then(
-            if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
+            if (onClick != null) Modifier.reelPress().clickable(onClick = onClick) else Modifier,
         ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

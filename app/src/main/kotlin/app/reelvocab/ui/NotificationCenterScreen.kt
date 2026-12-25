@@ -20,8 +20,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.SnackbarDuration
@@ -55,6 +53,8 @@ import app.reelvocab.core.designsystem.component.EmptyState
 import app.reelvocab.core.designsystem.component.LoadingState
 import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.component.ReelButtonStyle
+import app.reelvocab.core.designsystem.component.ReelMenu
+import app.reelvocab.core.designsystem.component.ReelMenuItem
 import app.reelvocab.core.designsystem.component.ReelSectionLabel
 import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
@@ -158,11 +158,11 @@ fun NotificationCenterScreen(
                                     tint = colors.textSecondary,
                                 )
                             }
-                            DropdownMenu(
+                            ReelMenu(
                                 expanded = menuOpen,
                                 onDismissRequest = { menuOpen = false },
                             ) {
-                                DropdownMenuItem(
+                                ReelMenuItem(
                                     text = {
                                         Text(
                                             stringResource(

@@ -5,10 +5,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -16,9 +18,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,11 +36,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.reelvocab.core.designsystem.component.GoalRing
 import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.component.ReelButtonStyle
 import app.reelvocab.core.designsystem.component.ReelSpeakButton
+import app.reelvocab.core.designsystem.component.reelPress
+import app.reelvocab.core.designsystem.component.rememberCountUpValue
+import app.reelvocab.core.designsystem.component.SectionHeader
 import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
+import app.reelvocab.core.designsystem.theme.reelSurface
 import app.reelvocab.feature.today.R
 import java.time.Instant
 import java.time.ZoneId
@@ -51,14 +60,11 @@ private fun HomeCard(
     contentPadding: Dp = ReelTheme.spacing.l,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val colors = ReelTheme.colors
-    val shape = RoundedCornerShape(ReelTheme.radius.input)
+    val shape = RoundedCornerShape(ReelTheme.radius.card)
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(colors.surface)
-            .border(ReelTheme.spacing.hairline, colors.strokeSubtle, shape)
+            .reelSurface(level = 1, shape = shape)
             .padding(contentPadding),
         content = content,
     )
@@ -121,6 +127,7 @@ fun RestoreCard(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = ReelTheme.spacing.minTouchTarget)
+            .reelPress()
             .clip(shape)
             .background(colors.surface)
             .border(ReelTheme.spacing.hairline, colors.strokeSubtle, shape)
@@ -170,77 +177,86 @@ fun StreakAtRiskCard(
 }
 
 @Composable
-fun DueWordsCard(
+fun DueNowCard(
     dueCount: Int,
-    next24Hours: Int,
+    rows: List<PreviewRow>,
+    moreCount: Int,
+    nextDueAtMs: Long?,
+    newToday: Int,
     onStartReview: () -> Unit,
+    onRowClick: (PreviewRow) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = ReelTheme.colors
-    HomeCard(modifier = modifier) {
-        Text(
-            text = "$dueCount words due now",
-            style = ReelTheme.type.displayM,
-            color = colors.textPrimary,
-        )
-        Spacer(Modifier.height(ReelTheme.spacing.xxs))
-        Text(
-            text = "Next 24 hours: $next24Hours",
-            style = ReelTheme.type.bodyM,
-            color = colors.textSecondary,
-        )
-        Spacer(Modifier.height(ReelTheme.spacing.m))
-        ReelButton(
-            text = "Start review",
-            onClick = onStartReview,
-            style = ReelButtonStyle.Primary,
-        )
-    }
-}
-
-@Composable
-fun DailyGoalCard(
-    reviewedToday: Int,
-    goal: Int,
-    modifier: Modifier = Modifier,
-) {
-    val colors = ReelTheme.colors
-    val effectiveGoal = goal.coerceAtLeast(1)
-    val reached = reviewedToday >= effectiveGoal
-    HomeCard(modifier = modifier) {
-        if (reached) {
-            Text(
-                text = stringResource(R.string.today_goal_reached),
-                style = ReelTheme.type.sectionTitle,
-                color = colors.gold,
-            )
-        } else {
-            Text(
-                text = stringResource(
-                    R.string.today_goal_progress,
-                    reviewedToday,
-                    effectiveGoal,
-                ),
-                style = ReelTheme.type.sectionTitle,
-                color = colors.textPrimary,
-            )
-            Spacer(Modifier.height(ReelTheme.spacing.s))
-            val shape = RoundedCornerShape(ReelTheme.radius.chip)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(ReelTheme.spacing.xs)
-                    .clip(shape)
-                    .background(colors.strokeSubtle),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(
-                            (reviewedToday.toFloat() / effectiveGoal).coerceIn(0f, 1f),
+    val shownDueCount = rememberCountUpValue(dueCount)
+    val shape = RoundedCornerShape(ReelTheme.radius.card)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .reelSurface(level = 1, shape = shape)
+            .padding(vertical = ReelTheme.spacing.l),
+    ) {
+        Column(modifier = Modifier.padding(horizontal = ReelTheme.spacing.l)) {
+            if (dueCount > 0) {
+                Text(
+                    text = stringResource(R.string.today_due_now_title),
+                    style = ReelTheme.type.titleL,
+                    color = colors.textPrimary,
+                )
+                Spacer(Modifier.height(ReelTheme.spacing.xxs))
+                Text(
+                    text = pluralStringResource(R.plurals.today_words_ready, dueCount, shownDueCount),
+                    style = ReelTheme.type.bodyM,
+                    color = colors.textSecondary,
+                )
+            } else {
+                Text(
+                    text = stringResource(R.string.today_all_caught_up),
+                    style = ReelTheme.type.titleL,
+                    color = colors.textPrimary,
+                )
+                allCaughtUpBody(nextDueAtMs, newToday)?.let { body ->
+                    Spacer(Modifier.height(ReelTheme.spacing.xs))
+                    Text(
+                        text = body,
+                        style = ReelTheme.type.bodyM,
+                        color = colors.textSecondary,
+                    )
+                }
+            }
+        }
+        if (dueCount > 0) {
+            if (rows.isNotEmpty()) {
+                Spacer(Modifier.height(ReelTheme.spacing.m))
+                rows.forEachIndexed { index, row ->
+                    if (index > 0) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = ReelTheme.spacing.l),
+                            thickness = ReelTheme.spacing.hairline,
+                            color = colors.divider,
                         )
-                        .height(ReelTheme.spacing.xs)
-                        .clip(shape)
-                        .background(colors.gold),
+                    }
+                    PreviewWordRow(
+                        row = row,
+                        onClick = { onRowClick(row) },
+                        modifier = Modifier.padding(horizontal = ReelTheme.spacing.l),
+                    )
+                }
+            }
+            Spacer(Modifier.height(ReelTheme.spacing.m))
+            Column(modifier = Modifier.padding(horizontal = ReelTheme.spacing.l)) {
+                if (moreCount > 0) {
+                    Text(
+                        text = stringResource(R.string.today_more_words, moreCount),
+                        style = ReelTheme.type.bodyM,
+                        color = colors.textSecondary,
+                    )
+                    Spacer(Modifier.height(ReelTheme.spacing.s))
+                }
+                ReelButton(
+                    text = stringResource(R.string.today_review_cta),
+                    onClick = onStartReview,
+                    style = ReelButtonStyle.Primary,
                 )
             }
         }
@@ -248,42 +264,165 @@ fun DailyGoalCard(
 }
 
 @Composable
-fun AllCaughtUpCard(
-    nextDueAtMs: Long?,
-    newToday: Int,
+fun RecentWordsSection(
+    rows: List<PreviewRow>,
+    onAllWords: () -> Unit,
+    onRowClick: (PreviewRow) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (rows.isEmpty()) return
+    val colors = ReelTheme.colors
+    val shape = RoundedCornerShape(ReelTheme.radius.card)
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.cardGap),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SectionHeader(
+                text = stringResource(R.string.today_recent_words),
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onAllWords) {
+                Text(
+                    text = stringResource(R.string.today_all_words),
+                    style = ReelTheme.type.label,
+                    color = colors.accent,
+                )
+            }
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .reelSurface(level = 1, shape = shape)
+                .padding(vertical = ReelTheme.spacing.s),
+        ) {
+            rows.forEachIndexed { index, row ->
+                if (index > 0) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = ReelTheme.spacing.l),
+                        thickness = ReelTheme.spacing.hairline,
+                        color = colors.divider,
+                    )
+                }
+                PreviewWordRow(
+                    row = row,
+                    onClick = { onRowClick(row) },
+                    modifier = Modifier.padding(horizontal = ReelTheme.spacing.l),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreviewWordRow(
+    row: PreviewRow,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = ReelTheme.colors
-    val title = if (newToday > 0) {
-        pluralStringResource(R.plurals.today_new_cards_saved, newToday, newToday)
-    } else {
-        stringResource(R.string.today_all_caught_up)
+    val barColor = when (row.accent) {
+        PreviewAccent.Gold -> colors.auraGold
+        PreviewAccent.Teal -> colors.auraTeal
+        PreviewAccent.Rose -> colors.auraRose
+        PreviewAccent.Violet -> colors.auraViolet
     }
-    val body = when {
-        newToday > 0 && nextDueAtMs != null -> stringResource(
-            R.string.today_first_review_at,
-            formatClockTime(nextDueAtMs),
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .reelPress()
+            .clickable(onClick = onClick)
+            .height(IntrinsicSize.Min)
+            .padding(vertical = ReelTheme.spacing.s),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(3.dp)
+                .fillMaxHeight()
+                .background(barColor),
         )
-        newToday > 0 -> stringResource(R.string.today_first_review_tomorrow)
-        nextDueAtMs != null -> stringResource(
-            R.string.today_next_review,
-            formatNextReview(nextDueAtMs),
-        )
-        else -> null
-    }
-    HomeCard(modifier = modifier) {
-        Text(
-            text = title,
-            style = ReelTheme.type.titleL,
-            color = colors.textPrimary,
-        )
-        if (body != null) {
-            Spacer(Modifier.height(ReelTheme.spacing.xs))
+        Spacer(Modifier.width(ReelTheme.spacing.m))
+        Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = body,
+                text = row.word,
+                style = ReelTheme.type.titleM,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = row.meaning,
                 style = ReelTheme.type.bodyM,
                 color = colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
+        }
+    }
+}
+
+@Composable
+private fun allCaughtUpBody(nextDueAtMs: Long?, newToday: Int): String? = when {
+    newToday > 0 && nextDueAtMs != null -> stringResource(
+        R.string.today_first_review_at,
+        formatClockTime(nextDueAtMs),
+    )
+    newToday > 0 -> stringResource(R.string.today_first_review_tomorrow)
+    nextDueAtMs != null -> stringResource(
+        R.string.today_next_review,
+        formatNextReview(nextDueAtMs),
+    )
+    else -> null
+}
+
+@Composable
+fun DailyGoalCard(
+    reviewedToday: Int,
+    goal: Int,
+    modifier: Modifier = Modifier,
+    celebrationToken: Int = 0,
+    onCelebrationFinished: () -> Unit = {},
+) {
+    val colors = ReelTheme.colors
+    val effectiveGoal = goal.coerceAtLeast(1)
+    val reached = reviewedToday >= effectiveGoal
+    val shownReviewed = rememberCountUpValue(reviewedToday)
+    val shownGoal = rememberCountUpValue(effectiveGoal)
+    HomeCard(modifier = modifier) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.l),
+        ) {
+            GoalRing(
+                reviewedToday = reviewedToday,
+                goal = effectiveGoal,
+                diameter = 72.dp,
+                celebrationToken = celebrationToken,
+                onCelebrationFinished = onCelebrationFinished,
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                if (reached) {
+                    Text(
+                        text = stringResource(R.string.today_goal_reached),
+                        style = ReelTheme.type.sectionTitle,
+                        color = colors.gold,
+                    )
+                }
+                Text(
+                    text = stringResource(
+                        R.string.today_goal_progress,
+                        shownReviewed,
+                        shownGoal,
+                    ),
+                    style = if (reached) ReelTheme.type.bodyM else ReelTheme.type.sectionTitle,
+                    color = if (reached) colors.textSecondary else colors.textPrimary,
+                )
+            }
         }
     }
 }
@@ -301,6 +440,7 @@ fun WordOfTheDayCard(
     example: String? = null,
 ) {
     val colors = ReelTheme.colors
+    val haptics = ReelTheme.haptics
     HomeCard(modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -353,7 +493,10 @@ fun WordOfTheDayCard(
         ) {
             ReelButton(
                 text = if (isSaved) "Saved" else "Save to deck",
-                onClick = onSave,
+                onClick = {
+                    if (!isSaved) haptics.confirm()
+                    onSave()
+                },
                 style = if (isSaved) ReelButtonStyle.Ghost else ReelButtonStyle.Secondary,
                 modifier = Modifier.weight(1f),
             )
@@ -378,7 +521,7 @@ private fun LevelPill(text: String) {
         modifier = Modifier
             .clip(shape)
             .border(ReelTheme.spacing.hairline, colors.gold, shape)
-            .padding(horizontal = ReelTheme.spacing.xs, vertical = ReelTheme.spacing.xxs),
+            .padding(horizontal = ReelTheme.spacing.s, vertical = ReelTheme.spacing.xxs),
     )
 }
 
@@ -474,7 +617,7 @@ private fun ListeningPill(text: String) {
         modifier = Modifier
             .clip(shape)
             .background(colors.accent.copy(alpha = 0.12f))
-            .padding(horizontal = ReelTheme.spacing.xs, vertical = ReelTheme.spacing.xxs),
+            .padding(horizontal = ReelTheme.spacing.s, vertical = ReelTheme.spacing.xxs),
     )
 }
 
@@ -492,6 +635,7 @@ fun RecentCapturesCard(
             .clip(shape)
             .background(colors.surface)
             .border(ReelTheme.spacing.hairline, colors.strokeSubtle, shape)
+            .reelPress()
             .clickable(onClick = onClick)
             .padding(ReelTheme.spacing.l),
         verticalAlignment = Alignment.CenterVertically,
@@ -548,7 +692,7 @@ fun ReminderPromptCard(
         ReelButton(
             text = "Turn on reminders",
             onClick = onEnable,
-            style = ReelButtonStyle.Primary,
+            style = ReelButtonStyle.Secondary,
         )
     }
 }
@@ -646,7 +790,7 @@ private fun GameTile(title: String, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .alpha(0.38f)
-            .clip(RoundedCornerShape(ReelTheme.radius.chip))
+            .clip(RoundedCornerShape(ReelTheme.radius.tile))
             .background(colors.elevated)
             .padding(ReelTheme.spacing.s),
     ) {
@@ -723,8 +867,24 @@ private fun StreakAtRiskCardPreview() {
 
 @Preview(showBackground = true)
 @Composable
-private fun DueWordsCardPreview() {
-    ReelTheme { DueWordsCard(dueCount = 12, next24Hours = 8, onStartReview = {}) }
+private fun DueNowCardPreview() {
+    ReelTheme {
+        DueNowCard(
+            dueCount = 12,
+            rows = previewRows(
+                listOf(
+                    PreviewCard(1, "ephemeral", "Lasting for a very short time."),
+                    PreviewCard(2, "lucid", "Expressed clearly and easy to understand."),
+                    PreviewCard(3, "resilient", "Able to recover quickly from difficulty."),
+                ),
+            ).rows,
+            moreCount = 9,
+            nextDueAtMs = null,
+            newToday = 0,
+            onStartReview = {},
+            onRowClick = {},
+        )
+    }
 }
 
 @Preview(showBackground = true)
@@ -735,11 +895,18 @@ private fun DailyGoalCardPreview() {
 
 @Preview(showBackground = true)
 @Composable
-private fun AllCaughtUpCardPreview() {
+private fun RecentWordsSectionPreview() {
     ReelTheme {
-        AllCaughtUpCard(
-            nextDueAtMs = 1_800_000_000_000L,
-            newToday = 2,
+        RecentWordsSection(
+            rows = previewRows(
+                listOf(
+                    PreviewCard(1, "ephemeral", "Lasting for a very short time."),
+                    PreviewCard(2, "lucid", "Expressed clearly and easy to understand."),
+                    PreviewCard(3, "resilient", "Able to recover quickly from difficulty."),
+                ),
+            ).rows,
+            onAllWords = {},
+            onRowClick = {},
         )
     }
 }

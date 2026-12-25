@@ -22,6 +22,15 @@ data class ReelSpacing(
     val screenH: Dp = 24.dp,
     val screenBottom: Dp = 44.dp,
     val minTouchTarget: Dp = 48.dp,
+    val iconS: Dp = 18.dp,
+    val iconM: Dp = 20.dp,
+    val iconL: Dp = 24.dp,
+    val tile: Dp = 36.dp,
+    val listRowHeight: Dp = 56.dp,
+    val listRowHeightWithSubtitle: Dp = 64.dp,
+    val cardPadding: Dp = 16.dp,
+    val cardGap: Dp = 12.dp,
+    val sectionGap: Dp = 20.dp,
     val bottomBarHeight: Dp = 84.dp,
     val controlHeight: Dp = 52.dp,
     val fabSize: Dp = 56.dp,
@@ -31,20 +40,23 @@ data class ReelSpacing(
 
 @Immutable
 data class ReelRadius(
-    val chip: Dp = 4.dp,
-    val input: Dp = 8.dp,
-    val card: Dp = 2.dp,
-    val sheet: Dp = 20.dp,
-    val sheetTop: Dp = 24.dp,
+    val card: Dp = 20.dp,
+    val cardSmall: Dp = 14.dp,
+    val chip: Dp = 999.dp,
+    val input: Dp = 14.dp,
+    val sheet: Dp = 24.dp,
+    val sheetTop: Dp = 28.dp,
+    val button: Dp = 999.dp,
+    val tile: Dp = 12.dp,
 )
 
 val DefaultReelSpacing = ReelSpacing()
 val DefaultReelRadius = ReelRadius()
 
 val ReelShapes = Shapes(
-    extraSmall = RoundedCornerShape(DefaultReelRadius.chip),
-    small = RoundedCornerShape(DefaultReelRadius.input),
-    medium = RoundedCornerShape(DefaultReelRadius.card),
-    large = RoundedCornerShape(DefaultReelRadius.sheet),
-    extraLarge = RoundedCornerShape(DefaultReelRadius.sheetTop),
+    extraSmall = RoundedCornerShape(12.dp),
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )

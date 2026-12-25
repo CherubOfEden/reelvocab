@@ -2,6 +2,16 @@ package app.reelvocab.ui
 
 import app.reelvocab.core.designsystem.icon.ReelIcons
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +35,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -39,12 +50,16 @@ import app.reelvocab.R
 import app.reelvocab.core.designsystem.component.AudioBarState
 import app.reelvocab.core.designsystem.component.AudioPlayerBar
 import app.reelvocab.core.designsystem.component.ConfirmDestructive
+import app.reelvocab.core.designsystem.component.CountUpText
+import app.reelvocab.core.designsystem.component.FlipCard
+import app.reelvocab.core.designsystem.component.GoalRing
 import app.reelvocab.core.designsystem.component.EmptyState
 import app.reelvocab.core.designsystem.component.ErrorState
 import app.reelvocab.core.designsystem.component.GradeBar
 import app.reelvocab.core.designsystem.component.GradeLabels
 import app.reelvocab.core.designsystem.component.GradeTone
 import app.reelvocab.core.designsystem.component.InlineError
+import app.reelvocab.core.designsystem.component.ListRow
 import app.reelvocab.core.designsystem.component.LoadingState
 import app.reelvocab.core.designsystem.component.OfflineBanner
 import app.reelvocab.core.designsystem.component.PermissionSheet
@@ -52,16 +67,25 @@ import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.component.ReelButtonStyle
 import app.reelvocab.core.designsystem.component.ReelChip
 import app.reelvocab.core.designsystem.component.ReelSheet
+import app.reelvocab.core.designsystem.component.ReelSwitch
 import app.reelvocab.core.designsystem.component.ReviewProgressDots
+import app.reelvocab.core.designsystem.component.SectionHeader
+import app.reelvocab.core.designsystem.component.SettingsGroup
+import app.reelvocab.core.designsystem.component.SettingsGroupItem
+import app.reelvocab.core.designsystem.component.Skeleton
+import app.reelvocab.core.designsystem.component.SkeletonList
 import app.reelvocab.core.designsystem.component.StatTile
 import app.reelvocab.core.designsystem.component.StreakRing
 import app.reelvocab.core.designsystem.component.WaveformMini
 import app.reelvocab.core.designsystem.component.WordCard
 import app.reelvocab.core.designsystem.component.WordCardLabels
 import app.reelvocab.core.designsystem.component.WordCardModel
+import app.reelvocab.core.designsystem.icon.ReelIcon
 import app.reelvocab.core.designsystem.illustration.ReelIllustration
 import app.reelvocab.core.designsystem.illustration.ReelIllustrationArt
+import app.reelvocab.core.designsystem.theme.ReelBrushes
 import app.reelvocab.core.designsystem.theme.ReelTheme
+import app.reelvocab.core.designsystem.theme.reelSurface
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -81,6 +105,13 @@ fun DesignSystemGallery(
     var playing by remember { mutableStateOf(false) }
     var sheet by remember { mutableStateOf(GallerySheet.None) }
     var selectedChip by remember { mutableStateOf(0) }
+    var switchOn by remember { mutableStateOf(true) }
+    var motionTab by remember { mutableIntStateOf(0) }
+    var screenPushed by remember { mutableStateOf(false) }
+    var countValue by remember { mutableIntStateOf(12) }
+    var showSkeleton by remember { mutableStateOf(true) }
+    var flipDemo by remember { mutableStateOf(false) }
+    var goalFireToken by remember { mutableIntStateOf(0) }
 
     Column(
         modifier = modifier
@@ -130,6 +161,11 @@ fun DesignSystemGallery(
                     stringResource(R.string.gallery_color_teal) to colors.secondary,
                     stringResource(R.string.gallery_color_rose) to colors.error,
                     stringResource(R.string.gallery_color_green) to colors.success,
+                    stringResource(R.string.gallery_color_surface_high) to colors.surfaceHigh,
+                    stringResource(R.string.gallery_color_aura_gold) to colors.auraGold,
+                    stringResource(R.string.gallery_color_aura_rose) to colors.auraRose,
+                    stringResource(R.string.gallery_color_aura_violet) to colors.auraViolet,
+                    stringResource(R.string.gallery_color_aura_teal) to colors.auraTeal,
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
                     swatches.chunked(4).forEach { row ->
@@ -142,6 +178,57 @@ fun DesignSystemGallery(
                             }
                         }
                     }
+                }
+            }
+
+            GallerySection(title = stringResource(R.string.gallery_section_radii)) {
+                RadiusSamples()
+            }
+
+            GallerySection(title = stringResource(R.string.gallery_section_surfaces)) {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.m)) {
+                    listOf(
+                        stringResource(R.string.gallery_surface_0) to 0,
+                        stringResource(R.string.gallery_surface_1) to 1,
+                        stringResource(R.string.gallery_surface_2) to 2,
+                        stringResource(R.string.gallery_surface_3) to 3,
+                    ).forEach { (label, level) ->
+                        Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                            Text(
+                                text = label,
+                                style = ReelTheme.type.label,
+                                color = colors.textSecondary,
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(64.dp)
+                                    .reelSurface(
+                                        level = level,
+                                        shape = RoundedCornerShape(ReelTheme.radius.card),
+                                    ),
+                            )
+                        }
+                    }
+                }
+            }
+
+            GallerySection(title = stringResource(R.string.gallery_section_gradients)) {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.m)) {
+                    GradientSwatch(
+                        label = stringResource(R.string.gallery_gradient_accent),
+                        modifier = Modifier.background(
+                            brush = ReelBrushes.accent,
+                            shape = RoundedCornerShape(ReelTheme.radius.card),
+                        ),
+                    )
+                    GradientSwatch(
+                        label = stringResource(R.string.gallery_gradient_aura),
+                        modifier = Modifier.background(
+                            brush = ReelBrushes.aura,
+                            shape = RoundedCornerShape(ReelTheme.radius.card),
+                        ),
+                    )
                 }
             }
 
@@ -190,11 +277,78 @@ fun DesignSystemGallery(
                     R.string.gallery_chip_words,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
-                    chipLabels.forEachIndexed { index, label ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
+                        chipLabels.forEachIndexed { index, label ->
+                            ReelChip(
+                                text = stringResource(label),
+                                selected = selectedChip == index,
+                                onClick = { selectedChip = index },
+                            )
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
                         ReelChip(
-                            text = stringResource(label),
-                            selected = selectedChip == index,
-                            onClick = { selectedChip = index },
+                            text = stringResource(R.string.gallery_btn_disabled),
+                            selected = false,
+                            onClick = {},
+                            enabled = false,
+                        )
+                        ReelChip(
+                            text = stringResource(R.string.gallery_btn_primary),
+                            selected = true,
+                            onClick = {},
+                            enabled = false,
+                        )
+                    }
+                }
+            }
+
+            GallerySection(title = stringResource(R.string.gallery_section_components)) {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.cardGap)) {
+                    SectionHeader(text = stringResource(R.string.gallery_section_header_label))
+                    ListRow(
+                        title = stringResource(R.string.gallery_list_row_title),
+                        subtitle = stringResource(R.string.gallery_list_row_subtitle),
+                        icon = {
+                            ReelIcon(
+                                imageVector = ReelIcons.Clapperboard,
+                                contentDescription = null,
+                                modifier = Modifier.size(spacing.iconM),
+                            )
+                        },
+                        trailing = {
+                            Text(
+                                text = stringResource(R.string.gallery_list_row_trailing),
+                                style = ReelTheme.type.bodyM,
+                                color = colors.textSecondary,
+                            )
+                        },
+                        onClick = {},
+                    )
+                    SettingsGroup(
+                        rows = listOf(
+                            SettingsGroupItem(
+                                title = stringResource(R.string.gallery_settings_row_one),
+                                value = stringResource(R.string.gallery_settings_value_on),
+                            ),
+                            SettingsGroupItem(
+                                title = stringResource(R.string.gallery_settings_row_two),
+                                onClick = {},
+                            ),
+                        ),
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(spacing.s),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.gallery_switch_label),
+                            style = ReelTheme.type.bodyM,
+                            color = colors.textPrimary,
+                        )
+                        ReelSwitch(
+                            checked = switchOn,
+                            onCheckedChange = { switchOn = it },
                         )
                     }
                 }
@@ -260,7 +414,6 @@ fun DesignSystemGallery(
                         labels = gradeLabels,
                         onGrade = { tone ->
                             lastGrade = tone
-                            haptics.save()
                         },
                     )
                     val grade = lastGrade
@@ -348,6 +501,191 @@ fun DesignSystemGallery(
                         onPlayPause = {},
                         onKeep = null,
                     )
+                }
+            }
+
+            GallerySection(title = stringResource(R.string.gallery_section_motion)) {
+                val motion = ReelTheme.motion
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
+                    ReelButton(
+                        text = stringResource(R.string.gallery_motion_press),
+                        onClick = { haptics.tick() },
+                        style = ReelButtonStyle.Secondary,
+                    )
+                    ReelButton(
+                        text = stringResource(R.string.gallery_motion_tab),
+                        onClick = { motionTab = if (motionTab == 0) 1 else 0 },
+                        style = ReelButtonStyle.Secondary,
+                    )
+                    AnimatedContent(
+                        targetState = motionTab,
+                        transitionSpec = {
+                            if (motion.tabMs == 0) {
+                                EnterTransition.None togetherWith ExitTransition.None
+                            } else {
+                                (
+                                    fadeIn(tween(motion.tabMs, easing = motion.standardEasing)) +
+                                        slideInVertically(
+                                            animationSpec = tween(
+                                                motion.tabMs,
+                                                easing = motion.standardEasing,
+                                            ),
+                                            initialOffsetY = { it },
+                                        )
+                                    ).togetherWith(
+                                    fadeOut(tween(motion.tabMs, easing = motion.standardEasing)) +
+                                        slideOutVertically(
+                                            animationSpec = tween(
+                                                motion.tabMs,
+                                                easing = motion.standardEasing,
+                                            ),
+                                            targetOffsetY = { -it },
+                                        ),
+                                )
+                            }
+                        },
+                        label = "galleryTabTransition",
+                    ) { tab ->
+                        Text(
+                            text = stringResource(
+                                if (tab == 0) {
+                                    R.string.gallery_motion_tab_a
+                                } else {
+                                    R.string.gallery_motion_tab_b
+                                },
+                            ),
+                            style = ReelTheme.type.bodyL,
+                            color = colors.textPrimary,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.s),
+                    ) {
+                        ReelButton(
+                            text = stringResource(R.string.gallery_motion_push),
+                            onClick = { screenPushed = true },
+                            style = ReelButtonStyle.Secondary,
+                            fillWidth = false,
+                            modifier = Modifier.weight(1f),
+                        )
+                        ReelButton(
+                            text = stringResource(R.string.gallery_motion_pop),
+                            onClick = { screenPushed = false },
+                            style = ReelButtonStyle.Secondary,
+                            fillWidth = false,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    AnimatedContent(
+                        targetState = screenPushed,
+                        transitionSpec = {
+                            if (motion.pushEnterMs == 0) {
+                                EnterTransition.None togetherWith ExitTransition.None
+                            } else {
+                                (
+                                    fadeIn(
+                                        tween(
+                                            motion.pushEnterMs,
+                                            easing = motion.standardEasing,
+                                        ),
+                                    ) + scaleIn(
+                                        animationSpec = tween(
+                                            motion.pushEnterMs,
+                                            easing = motion.standardEasing,
+                                        ),
+                                        initialScale = motion.pushScaleFrom,
+                                    )
+                                    ).togetherWith(
+                                    fadeOut(
+                                        tween(
+                                            motion.pushExitMs,
+                                            easing = motion.standardEasing,
+                                        ),
+                                    ),
+                                )
+                            }
+                        },
+                        label = "galleryPushPop",
+                    ) { pushed ->
+                        Text(
+                            text = stringResource(
+                                if (pushed) {
+                                    R.string.gallery_motion_screen_b
+                                } else {
+                                    R.string.gallery_motion_screen_a
+                                },
+                            ),
+                            style = ReelTheme.type.bodyL,
+                            color = colors.textPrimary,
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(spacing.m),
+                    ) {
+                        CountUpText(
+                            value = countValue,
+                            style = ReelTheme.type.sectionTitle,
+                            color = colors.textPrimary,
+                        )
+                        ReelButton(
+                            text = stringResource(R.string.gallery_motion_count),
+                            onClick = { countValue = if (countValue == 12) 48 else 12 },
+                            style = ReelButtonStyle.Secondary,
+                            fillWidth = false,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    ReelButton(
+                        text = stringResource(R.string.gallery_motion_skeleton),
+                        onClick = { showSkeleton = !showSkeleton },
+                        style = ReelButtonStyle.Secondary,
+                    )
+                    if (showSkeleton) {
+                        SkeletonList(rows = 2, rowHeight = 56.dp)
+                    } else {
+                        Skeleton(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(40.dp),
+                        )
+                    }
+                    ReelButton(
+                        text = stringResource(R.string.gallery_motion_flip),
+                        onClick = { flipDemo = !flipDemo },
+                        style = ReelButtonStyle.Secondary,
+                    )
+                    FlipCard(
+                        flipped = flipDemo,
+                        front = {
+                            MotionDemoFace(
+                                text = stringResource(R.string.gallery_motion_front),
+                            )
+                        },
+                        back = {
+                            MotionDemoFace(
+                                text = stringResource(R.string.gallery_motion_back),
+                            )
+                        },
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(spacing.l),
+                    ) {
+                        GoalRing(
+                            reviewedToday = 10,
+                            goal = 10,
+                            celebrationToken = goalFireToken,
+                        )
+                        ReelButton(
+                            text = stringResource(R.string.gallery_motion_goal),
+                            onClick = { goalFireToken += 1 },
+                            style = ReelButtonStyle.Secondary,
+                            fillWidth = false,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
 
@@ -469,6 +807,26 @@ fun DesignSystemGallery(
 }
 
 @Composable
+private fun MotionDemoFace(text: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(72.dp)
+            .reelSurface(
+                level = 1,
+                shape = RoundedCornerShape(ReelTheme.radius.card),
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = ReelTheme.type.titleM,
+            color = ReelTheme.colors.textPrimary,
+        )
+    }
+}
+
+@Composable
 private fun GallerySection(
     title: String,
     content: @Composable ColumnScope.() -> Unit,
@@ -490,7 +848,7 @@ private fun Swatch(
     color: Color,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(ReelTheme.radius.chip)
+    val shape = RoundedCornerShape(ReelTheme.radius.tile)
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -510,6 +868,75 @@ private fun Swatch(
             color = ReelTheme.colors.textTertiary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun RadiusSamples() {
+    val radius = ReelTheme.radius
+    val spacing = ReelTheme.spacing
+    val colors = ReelTheme.colors
+    val samples = listOf(
+        stringResource(R.string.gallery_radius_card) to radius.card,
+        stringResource(R.string.gallery_radius_card_small) to radius.cardSmall,
+        stringResource(R.string.gallery_radius_chip) to radius.chip,
+        stringResource(R.string.gallery_radius_input) to radius.input,
+        stringResource(R.string.gallery_radius_button) to radius.button,
+        stringResource(R.string.gallery_radius_sheet) to radius.sheet,
+        stringResource(R.string.gallery_radius_sheet_top) to radius.sheetTop,
+        stringResource(R.string.gallery_radius_tile) to radius.tile,
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.m)) {
+        samples.chunked(4).forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.s),
+            ) {
+                row.forEach { (label, corner) ->
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(44.dp)
+                                .reelSurface(
+                                    level = 1,
+                                    shape = RoundedCornerShape(corner),
+                                ),
+                        )
+                        Spacer(Modifier.height(spacing.xxs))
+                        Text(
+                            text = label,
+                            style = ReelTheme.type.label,
+                            color = colors.textTertiary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GradientSwatch(
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.xs)) {
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .height(56.dp),
+        )
+        Text(
+            text = label,
+            style = ReelTheme.type.label,
+            color = ReelTheme.colors.textSecondary,
         )
     }
 }

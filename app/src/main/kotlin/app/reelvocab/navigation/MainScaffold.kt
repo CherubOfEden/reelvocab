@@ -15,6 +15,7 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -61,6 +62,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -199,6 +201,10 @@ fun MainScaffold(
     modifier: Modifier = Modifier,
     themeMode: ThemeMode = ThemeMode.System,
     onThemeModeChange: ((ThemeMode) -> Unit)? = null,
+    hapticsEnabled: Boolean = false,
+    onHapticsEnabledChange: ((Boolean) -> Unit)? = null,
+    reduceMotionEnabled: Boolean = false,
+    onReduceMotionChange: ((Boolean) -> Unit)? = null,
     openReviewRequest: Boolean = false,
     onReviewRequestHandled: () -> Unit = {},
     openSettingsRequest: Boolean = false,
@@ -357,6 +363,10 @@ fun MainScaffold(
         }
     }
     val motion = ReelTheme.motion
+    val tabRoutes = remember {
+        ReelTab.entries.mapNotNull { it.routeClass.qualifiedName }
+    }
+    val tabSlidePx = with(LocalDensity.current) { motion.tabSlide.roundToPx() }
     var keepPlayerChromeHidden by remember { mutableStateOf(false) }
     LaunchedEffect(isPlayerRoute) {
         if (isPlayerRoute) {
@@ -368,34 +378,8 @@ fun MainScaffold(
     }
     val showBottomBar = !isPlayerRoute && !isEditorRoute && !keepPlayerChromeHidden
     val immersivePlayer = isPlayerRoute || keepPlayerChromeHidden
-    val navEnter = if (motion.standardMs == 0) {
-        EnterTransition.None
-    } else {
-        fadeIn(tween(motion.standardMs, easing = motion.standardEasing)) +
-            slideInVertically(
-                animationSpec = tween(motion.standardMs, easing = motion.standardEasing),
-                initialOffsetY = { it / 60 },
-            )
-    }
-    val navExit = if (motion.fastMs == 0) {
-        ExitTransition.None
-    } else {
-        fadeOut(tween(motion.fastMs, easing = motion.standardEasing))
-    }
-    val navPopEnter = if (motion.fastMs == 0) {
-        EnterTransition.None
-    } else {
-        fadeIn(tween(motion.fastMs, easing = motion.standardEasing))
-    }
-    val navPopExit = if (motion.fastMs == 0) {
-        ExitTransition.None
-    } else {
-        fadeOut(tween(motion.fastMs, easing = motion.standardEasing)) +
-            slideOutVertically(
-                animationSpec = tween(motion.fastMs, easing = motion.standardEasing),
-                targetOffsetY = { it / 60 },
-            )
-    }
+    fun isTabRoute(route: String?): Boolean =
+        tabRoutes.any { name -> route?.contains(name) == true }
 
     val startPip: () -> Unit = {
         if (Settings.canDrawOverlays(context)) {
@@ -507,7 +491,7 @@ fun MainScaffold(
         drawerContent = {
             ModalDrawerSheet(
                 drawerState = drawerState,
-                drawerContainerColor = ReelTheme.colors.surface,
+                drawerContainerColor = ReelTheme.colors.surfaceHigh,
                 drawerContentColor = ReelTheme.colors.textPrimary,
                 drawerTonalElevation = 0.dp,
             ) {
@@ -570,10 +554,94 @@ fun MainScaffold(
                 navController = navController,
                 startDestination = TodayRoute,
                 modifier = Modifier.padding(innerPadding),
-                enterTransition = { navEnter },
-                exitTransition = { navExit },
-                popEnterTransition = { navPopEnter },
-                popExitTransition = { navPopExit },
+                enterTransition = {
+                    val bothTabs = isTabRoute(initialState.destination.route) &&
+                        isTabRoute(targetState.destination.route)
+                    when {
+                        motion.standardMs == 0 -> EnterTransition.None
+                        bothTabs -> fadeIn(
+                            tween(motion.tabMs, easing = motion.standardEasing),
+                        ) + slideInVertically(
+                            animationSpec = tween(
+                                motion.tabMs,
+                                easing = motion.standardEasing,
+                            ),
+                            initialOffsetY = { tabSlidePx },
+                        )
+                        else -> fadeIn(
+                            tween(motion.pushEnterMs, easing = motion.standardEasing),
+                        ) + scaleIn(
+                            animationSpec = tween(
+                                motion.pushEnterMs,
+                                easing = motion.standardEasing,
+                            ),
+                            initialScale = motion.pushScaleFrom,
+                        )
+                    }
+                },
+                exitTransition = {
+                    val bothTabs = isTabRoute(initialState.destination.route) &&
+                        isTabRoute(targetState.destination.route)
+                    when {
+                        motion.standardMs == 0 -> ExitTransition.None
+                        bothTabs -> fadeOut(
+                            tween(motion.tabMs, easing = motion.standardEasing),
+                        ) + slideOutVertically(
+                            animationSpec = tween(
+                                motion.tabMs,
+                                easing = motion.standardEasing,
+                            ),
+                            targetOffsetY = { -tabSlidePx },
+                        )
+                        else -> fadeOut(
+                            tween(motion.pushExitMs, easing = motion.standardEasing),
+                        )
+                    }
+                },
+                popEnterTransition = {
+                    val bothTabs = isTabRoute(initialState.destination.route) &&
+                        isTabRoute(targetState.destination.route)
+                    when {
+                        motion.standardMs == 0 -> EnterTransition.None
+                        bothTabs -> fadeIn(
+                            tween(motion.tabMs, easing = motion.standardEasing),
+                        ) + slideInVertically(
+                            animationSpec = tween(
+                                motion.tabMs,
+                                easing = motion.standardEasing,
+                            ),
+                            initialOffsetY = { tabSlidePx },
+                        )
+                        else -> fadeIn(
+                            tween(motion.pushEnterMs, easing = motion.standardEasing),
+                        ) + scaleIn(
+                            animationSpec = tween(
+                                motion.pushEnterMs,
+                                easing = motion.standardEasing,
+                            ),
+                            initialScale = motion.pushScaleFrom,
+                        )
+                    }
+                },
+                popExitTransition = {
+                    val bothTabs = isTabRoute(initialState.destination.route) &&
+                        isTabRoute(targetState.destination.route)
+                    when {
+                        motion.standardMs == 0 -> ExitTransition.None
+                        bothTabs -> fadeOut(
+                            tween(motion.tabMs, easing = motion.standardEasing),
+                        ) + slideOutVertically(
+                            animationSpec = tween(
+                                motion.tabMs,
+                                easing = motion.standardEasing,
+                            ),
+                            targetOffsetY = { -tabSlidePx },
+                        )
+                        else -> fadeOut(
+                            tween(motion.pushExitMs, easing = motion.standardEasing),
+                        )
+                    }
+                },
             ) {
                 composable<TodayRoute> {
                     val todayViewModel: TodayViewModel = hiltViewModel()
@@ -849,6 +917,10 @@ fun MainScaffold(
                         },
                         themeMode = themeMode,
                         onThemeModeChange = onThemeModeChange,
+                        hapticsEnabled = hapticsEnabled,
+                        onHapticsEnabledChange = onHapticsEnabledChange,
+                        reduceMotionEnabled = reduceMotionEnabled,
+                        onReduceMotionChange = onReduceMotionChange,
                         reminderEnabled = reminderEnabled,
                         onOpenReminders = {
                             reopenDrawerOnHome = DrawerBackPolicy.onOtherNavigation()
@@ -1060,6 +1132,7 @@ private fun ReelBottomBar(
     onSelect: (ReelTab) -> Unit,
 ) {
     val colors = ReelTheme.colors
+    val haptics = ReelTheme.haptics
     Column(modifier = Modifier.background(colors.base)) {
         ReelRule()
         NavigationBar(
@@ -1070,7 +1143,10 @@ private fun ReelBottomBar(
             ReelTab.entries.forEach { tab ->
                 NavigationBarItem(
                     selected = selectedTab == tab,
-                    onClick = { onSelect(tab) },
+                    onClick = {
+                        haptics.tick()
+                        onSelect(tab)
+                    },
                     icon = {
                         Icon(
                             imageVector = tab.icon,

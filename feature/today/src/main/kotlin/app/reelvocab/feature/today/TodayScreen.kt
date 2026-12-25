@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Immutable
@@ -20,21 +19,16 @@ import app.reelvocab.core.designsystem.component.DictionaryDetailLabels
 import app.reelvocab.core.designsystem.component.DictionaryDetailModel
 import app.reelvocab.core.designsystem.component.DictionaryDetailSheet
 import app.reelvocab.core.designsystem.theme.ReelTheme
-import app.reelvocab.feature.today.home.AllCaughtUpCard
-import app.reelvocab.feature.today.home.AnnouncementCard
-import app.reelvocab.feature.today.home.BackupNudgeCard
 import app.reelvocab.feature.today.home.CinemaCard
 import app.reelvocab.feature.today.home.CinemaCardUi
 import app.reelvocab.feature.today.home.DailyGoalCard
-import app.reelvocab.feature.today.home.DueWordsCard
-import app.reelvocab.feature.today.home.GamesMenuCard
+import app.reelvocab.feature.today.home.DueNowCard
 import app.reelvocab.feature.today.home.HomeHeader
 import app.reelvocab.feature.today.home.OfflineChipCard
 import app.reelvocab.feature.today.home.OnboardingCard
-import app.reelvocab.feature.today.home.RecentCapturesCard
+import app.reelvocab.feature.today.home.PreviewRow
+import app.reelvocab.feature.today.home.RecentWordsSection
 import app.reelvocab.feature.today.home.ReminderPromptCard
-import app.reelvocab.feature.today.home.RestoreCard
-import app.reelvocab.feature.today.home.StreakAtRiskCard
 import app.reelvocab.feature.today.home.WordOfTheDayCard
 import app.reelvocab.feature.today.home.WordOfDayUi
 import kotlinx.serialization.Serializable
@@ -46,6 +40,9 @@ data object TodayRoute
 data class TodayUiState(
     val streakDays: Int = 0,
     val dueCount: Int = 0,
+    val dueRows: List<PreviewRow> = emptyList(),
+    val dueMoreCount: Int = 0,
+    val recentRows: List<PreviewRow> = emptyList(),
     val cardCount: Int = 0,
     val loading: Boolean = true,
     val stats: StudyStats? = null,
@@ -54,6 +51,9 @@ data class TodayUiState(
     val cinemaCard: CinemaCardUi? = null,
     val cinemaCyclesAvailable: Boolean = true,
     val dateLabel: String = "",
+    val goal: Int = 10,
+    val goalCelebrationToken: Int = 0,
+    val goalCelebrationVisible: Boolean = false,
     val wordDetail: DictionaryDetailModel? = null,
     val wordDetailLoading: Boolean = false,
     val wordDetailMissingWord: String? = null,
@@ -102,6 +102,8 @@ fun TodayScreen(
                 onOpenAlarm = onOpenAlarm,
                 onOpenNotifications = onOpenNotifications,
             )
+            val showOfflineChip = visibleCards.any { it == HomeCard.OfflineChip }
+            val showReminderPrompt = visibleCards.any { it == HomeCard.ReminderPrompt }
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -110,70 +112,90 @@ fun TodayScreen(
                     start = ReelTheme.spacing.l,
                     top = ReelTheme.spacing.m,
                     end = ReelTheme.spacing.l,
-                    bottom = ReelTheme.spacing.xl,
+                    bottom = ReelTheme.spacing.screenBottom,
                 ),
-                verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
+                verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.l),
             ) {
-                items(
-                    items = visibleCards,
-                    key = { it::class.qualifiedName ?: it.hashCode().toString() },
-                ) { card ->
-                    when (card) {
-                        HomeCard.OfflineChip -> OfflineChipCard()
-                        HomeCard.Onboarding -> OnboardingCard()
-                        HomeCard.RestoreCard -> RestoreCard(onRestore = onOpenSettings)
-                        is HomeCard.StreakAtRisk -> StreakAtRiskCard(streak = card.streak)
-                        is HomeCard.DueWords -> DueWordsCard(
-                            dueCount = card.dueCount,
-                            next24Hours = card.next24Hours,
+                if (showOfflineChip) {
+                    item(key = "offline") { OfflineChipCard() }
+                }
+                if (state.cardCount == 0) {
+                    item(key = "onboarding") { OnboardingCard() }
+                } else {
+                    item(key = "due-now") {
+                        DueNowCard(
+                            dueCount = state.dueCount,
+                            rows = state.dueRows,
+                            moreCount = state.dueMoreCount,
+                            nextDueAtMs = state.stats?.nextDueAtMs,
+                            newToday = state.stats?.newToday ?: 0,
                             onStartReview = onStartReview,
+                            onRowClick = { row ->
+                                viewModel.openWordDetail(row.word, row.fullMeaning)
+                            },
                         )
-                        is HomeCard.DailyGoal -> DailyGoalCard(
-                            reviewedToday = card.reviewedToday,
-                            goal = card.goal,
-                        )
-                        is HomeCard.AllCaughtUp -> AllCaughtUpCard(
-                            nextDueAtMs = card.nextDueAtMs,
-                            newToday = card.newToday,
-                        )
-                        HomeCard.WordOfTheDay -> state.wordOfTheDay?.let { w ->
-                            WordOfTheDayCard(
-                                word = w.word,
-                                level = w.level,
-                                ipa = w.ipa,
-                                shortDefinition = w.definition,
-                                isSaved = w.isSaved,
-                                onSave = viewModel::saveWordOfDay,
-                                onExplore = viewModel::openWordOfDayDetail,
-                                example = w.example,
+                    }
+                }
+                if (state.cardCount > 0) {
+                    state.stats?.let { stats ->
+                        item(key = "daily-goal") {
+                            DailyGoalCard(
+                                reviewedToday = stats.reviewedToday,
+                                goal = state.goal,
+                                celebrationToken = if (state.goalCelebrationVisible) {
+                                    state.goalCelebrationToken
+                                } else {
+                                    0
+                                },
+                                onCelebrationFinished = viewModel::clearGoalCelebration,
                             )
                         }
-                        HomeCard.CinemaCard -> state.cinemaCard?.let { c ->
-                            CinemaCard(
-                                kind = c.kind,
-                                title = c.title,
-                                subtitle = c.subtitle,
-                                body = c.body,
-                                listeningPill = c.listeningPill,
-                                onAnother = viewModel::cycleCinemaCard,
-                                showAnother = state.cinemaCyclesAvailable,
-                            )
-                        }
-                        is HomeCard.RecentCaptures -> RecentCapturesCard(
-                            count = card.count,
-                            onClick = {},
+                    }
+                }
+                if (state.recentRows.isNotEmpty()) {
+                    item(key = "recent-words") {
+                        RecentWordsSection(
+                            rows = state.recentRows,
+                            onAllWords = onOpenDeck,
+                            onRowClick = { row ->
+                                viewModel.openWordDetail(row.word, row.fullMeaning)
+                            },
                         )
-                        HomeCard.ReminderPrompt -> ReminderPromptCard(
+                    }
+                }
+                state.wordOfTheDay?.let { w ->
+                    item(key = "word-of-the-day") {
+                        WordOfTheDayCard(
+                            word = w.word,
+                            level = w.level,
+                            ipa = w.ipa,
+                            shortDefinition = w.definition,
+                            isSaved = w.isSaved,
+                            onSave = viewModel::saveWordOfDay,
+                            onExplore = viewModel::openWordOfDayDetail,
+                            example = w.example,
+                        )
+                    }
+                }
+                state.cinemaCard?.let { c ->
+                    item(key = "cinema") {
+                        CinemaCard(
+                            kind = c.kind,
+                            title = c.title,
+                            subtitle = c.subtitle,
+                            body = c.body,
+                            listeningPill = c.listeningPill,
+                            onAnother = viewModel::cycleCinemaCard,
+                            showAnother = state.cinemaCyclesAvailable,
+                        )
+                    }
+                }
+                if (showReminderPrompt) {
+                    item(key = "reminder-prompt") {
+                        ReminderPromptCard(
                             onEnable = onEnableReminders,
                             onDismiss = onDismissReminderPrompt,
                         )
-                        HomeCard.BackupNudge -> BackupNudgeCard(
-                            lastBackupAtMs = null,
-                            onBackup = onOpenSettings,
-                            onDismiss = {},
-                        )
-                        is HomeCard.Announcement -> AnnouncementCard(text = card.text)
-                        HomeCard.GamesMenu -> GamesMenuCard()
                     }
                 }
             }

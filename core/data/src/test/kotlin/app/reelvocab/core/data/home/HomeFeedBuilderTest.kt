@@ -68,7 +68,7 @@ class HomeFeedBuilderTest {
         assertTrue(cards.contains(HomeCard.WordOfTheDay))
         assertTrue(cards.contains(HomeCard.CinemaCard))
         assertFalse(cards.contains(HomeCard.RestoreCard))
-        assertTrue(cards.contains(HomeCard.GamesMenu))
+        assertFalse(cards.contains(HomeCard.GamesMenu))
         assertFalse(cards.any { it is HomeCard.DueWords })
         assertFalse(cards.any { it is HomeCard.DailyGoal })
         assertFalse(cards.any { it is HomeCard.AllCaughtUp })
@@ -244,10 +244,10 @@ class HomeFeedBuilderTest {
     }
 
     @Test
-    fun gamesMenu_isAlwaysLast() {
+    fun gamesMenu_hiddenWhenFlagFalse() {
         val words = build(inputs(deckWordCount = 5, dueCount = 3, announcementText = "Hi"))
-        assertEquals(HomeCard.GamesMenu, words.last())
+        assertFalse(words.contains(HomeCard.GamesMenu))
         val empty = build(inputs(deckWordCount = 0))
-        assertEquals(HomeCard.GamesMenu, empty.last())
+        assertFalse(empty.contains(HomeCard.GamesMenu))
     }
 }

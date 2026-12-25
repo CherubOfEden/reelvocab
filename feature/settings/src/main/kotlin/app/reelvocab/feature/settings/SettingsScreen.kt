@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
@@ -45,10 +46,14 @@ import app.reelvocab.core.data.bubble.encodeMenuModes
 import app.reelvocab.core.data.bubble.groupCaptureModes
 import app.reelvocab.core.data.bubble.parseMenuModes
 import app.reelvocab.core.designsystem.component.CardSurface
-import app.reelvocab.core.designsystem.component.ReelListRow
+import app.reelvocab.core.designsystem.component.ListRow
 import app.reelvocab.core.designsystem.component.ReelScreenHeader
-import app.reelvocab.core.designsystem.component.ReelSectionLabel
+import app.reelvocab.core.designsystem.component.ReelSwitch
+import app.reelvocab.core.designsystem.component.SectionHeader
+import app.reelvocab.core.designsystem.component.SettingsGroup
+import app.reelvocab.core.designsystem.component.SettingsGroupItem
 import app.reelvocab.core.designsystem.theme.ReelTheme
+import app.reelvocab.core.designsystem.theme.systemAnimationsDisabled
 import java.io.File
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -98,6 +103,10 @@ fun SettingsScreen(
     onOpenOverlaySettings: (() -> Unit)? = null,
     themeMode: ThemeMode = ThemeMode.System,
     onThemeModeChange: ((ThemeMode) -> Unit)? = null,
+    hapticsEnabled: Boolean = false,
+    onHapticsEnabledChange: ((Boolean) -> Unit)? = null,
+    reduceMotionEnabled: Boolean = false,
+    onReduceMotionChange: ((Boolean) -> Unit)? = null,
     reminderEnabled: Boolean = false,
     onOpenReminders: (() -> Unit)? = null,
     appVersion: String = "",
@@ -174,7 +183,7 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
             top = ReelTheme.spacing.xl,
             bottom = ReelTheme.spacing.screenBottom,
         ),
-        verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
+        verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.cardGap),
     ) {
         item {
             ReelScreenHeader(
@@ -187,7 +196,7 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
             SettingsSectionHeader(text = stringResource(R.string.settings_section_cloud))
         }
         item {
-            CardSurface {
+            CardSurface(contentPadding = PaddingValues(ReelTheme.spacing.cardPadding)) {
                 Text(
                     text = stringResource(R.string.settings_ai_title),
                     style = ReelTheme.type.titleM,
@@ -202,18 +211,22 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
             }
         }
         item {
-            SettingsRow(
-                label = stringResource(R.string.settings_cloud_toggle),
-                value = stringResource(
-                    if (cloud.enabled) {
-                        R.string.settings_cloud_on
-                    } else {
-                        R.string.settings_cloud_off
-                    },
+            SettingsGroup(
+                rows = listOf(
+                    SettingsGroupItem(
+                        title = stringResource(R.string.settings_cloud_toggle),
+                        value = stringResource(
+                            if (cloud.enabled) {
+                                R.string.settings_cloud_on
+                            } else {
+                                R.string.settings_cloud_off
+                            },
+                        ),
+                        onClick = onCloudChange?.let { change ->
+                            { change(cloud.copy(enabled = !cloud.enabled)) }
+                        },
+                    ),
                 ),
-                onClick = onCloudChange?.let { change ->
-                    { change(cloud.copy(enabled = !cloud.enabled)) }
-                },
             )
         }
 
@@ -221,9 +234,13 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
             SettingsSectionHeader(text = stringResource(R.string.settings_section_plan))
         }
         item {
-            SettingsRow(
-                label = stringResource(R.string.settings_plan_label),
-                value = stringResource(R.string.settings_plan_value),
+            SettingsGroup(
+                rows = listOf(
+                    SettingsGroupItem(
+                        title = stringResource(R.string.settings_plan_label),
+                        value = stringResource(R.string.settings_plan_value),
+                    ),
+                ),
             )
         }
 
@@ -231,95 +248,140 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
             SettingsSectionHeader(text = stringResource(R.string.settings_section_appearance))
         }
         item {
-            SettingsRow(
-                label = stringResource(R.string.settings_appearance_label),
-                value = stringResource(themeMode.labelRes),
-                onClick = if (onThemeModeChange != null) {
-                    { showThemePicker = true }
-                } else {
-                    null
-                },
+            SettingsGroup(
+                rows = listOf(
+                    SettingsGroupItem(
+                        title = stringResource(R.string.settings_appearance_label),
+                        value = stringResource(themeMode.labelRes),
+                        onClick = if (onThemeModeChange != null) {
+                            { showThemePicker = true }
+                        } else {
+                            null
+                        },
+                    ),
+                ),
             )
         }
 
         item {
+            SettingsSectionHeader(text = stringResource(R.string.settings_section_feel))
+        }
+        item {
+            val systemReduce = systemAnimationsDisabled(context)
+            val reduceChecked = reduceMotionEnabled || systemReduce
+            CardSurface(contentPadding = PaddingValues(0.dp)) {
+                ListRow(
+                    title = stringResource(R.string.settings_feel_haptics),
+                    trailing = {
+                        ReelSwitch(
+                            checked = hapticsEnabled,
+                            onCheckedChange = { onHapticsEnabledChange?.invoke(it) },
+                            enabled = onHapticsEnabledChange != null,
+                        )
+                    },
+                    onClick = onHapticsEnabledChange?.let { change ->
+                        { change(!hapticsEnabled) }
+                    },
+                )
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = ReelTheme.spacing.cardPadding),
+                    thickness = ReelTheme.spacing.hairline,
+                    color = colors.divider,
+                )
+                ListRow(
+                    title = stringResource(R.string.settings_feel_reduce_motion),
+                    subtitle = if (systemReduce) {
+                        stringResource(R.string.settings_feel_reduce_motion_system)
+                    } else {
+                        null
+                    },
+                    trailing = {
+                        ReelSwitch(
+                            checked = reduceChecked,
+                            onCheckedChange = { onReduceMotionChange?.invoke(it) },
+                            enabled = onReduceMotionChange != null && !systemReduce,
+                        )
+                    },
+                    onClick = if (onReduceMotionChange != null && !systemReduce) {
+                        { onReduceMotionChange(!reduceMotionEnabled) }
+                    } else {
+                        null
+                    },
+                )
+            }
+        }
+        item {
             SettingsSectionHeader(text = stringResource(R.string.settings_section_capture))
         }
         item {
-            SettingsRow(
-                label = stringResource(R.string.settings_floating_capture_label),
-                value = stringResource(R.string.settings_floating_capture_value),
-                onClick = onEnableFloatingCapture,
-            )
-        }
-        item {
-            SettingsRow(
-                label = stringResource(R.string.settings_overlay_label),
-                value = stringResource(
-                    if (overlayAvailable) {
-                        R.string.settings_overlay_allowed
-                    } else {
-                        R.string.settings_overlay_blocked
-                    },
+            SettingsGroup(
+                rows = listOf(
+                    SettingsGroupItem(
+                        title = stringResource(R.string.settings_floating_capture_label),
+                        value = stringResource(R.string.settings_floating_capture_value),
+                        onClick = onEnableFloatingCapture,
+                    ),
+                    SettingsGroupItem(
+                        title = stringResource(R.string.settings_overlay_label),
+                        value = stringResource(
+                            if (overlayAvailable) {
+                                R.string.settings_overlay_allowed
+                            } else {
+                                R.string.settings_overlay_blocked
+                            },
+                        ),
+                        onClick = onOpenOverlaySettings,
+                    ),
+                    SettingsGroupItem(
+                        title = stringResource(R.string.settings_word_mode_label),
+                        value = stringResource(wordMode.labelRes),
+                        onClick = if (onWordModeChange != null) {
+                            { showWordPicker = true }
+                        } else {
+                            null
+                        },
+                    ),
+                    SettingsGroupItem(
+                        title = stringResource(R.string.settings_crop_overlay_label),
+                        value = stringResource(
+                            if (cropOverlayEnabled) {
+                                R.string.settings_crop_overlay_on
+                            } else {
+                                R.string.settings_crop_overlay_off
+                            },
+                        ),
+                        onClick = onToggleCropOverlay,
+                    ),
+                    SettingsGroupItem(
+                        title = stringResource(R.string.settings_crop_style_label),
+                        value = stringResource(
+                            if (cropStyle == "drag") {
+                                R.string.settings_crop_style_drag
+                            } else {
+                                R.string.settings_crop_style_swipe
+                            },
+                        ),
+                        onClick = onCropStyleChange?.let { change ->
+                            { change(if (cropStyle == "drag") "swipe" else "drag") }
+                        },
+                    ),
+                    SettingsGroupItem(
+                        title = stringResource(R.string.settings_crop_mask_label),
+                        value = stringResource(
+                            if (cropMaskEnabled) {
+                                R.string.settings_crop_overlay_on
+                            } else {
+                                R.string.settings_crop_overlay_off
+                            },
+                        ),
+                        onClick = onToggleCropMask,
+                    ),
                 ),
-                onClick = onOpenOverlaySettings,
-            )
-        }
-        item {
-            SettingsRow(
-                label = stringResource(R.string.settings_word_mode_label),
-                value = stringResource(wordMode.labelRes),
-                onClick = if (onWordModeChange != null) {
-                    { showWordPicker = true }
-                } else {
-                    null
-                },
-            )
-        }
-        item {
-            SettingsRow(
-                label = stringResource(R.string.settings_crop_overlay_label),
-                value = stringResource(
-                    if (cropOverlayEnabled) {
-                        R.string.settings_crop_overlay_on
-                    } else {
-                        R.string.settings_crop_overlay_off
-                    },
-                ),
-                onClick = onToggleCropOverlay,
-            )
-        }
-        item {
-            SettingsRow(
-                label = stringResource(R.string.settings_crop_style_label),
-                value = stringResource(
-                    if (cropStyle == "drag") {
-                        R.string.settings_crop_style_drag
-                    } else {
-                        R.string.settings_crop_style_swipe
-                    },
-                ),
-                onClick = onCropStyleChange?.let { change ->
-                    { change(if (cropStyle == "drag") "swipe" else "drag") }
-                },
-            )
-        }
-        item {
-            SettingsRow(
-                label = stringResource(R.string.settings_crop_mask_label),
-                value = stringResource(
-                    if (cropMaskEnabled) {
-                        R.string.settings_crop_overlay_on
-                    } else {
-                        R.string.settings_crop_overlay_off
-                    },
-                ),
-                onClick = onToggleCropMask,
             )
         }
         if (cropMaskEnabled) {
             item {
-                CardSurface {
+                CardSurface(contentPadding = PaddingValues(ReelTheme.spacing.cardPadding)) {
                     Text(
                         text = stringResource(R.string.settings_crop_mask_help),
                         style = ReelTheme.type.bodyM,
@@ -333,45 +395,43 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
             SettingsSectionHeader(text = stringResource(R.string.settings_section_bubble))
         }
         item {
-            SettingsRow(
-                label = stringResource(R.string.settings_bubble_sleep_opacity_label),
-                value = "${(bubbleSettings.sleepOpacity * 100).toInt()}%",
-                onClick = { onBubbleSettingsChange?.let { showSleepOpacityDialog = true } },
+            SettingsGroup(
+                rows = listOf(
+                    SettingsGroupItem(
+                        title = stringResource(R.string.settings_bubble_sleep_opacity_label),
+                        value = "${(bubbleSettings.sleepOpacity * 100).toInt()}%",
+                        onClick = { onBubbleSettingsChange?.let { showSleepOpacityDialog = true } },
+                    ),
+                    SettingsGroupItem(
+                        title = stringResource(R.string.settings_bubble_auto_sleep_label),
+                        value = when (bubbleSettings.autoSleepSeconds) {
+                            0 -> stringResource(R.string.settings_bubble_auto_sleep_off)
+                            5 -> "5s"
+                            10 -> "10s"
+                            30 -> "30s"
+                            else -> "Off"
+                        },
+                        onClick = { onBubbleSettingsChange?.let { showAutoSleepDialog = true } },
+                    ),
+                    SettingsGroupItem(
+                        title = stringResource(R.string.settings_bubble_recording_opacity_label),
+                        value = "${(bubbleSettings.recordingOpacity * 100).toInt()}%",
+                        onClick = { onBubbleSettingsChange?.let { showRecordingOpacityDialog = true } },
+                    ),
+                    SettingsGroupItem(
+                        title = stringResource(R.string.settings_bubble_watermark_label),
+                        value = if (bubbleSettings.watermarkMode == "icon") {
+                            stringResource(R.string.settings_bubble_watermark_icon)
+                        } else {
+                            bubbleSettings.watermarkText.ifBlank { "Custom" }
+                        },
+                        onClick = { onBubbleSettingsChange?.let { showWatermarkDialog = true } },
+                    ),
+                ),
             )
         }
         item {
-            SettingsRow(
-                label = stringResource(R.string.settings_bubble_auto_sleep_label),
-                value = when (bubbleSettings.autoSleepSeconds) {
-                    0 -> stringResource(R.string.settings_bubble_auto_sleep_off)
-                    5 -> "5s"
-                    10 -> "10s"
-                    30 -> "30s"
-                    else -> "Off"
-                },
-                onClick = { onBubbleSettingsChange?.let { showAutoSleepDialog = true } },
-            )
-        }
-        item {
-            SettingsRow(
-                label = stringResource(R.string.settings_bubble_recording_opacity_label),
-                value = "${(bubbleSettings.recordingOpacity * 100).toInt()}%",
-                onClick = { onBubbleSettingsChange?.let { showRecordingOpacityDialog = true } },
-            )
-        }
-        item {
-            SettingsRow(
-                label = stringResource(R.string.settings_bubble_watermark_label),
-                value = if (bubbleSettings.watermarkMode == "icon") {
-                    stringResource(R.string.settings_bubble_watermark_icon)
-                } else {
-                    bubbleSettings.watermarkText.ifBlank { "Custom" }
-                },
-                onClick = { onBubbleSettingsChange?.let { showWatermarkDialog = true } },
-            )
-        }
-        item {
-            CardSurface {
+            CardSurface(contentPadding = PaddingValues(ReelTheme.spacing.cardPadding)) {
                 Text(
                     text = stringResource(R.string.settings_bubble_watermark_help),
                     style = ReelTheme.type.bodyM,
@@ -379,26 +439,23 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                 )
             }
         }
-        if (bubbleSettings.watermarkMode == "text") {
-            item {
-                SettingsRow(
-                    label = stringResource(R.string.settings_bubble_font_size_label),
+        item {
+            val bubbleRows = mutableListOf<SettingsGroupItem>()
+            if (bubbleSettings.watermarkMode == "text") {
+                bubbleRows += SettingsGroupItem(
+                    title = stringResource(R.string.settings_bubble_font_size_label),
                     value = "${bubbleSettings.watermarkFontSize.toInt()}sp",
                     onClick = { onBubbleSettingsChange?.let { showFontSizeDialog = true } },
                 )
             }
-        }
-        item {
-            SettingsRow(
-                label = stringResource(R.string.settings_bubble_border_size_label),
+            bubbleRows += SettingsGroupItem(
+                title = stringResource(R.string.settings_bubble_border_size_label),
                 value = if (bubbleSettings.bubbleBorderSize == 0f) "Off" else "${bubbleSettings.bubbleBorderSize}dp",
                 onClick = { onBubbleSettingsChange?.let { showBorderSizeDialog = true } },
             )
-        }
-        if (bubbleSettings.watermarkMode == "text") {
-            item {
-                SettingsRow(
-                    label = stringResource(R.string.settings_bubble_layout_mode_label),
+            if (bubbleSettings.watermarkMode == "text") {
+                bubbleRows += SettingsGroupItem(
+                    title = stringResource(R.string.settings_bubble_layout_mode_label),
                     value = if (bubbleSettings.watermarkLayoutMode == "stacked") {
                         stringResource(R.string.settings_bubble_watermark_stacked)
                     } else {
@@ -406,21 +463,13 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                     },
                     onClick = { onBubbleSettingsChange?.let { showLayoutModeDialog = true } },
                 )
-            }
-        }
-        if (bubbleSettings.watermarkMode == "text") {
-            item {
-                SettingsRow(
-                    label = stringResource(R.string.settings_bubble_lines_label),
+                bubbleRows += SettingsGroupItem(
+                    title = stringResource(R.string.settings_bubble_lines_label),
                     value = "${bubbleSettings.watermarkLines}",
                     onClick = { onBubbleSettingsChange?.let { showLinesDialog = true } },
                 )
-            }
-        }
-        if (bubbleSettings.watermarkMode == "text") {
-            item {
-                SettingsRow(
-                    label = stringResource(R.string.settings_bubble_text_align_label),
+                bubbleRows += SettingsGroupItem(
+                    title = stringResource(R.string.settings_bubble_text_align_label),
                     value = when (bubbleSettings.watermarkTextAlign) {
                         "left" -> stringResource(R.string.settings_bubble_text_align_left)
                         "right" -> stringResource(R.string.settings_bubble_text_align_right)
@@ -429,26 +478,20 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                     onClick = { onBubbleSettingsChange?.let { showTextAlignDialog = true } },
                 )
             }
-        }
-        if (bubbleSettings.watermarkMode == "image") {
-            item {
-                SettingsRow(
-                    label = stringResource(R.string.settings_bubble_watermark_image),
+            if (bubbleSettings.watermarkMode == "image") {
+                bubbleRows += SettingsGroupItem(
+                    title = stringResource(R.string.settings_bubble_watermark_image),
                     value = if (bubbleSettings.watermarkImageUri.isBlank()) "None" else "Selected",
                     onClick = { watermarkImagePicker.launch("image/*") },
                 )
-            }
-            item {
-                SettingsRow(
-                    label = stringResource(R.string.settings_bubble_image_size_label),
+                bubbleRows += SettingsGroupItem(
+                    title = stringResource(R.string.settings_bubble_image_size_label),
                     value = "${bubbleSettings.watermarkImageSize.toInt()}dp",
                     onClick = { onBubbleSettingsChange?.let { showImageSizeDialog = true } },
                 )
             }
-        }
-        item {
-            SettingsRow(
-                label = stringResource(R.string.settings_bubble_tap_label),
+            bubbleRows += SettingsGroupItem(
+                title = stringResource(R.string.settings_bubble_tap_label),
                 value = if (bubbleSettings.bubbleTap == "menu") {
                     stringResource(R.string.settings_bubble_tap_menu)
                 } else {
@@ -456,10 +499,8 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                 },
                 onClick = { onBubbleSettingsChange?.let { showBubbleTapDialog = true } },
             )
-        }
-        item {
-            SettingsRow(
-                label = stringResource(R.string.settings_bubble_default_mode_label),
+            bubbleRows += SettingsGroupItem(
+                title = stringResource(R.string.settings_bubble_default_mode_label),
                 value = when (bubbleSettings.defaultMode) {
                     "smart_copy" -> stringResource(R.string.settings_word_mode_smart_copy)
                     "smart_ok" -> stringResource(R.string.settings_word_mode_smart_ok)
@@ -471,10 +512,8 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                 },
                 onClick = { onBubbleSettingsChange?.let { showDefaultModeDialog = true } },
             )
-        }
-        item {
-            SettingsRow(
-                label = stringResource(R.string.settings_bubble_menu_items_label),
+            bubbleRows += SettingsGroupItem(
+                title = stringResource(R.string.settings_bubble_menu_items_label),
                 value = if (enabledMenuModes.size >= totalMenuModes) {
                     stringResource(R.string.settings_bubble_menu_all)
                 } else {
@@ -486,72 +525,70 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                 },
                 onClick = { onBubbleSettingsChange?.let { showMenuItemsDialog = true } },
             )
-        }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && onRequestAddTile != null) {
-            item {
-                SettingsRow(
-                    label = stringResource(R.string.settings_bubble_add_tile_label),
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && onRequestAddTile != null) {
+                bubbleRows += SettingsGroupItem(
+                    title = stringResource(R.string.settings_bubble_add_tile_label),
                     value = null,
                     onClick = onRequestAddTile,
                 )
             }
+            SettingsGroup(rows = bubbleRows)
         }
 
         item {
             SettingsSectionHeader(text = stringResource(R.string.settings_section_reminders))
         }
         item {
-            SettingsRow(
-                label = stringResource(R.string.settings_reminders_label),
-                value = stringResource(
-                    if (reminderEnabled) {
-                        R.string.settings_reminder_on
-                    } else {
-                        R.string.settings_reminder_off
-                    },
+            SettingsGroup(
+                rows = listOf(
+                    SettingsGroupItem(
+                        title = stringResource(R.string.settings_reminders_label),
+                        value = stringResource(
+                            if (reminderEnabled) {
+                                R.string.settings_reminder_on
+                            } else {
+                                R.string.settings_reminder_off
+                            },
+                        ),
+                        onClick = onOpenReminders,
+                    ),
                 ),
-                onClick = onOpenReminders,
             )
         }
 
         item {
             SettingsSectionHeader(text = stringResource(R.string.settings_section_about))
         }
-        if (appVersion.isNotEmpty()) {
-            item {
-                SettingsRow(
-                    label = stringResource(R.string.settings_version_label),
+        item {
+            val aboutRows = mutableListOf<SettingsGroupItem>()
+            if (appVersion.isNotEmpty()) {
+                aboutRows += SettingsGroupItem(
+                    title = stringResource(R.string.settings_version_label),
                     value = appVersion,
                 )
-            }
-            if (appBuildSha.isNotEmpty()) {
-                item {
-                    SettingsRow(
-                        label = stringResource(R.string.settings_build_label),
+                if (appBuildSha.isNotEmpty()) {
+                    aboutRows += SettingsGroupItem(
+                        title = stringResource(R.string.settings_build_label),
                         value = appBuildSha,
                     )
                 }
-            }
-            if (appVersionConfig > 0) {
-                item {
-                    SettingsRow(
-                        label = "Build Config",
+                if (appVersionConfig > 0) {
+                    aboutRows += SettingsGroupItem(
+                        title = "Build Config",
                         value = "Config $appVersionConfig",
                     )
                 }
             }
-        }
-        item {
-            SettingsRow(
-                label = stringResource(R.string.settings_licenses_label),
+            aboutRows += SettingsGroupItem(
+                title = stringResource(R.string.settings_licenses_label),
                 value = null,
                 onClick = onOpenLicenses,
             )
+            SettingsGroup(rows = aboutRows)
         }
 
         item {
-            CardSurface(modifier = Modifier.padding(top = ReelTheme.spacing.s)) {
+            CardSurface(contentPadding = PaddingValues(ReelTheme.spacing.cardPadding)) {
                 Text(
                     text = stringResource(R.string.settings_privacy_title),
                     style = ReelTheme.type.titleM,
@@ -576,41 +613,37 @@ onCloudChange: ((CloudSettingsUi) -> Unit)? = null,
                     text = stringResource(R.string.settings_section_developer_debug),
                 )
             }
-            if (onOpenDiag != null) {
-                item {
-                    SettingsRow(
-                        label = stringResource(R.string.settings_diag_title),
+            item {
+                val developerRows = mutableListOf<SettingsGroupItem>()
+                if (onOpenDiag != null) {
+                    developerRows += SettingsGroupItem(
+                        title = stringResource(R.string.settings_diag_title),
                         value = null,
                         onClick = onOpenDiag,
                     )
                 }
-            }
-            if (onOpenDebugStats != null) {
-                item {
-                    SettingsRow(
-                        label = "Study stats (debug)",
+                if (onOpenDebugStats != null) {
+                    developerRows += SettingsGroupItem(
+                        title = "Study stats (debug)",
                         value = null,
                         onClick = onOpenDebugStats,
                     )
                 }
-            }
-            if (onOpenDesignSystem != null) {
-                item {
-                    SettingsRow(
-                        label = stringResource(R.string.settings_design_system_label),
+                if (onOpenDesignSystem != null) {
+                    developerRows += SettingsGroupItem(
+                        title = stringResource(R.string.settings_design_system_label),
                         value = null,
                         onClick = onOpenDesignSystem,
                     )
                 }
-            }
-            if (onOpenDictionaryProbe != null) {
-                item {
-                    SettingsRow(
-                        label = stringResource(R.string.settings_dictionary_probe_label),
+                if (onOpenDictionaryProbe != null) {
+                    developerRows += SettingsGroupItem(
+                        title = stringResource(R.string.settings_dictionary_probe_label),
                         value = null,
                         onClick = onOpenDictionaryProbe,
                     )
                 }
+                SettingsGroup(rows = developerRows)
             }
         }
     }
@@ -1636,22 +1669,8 @@ private fun TextAlignDialog(
 
 @Composable
 private fun SettingsSectionHeader(text: String) {
-    ReelSectionLabel(
+    SectionHeader(
         text = text,
-        modifier = Modifier.padding(top = ReelTheme.spacing.xl),
-    )
-}
-
-@Composable
-private fun SettingsRow(
-    label: String,
-    value: String?,
-    onClick: (() -> Unit)? = null,
-) {
-    ReelListRow(
-        label = label,
-        value = value,
-        showChevron = onClick != null,
-        onClick = onClick,
+        modifier = Modifier.padding(top = ReelTheme.spacing.sectionGap),
     )
 }
