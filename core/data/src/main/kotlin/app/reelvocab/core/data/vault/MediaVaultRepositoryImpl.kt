@@ -29,6 +29,15 @@ class MediaVaultRepositoryImpl @Inject constructor(
         save(next)
     }
 
+    override suspend fun rename(id: String, title: String) {
+        val trimmed = title.trim()
+        if (trimmed.isEmpty()) return
+        val next = _items.value.map { item ->
+            if (item.id == id) item.copy(title = trimmed) else item
+        }
+        save(next)
+    }
+
     override suspend fun delete(id: String) {
         val item = _items.value.firstOrNull { it.id == id } ?: return
         val path = item.uri.removePrefix("file://")

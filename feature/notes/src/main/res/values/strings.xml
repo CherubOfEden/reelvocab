@@ -1,5 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="notes_title">Notes</string>
-    <string name="notes_placeholder">Your personal ReelVocab Journal. Coming soon.</string>
+    <string name="notes_new">New note</string>
+    <string name="notes_edit">Edit note</string>
+    <string name="notes_delete">Delete</string>
+    <string name="notes_save">Save</string>
+    <string name="notes_cancel">Cancel</string>
+    <string name="notes_field_title">Title</string>
+    <string name="notes_field_body">Note</string>
+    <string name="notes_search_placeholder">Search notes</string>
+    <string name="notes_search_go">Search</string>
+    <string name="notes_search_no_matches">No notes match.</string>
+    <string name="notes_empty_title">No notes yet</string>
+    <string name="notes_empty_body">Write down a phrase, a thought, or something you want to remember.</string>
 </resources>

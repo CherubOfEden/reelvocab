@@ -46,6 +46,20 @@ class LibraryViewModel @Inject constructor(
         _state.update { it.copy(category = kind) }
     }
 
+    fun rename(item: VaultItem, title: String) {
+        val trimmed = title.trim()
+        if (trimmed.isEmpty() || trimmed == item.title) return
+        viewModelScope.launch {
+            try {
+                vault.rename(item.id, trimmed)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                // Keep the old title if renaming fails.
+            }
+        }
+    }
+
     fun delete(item: VaultItem) {
         viewModelScope.launch {
             try {

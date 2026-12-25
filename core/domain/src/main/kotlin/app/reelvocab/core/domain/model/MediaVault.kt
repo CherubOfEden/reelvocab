@@ -15,5 +15,6 @@ data class VaultItem(
 interface MediaVaultRepository {
     fun observeAll(): Flow<List<VaultItem>>
     suspend fun add(item: VaultItem)
+    suspend fun rename(id: String, title: String)
     suspend fun delete(id: String)
 }

@@ -3,6 +3,7 @@ package app.reelvocab.feature.library
 import app.reelvocab.core.designsystem.icon.ReelIcons
 
 import android.content.Context
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,6 +31,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -38,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,11 +63,10 @@ import app.reelvocab.core.designsystem.component.ReelChip
 import app.reelvocab.core.designsystem.component.ReelInlineSearchField
 import app.reelvocab.core.designsystem.component.ReelMenu
 import app.reelvocab.core.designsystem.component.ReelMenuItem
-import app.reelvocab.core.designsystem.component.ReelScreenHeader
-import app.reelvocab.core.designsystem.component.SkeletonList
+import app.reelvocab.core.designsystem.component.SectionHeader
+import app.reelvocab.core.designsystem.component.Skeleton
 import app.reelvocab.core.designsystem.component.reelPress
 import app.reelvocab.core.designsystem.component.ReelUnderlineTab
-import app.reelvocab.core.designsystem.component.ReelRule
 import app.reelvocab.core.designsystem.illustration.ReelIllustration
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.domain.model.VaultItem
@@ -80,10 +81,12 @@ import coil.decode.VideoFrameDecoder
 import coil.request.ImageRequest
 import coil.request.videoFrameMillis
 import java.io.File
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -118,6 +121,8 @@ fun LibraryScreen(
     var detailsFor by remember { mutableStateOf<VaultItem?>(null) }
     var deleteFor by remember { mutableStateOf<VaultItem?>(null) }
     var exportFor by remember { mutableStateOf<VaultItem?>(null) }
+    var renameFor by remember { mutableStateOf<VaultItem?>(null) }
+    var renameTitle by remember { mutableStateOf("") }
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("*/*"),
     ) { target ->
@@ -155,6 +160,9 @@ fun LibraryScreen(
     } else {
         val query = vaultSearch.trim()
         visible.filter { it.title.contains(query, ignoreCase = true) }
+    }
+    val grouped = remember(filtered) {
+        groupVaultItems(filtered, System.currentTimeMillis())
     }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -197,22 +205,17 @@ fun LibraryScreen(
                         .padding(horizontal = ReelTheme.spacing.screenH),
                     horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.xs),
                 ) {
-                    ReelUnderlineTab(
+                    ReelChip(
                         text = stringResource(R.string.library_all),
                         selected = state.category == null,
                         onClick = { viewModel.setCategory(null) },
                     )
-                    ReelUnderlineTab(
-                        text = stringResource(R.string.library_images),
-                        selected = state.category == VaultKind.Image,
-                        onClick = { viewModel.setCategory(VaultKind.Image) },
-                    )
-                    ReelUnderlineTab(
+                    ReelChip(
                         text = stringResource(R.string.library_videos),
                         selected = state.category == VaultKind.Video,
                         onClick = { viewModel.setCategory(VaultKind.Video) },
                     )
-                    ReelUnderlineTab(
+                    ReelChip(
                         text = stringResource(R.string.library_audio),
                         selected = state.category == VaultKind.Audio,
                         onClick = { viewModel.setCategory(VaultKind.Audio) },
@@ -225,72 +228,81 @@ fun LibraryScreen(
                         start = ReelTheme.spacing.screenH,
                         end = ReelTheme.spacing.screenH,
                         top = ReelTheme.spacing.s,
-                        bottom = ReelTheme.spacing.screenBottom,
+                        bottom = ReelTheme.spacing.xl,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
+                    verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s),
                 ) {
-                if (state.loading) {
-                    item {
-                        SkeletonList(rows = 4, rowHeight = 88.dp)
-                    }
-                } else if (visible.isEmpty()) {
-                    item {
-                        EmptyState(
-                            title = stringResource(R.string.library_empty_title),
-                            body = stringResource(R.string.library_empty_body),
-                            ctaLabel = stringResource(R.string.library_cta_deck),
-                            onCta = onOpenDeck,
-                            illustration = ReelIllustration.Ticket,
-                        )
-                    }
-                } else if (filtered.isEmpty()) {
-                    item {
-                        Text(
-                            text = stringResource(R.string.library_search_no_matches),
-                            style = ReelTheme.type.bodyM,
-                            color = colors.textSecondary,
-                        )
-                    }
-                } else {
-                    items(filtered, key = { it.id }) { item ->
-                        VaultRow(
-                            item = item,
-                            imageLoader = imageLoader,
-                            nowPlayingUri = nowPlayingUri,
-                            onPlay = {
-                                val sameKind = visible.filter { it.kind == item.kind }
-                                val index = sameKind.indexOfFirst { it.id == item.id }
-                                    .coerceAtLeast(0)
-                                val tracks = sameKind.map { candidate ->
-                                    PlayerTrack(
-                                        uri = candidate.uri,
-                                        title = candidate.title,
-                                        kind = candidate.kind.playerKind(),
-                                    )
-                                }
-                                PlaybackQueueStore.remember(item.uri, tracks, index)
-                                onPlayMedia(
-                                    PlayerRoute(
-                                        uri = item.uri,
-                                        title = item.title,
-                                        kind = item.kind.playerKind(),
-                                        index = index,
-                                    ),
+                    if (state.loading) {
+                        items(4, key = { "vault-skeleton-$it" }) {
+                            VaultSkeletonRow()
+                        }
+                    } else if (visible.isEmpty()) {
+                        item {
+                            EmptyState(
+                                title = stringResource(R.string.library_empty_title),
+                                body = stringResource(R.string.library_empty_body),
+                                ctaLabel = stringResource(R.string.library_cta_deck),
+                                onCta = onOpenDeck,
+                                illustration = ReelIllustration.Ticket,
+                            )
+                        }
+                    } else if (filtered.isEmpty()) {
+                        item {
+                            Text(
+                                text = stringResource(R.string.library_search_no_matches),
+                                style = ReelTheme.type.bodyM,
+                                color = colors.textSecondary,
+                            )
+                        }
+                    } else {
+                        grouped.forEach { (group, groupItems) ->
+                            item(key = "header-${group.name}") {
+                                SectionHeader(text = stringResource(group.labelRes))
+                            }
+                            items(groupItems, key = { it.id }) { item ->
+                                VaultRow(
+                                    item = item,
+                                    imageLoader = imageLoader,
+                                    nowPlayingUri = nowPlayingUri,
+                                    onPlay = {
+                                        val sameKind = visible.filter { it.kind == item.kind }
+                                        val index = sameKind.indexOfFirst { it.id == item.id }
+                                            .coerceAtLeast(0)
+                                        val tracks = sameKind.map { candidate ->
+                                            PlayerTrack(
+                                                uri = candidate.uri,
+                                                title = candidate.title,
+                                                kind = candidate.kind.playerKind(),
+                                            )
+                                        }
+                                        PlaybackQueueStore.remember(item.uri, tracks, index)
+                                        onPlayMedia(
+                                            PlayerRoute(
+                                                uri = item.uri,
+                                                title = item.title,
+                                                kind = item.kind.playerKind(),
+                                                index = index,
+                                            ),
+                                        )
+                                    },
+                                    onDetails = { detailsFor = item },
+                                    onEdit = {
+                                        onEdit(item.uri, item.title, item.kind.playerKind())
+                                    },
+                                    onExport = {
+                                        exportFor = item
+                                        exportLauncher.launch(exportFileName(item))
+                                    },
+                                    onRename = {
+                                        renameFor = item
+                                        renameTitle = item.title
+                                    },
+                                    onDelete = { deleteFor = item },
                                 )
-                            },
-                            onDetails = { detailsFor = item },
-                            onEdit = {
-                                onEdit(item.uri, item.title, item.kind.playerKind())
-                            },
-                            onExport = {
-                                exportFor = item
-                                exportLauncher.launch(exportFileName(item))
-                            },
-                            onDelete = { deleteFor = item },
-                        )
+                            }
+                        }
                     }
                 }
-            }
             }
 
         }
@@ -340,6 +352,60 @@ fun LibraryScreen(
             containerColor = colors.elevated,
         )
     }
+    renameFor?.let { item ->
+        AlertDialog(
+            onDismissRequest = { renameFor = null },
+            title = {
+                Text(
+                    text = stringResource(R.string.library_rename_title),
+                    style = ReelTheme.type.titleM,
+                    color = colors.textPrimary,
+                )
+            },
+            text = {
+                OutlinedTextField(
+                    value = renameTitle,
+                    onValueChange = { renameTitle = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    textStyle = ReelTheme.type.bodyM,
+                    label = {
+                        Text(
+                            text = stringResource(R.string.library_rename_label),
+                            style = ReelTheme.type.caption,
+                        )
+                    },
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.rename(item, renameTitle)
+                        renameFor = null
+                    },
+                    enabled = renameTitle.isNotBlank(),
+                ) {
+                    Text(
+                        text = stringResource(R.string.library_rename_confirm),
+                        color = if (renameTitle.isNotBlank()) {
+                            colors.accent
+                        } else {
+                            colors.textTertiary
+                        },
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { renameFor = null }) {
+                    Text(
+                        text = stringResource(R.string.library_cancel),
+                        color = colors.textSecondary,
+                    )
+                }
+            },
+            containerColor = colors.elevated,
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -370,121 +436,164 @@ private fun VaultRow(
     onDetails: () -> Unit,
     onEdit: () -> Unit,
     onExport: () -> Unit,
+    onRename: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val colors = ReelTheme.colors
-    Column(modifier = Modifier.reelPress().clickable(onClick = onPlay)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = ReelTheme.spacing.m),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(ReelTheme.spacing.m),
+    val spacing = ReelTheme.spacing
+    val isPlaying = nowPlayingUri != null && item.uri == nowPlayingUri
+    val meta = rememberVaultMeta(item)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .reelPress()
+            .clickable(onClick = onPlay)
+            .padding(vertical = spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(spacing.m),
+    ) {
+        VaultThumbnail(
+            item = item,
+            imageLoader = imageLoader,
+            modifier = Modifier.size(width = 88.dp, height = 50.dp),
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(spacing.xxs),
         ) {
-            VaultThumbnail(
-                item = item,
-                imageLoader = imageLoader,
-                modifier = Modifier.size(72.dp),
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (nowPlayingUri != null && item.uri == nowPlayingUri) {
-                        Icon(
-                            imageVector = ReelIcons.AudioLines,
-                            contentDescription = stringResource(R.string.library_now_playing),
-                            tint = colors.accent,
-                            modifier = Modifier
-                                .padding(end = ReelTheme.spacing.xxs)
-                                .size(16.dp),
-                        )
-                    }
-                    Text(
-                        text = item.title,
-                        style = ReelTheme.type.bodyL,
-                        color = if (nowPlayingUri != null && item.uri == nowPlayingUri) {
-                            colors.accent
-                        } else {
-                            colors.textPrimary
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isPlaying) {
+                    Icon(
+                        imageVector = ReelIcons.AudioLines,
+                        contentDescription = stringResource(R.string.library_now_playing),
+                        tint = colors.accent,
+                        modifier = Modifier
+                            .padding(end = spacing.xxs)
+                            .size(16.dp),
                     )
                 }
-                Spacer(Modifier.height(ReelTheme.spacing.xxs))
                 Text(
-                    text = if (nowPlayingUri != null && item.uri == nowPlayingUri) {
-                        stringResource(R.string.library_now_playing)
-                    } else {
-                        "${item.kind.label()} · ${item.createdLabel()}"
+                    text = item.title,
+                    style = ReelTheme.type.titleM,
+                    color = if (isPlaying) colors.accent else colors.textPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(
+                text = if (isPlaying) {
+                    stringResource(R.string.library_now_playing)
+                } else {
+                    vaultMetaLine(item, meta)
+                },
+                style = ReelTheme.type.caption,
+                color = if (isPlaying) colors.accent else colors.textTertiary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Box {
+            var menuOpen by remember { mutableStateOf(false) }
+            IconButton(
+                onClick = { menuOpen = true },
+                modifier = Modifier.size(spacing.minTouchTarget),
+            ) {
+                Icon(
+                    imageVector = ReelIcons.EllipsisVertical,
+                    contentDescription = stringResource(R.string.library_more),
+                    tint = colors.textSecondary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            ReelMenu(
+                expanded = menuOpen,
+                onDismissRequest = { menuOpen = false },
+            ) {
+                ReelMenuItem(
+                    text = { Text(stringResource(R.string.library_details)) },
+                    leadingIcon = { Icon(ReelIcons.Info, contentDescription = null) },
+                    onClick = {
+                        menuOpen = false
+                        onDetails()
                     },
-                    style = ReelTheme.type.label,
-                    color = if (nowPlayingUri != null && item.uri == nowPlayingUri) {
-                        colors.accent
-                    } else {
-                        colors.textTertiary
+                )
+                ReelMenuItem(
+                    text = { Text(stringResource(R.string.library_edit)) },
+                    leadingIcon = { Icon(ReelIcons.Pencil, contentDescription = null) },
+                    onClick = {
+                        menuOpen = false
+                        onEdit()
+                    },
+                )
+                ReelMenuItem(
+                    text = { Text(stringResource(R.string.library_export)) },
+                    leadingIcon = { Icon(ReelIcons.Share2, contentDescription = null) },
+                    onClick = {
+                        menuOpen = false
+                        onExport()
+                    },
+                )
+                ReelMenuItem(
+                    text = { Text(stringResource(R.string.library_rename)) },
+                    leadingIcon = { Icon(ReelIcons.Type, contentDescription = null) },
+                    onClick = {
+                        menuOpen = false
+                        onRename()
+                    },
+                )
+                ReelMenuItem(
+                    text = {
+                        Text(
+                            text = stringResource(R.string.library_delete),
+                            color = colors.error,
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            ReelIcons.Trash2,
+                            contentDescription = null,
+                            tint = colors.error,
+                        )
+                    },
+                    onClick = {
+                        menuOpen = false
+                        onDelete()
                     },
                 )
             }
-            Box {
-                var menuOpen by remember { mutableStateOf(false) }
-                IconButton(onClick = { menuOpen = true }) {
-                    Icon(
-                        imageVector = ReelIcons.EllipsisVertical,
-                        contentDescription = stringResource(R.string.library_more),
-                        tint = colors.textSecondary,
-                    )
-                }
-                ReelMenu(
-                    expanded = menuOpen,
-                    onDismissRequest = { menuOpen = false },
-                ) {
-                    ReelMenuItem(
-                        text = { Text(stringResource(R.string.library_details)) },
-                        leadingIcon = { Icon(ReelIcons.Info, contentDescription = null) },
-                        onClick = {
-                            menuOpen = false
-                            onDetails()
-                        },
-                    )
-                    ReelMenuItem(
-                        text = { Text(stringResource(R.string.library_edit)) },
-                        leadingIcon = { Icon(ReelIcons.Pencil, contentDescription = null) },
-                        onClick = {
-                            menuOpen = false
-                            onEdit()
-                        },
-                    )
-                    ReelMenuItem(
-                        text = { Text(stringResource(R.string.library_export)) },
-                        leadingIcon = { Icon(ReelIcons.Share2, contentDescription = null) },
-                        onClick = {
-                            menuOpen = false
-                            onExport()
-                        },
-                    )
-                    ReelMenuItem(
-                        text = {
-                            Text(
-                                text = stringResource(R.string.library_delete),
-                                color = colors.error,
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                ReelIcons.Trash2,
-                                contentDescription = null,
-                                tint = colors.error,
-                            )
-                        },
-                        onClick = {
-                            menuOpen = false
-                            onDelete()
-                        },
-                    )
-                }
-            }
         }
-        ReelRule()
+    }
+}
+
+@Composable
+private fun VaultSkeletonRow() {
+    val spacing = ReelTheme.spacing
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(spacing.m),
+    ) {
+        Skeleton(
+            modifier = Modifier.size(width = 88.dp, height = 50.dp),
+            shape = RoundedCornerShape(8.dp),
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(spacing.xs),
+        ) {
+            Skeleton(
+                modifier = Modifier
+                    .fillMaxWidth(0.68f)
+                    .height(18.dp),
+            )
+            Skeleton(
+                modifier = Modifier
+                    .fillMaxWidth(0.9f)
+                    .height(12.dp),
+            )
+        }
     }
 }
 
@@ -496,7 +605,7 @@ private fun VaultThumbnail(
 ) {
     val colors = ReelTheme.colors
     val context = LocalContext.current
-    val shape = RoundedCornerShape(ReelTheme.radius.input)
+    val shape = RoundedCornerShape(8.dp)
     if (item.kind == VaultKind.Audio) {
         Box(
             modifier = modifier
@@ -504,12 +613,7 @@ private fun VaultThumbnail(
                 .background(colors.elevated),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = ReelIcons.AudioLines,
-                contentDescription = null,
-                tint = colors.accent,
-                modifier = Modifier.size(32.dp),
-            )
+            VaultThumbnailPlaceholder(kind = item.kind)
         }
         return
     }
@@ -550,8 +654,88 @@ private fun VaultThumbnailPlaceholder(kind: VaultKind) {
             imageVector = kind.thumbnailIcon(),
             contentDescription = null,
             tint = ReelTheme.colors.textTertiary,
-            modifier = Modifier.size(28.dp),
+            modifier = Modifier.size(20.dp),
         )
+    }
+}
+
+private data class VaultMeta(
+    val durationMs: Long? = null,
+    val sizeBytes: Long? = null,
+)
+
+@Composable
+private fun rememberVaultMeta(item: VaultItem): VaultMeta {
+    val context = LocalContext.current
+    var meta by remember(item.uri, item.kind) { mutableStateOf(VaultMeta()) }
+    LaunchedEffect(item.uri, item.kind) {
+        meta = withContext(Dispatchers.IO) { loadVaultMeta(context, item) }
+    }
+    return meta
+}
+
+private fun loadVaultMeta(context: Context, item: VaultItem): VaultMeta {
+    val size = vaultFile(item)?.takeIf { it.exists() }?.length()
+    val duration = if (item.kind == VaultKind.Video || item.kind == VaultKind.Audio) {
+        runCatching {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(context, Uri.parse(item.uri))
+                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                    ?.toLongOrNull()
+            } finally {
+                runCatching { retriever.release() }
+            }
+        }.getOrNull()
+    } else {
+        null
+    }
+    return VaultMeta(durationMs = duration, sizeBytes = size)
+}
+
+private fun vaultMetaLine(item: VaultItem, meta: VaultMeta): String = buildList {
+    meta.durationMs?.let { add(formatVaultDuration(it)) }
+    meta.sizeBytes?.let { add(formatFileSize(it)) }
+    item.createdDateLabel().takeIf { it.isNotBlank() }?.let(::add)
+}.joinToString(" · ")
+
+internal enum class VaultDateGroup(val labelRes: Int) {
+    Today(R.string.library_group_today),
+    ThisWeek(R.string.library_group_this_week),
+    Earlier(R.string.library_group_earlier),
+}
+
+internal fun groupVaultItems(
+    items: List<VaultItem>,
+    nowMs: Long,
+    zoneId: ZoneId = ZoneId.systemDefault(),
+): List<Pair<VaultDateGroup, List<VaultItem>>> {
+    val today = Instant.ofEpochMilli(nowMs).atZone(zoneId).toLocalDate()
+    val weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    val buckets = VaultDateGroup.entries.associateWith { mutableListOf<VaultItem>() }
+    items.sortedByDescending { it.createdAtEpochMs }.forEach { item ->
+        val date = Instant.ofEpochMilli(item.createdAtEpochMs).atZone(zoneId).toLocalDate()
+        val group = when {
+            !date.isBefore(today) -> VaultDateGroup.Today
+            !date.isBefore(weekStart) -> VaultDateGroup.ThisWeek
+            else -> VaultDateGroup.Earlier
+        }
+        buckets.getValue(group).add(item)
+    }
+    return VaultDateGroup.entries.mapNotNull { group ->
+        buckets.getValue(group).takeIf { it.isNotEmpty() }?.let { group to it }
+    }
+}
+
+private fun formatVaultDuration(durationMs: Long): String {
+    val totalSeconds = (durationMs / 1000).coerceAtLeast(0)
+    val hours = totalSeconds / 3600
+    val minutes = (totalSeconds % 3600) / 60
+    val seconds = totalSeconds % 60
+    return if (hours > 0) {
+        String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+    } else {
+        String.format(Locale.US, "%d:%02d", minutes, seconds)
     }
 }
 
@@ -581,6 +765,15 @@ private fun VaultItem.createdLabel(): String = runCatching {
         .atZone(ZoneId.systemDefault())
         .format(
             DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
+                .withLocale(Locale.getDefault()),
+        )
+}.getOrDefault("")
+
+private fun VaultItem.createdDateLabel(): String = runCatching {
+    Instant.ofEpochMilli(createdAtEpochMs)
+        .atZone(ZoneId.systemDefault())
+        .format(
+            DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
                 .withLocale(Locale.getDefault()),
         )
 }.getOrDefault("")
