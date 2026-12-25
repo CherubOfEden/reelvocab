@@ -94,6 +94,15 @@
     <string name="gallery_section_audio">Audio</string>
     <string name="gallery_section_states">States</string>
     <string name="gallery_section_motion">Motion</string>
+    <string name="gallery_section_orb">Bubble orb</string>
+    <string name="gallery_orb_idle">Idle</string>
+    <string name="gallery_orb_listening">Listening</string>
+    <string name="gallery_orb_thinking">Thinking</string>
+    <string name="gallery_orb_sleeping">Sleeping</string>
+    <string name="gallery_orb_success">Success</string>
+    <string name="gallery_orb_level">Level %1$d%%</string>
+    <string name="gallery_orb_dark">Dark</string>
+    <string name="gallery_orb_light">Light</string>
     <string name="gallery_motion_press">Press feedback</string>
     <string name="gallery_motion_tab">Tab transition</string>
     <string name="gallery_motion_push">Screen push</string>

@@ -51,6 +51,7 @@ import app.reelvocab.core.data.notifications.NotificationItem
 import app.reelvocab.core.data.notifications.NotificationType
 import app.reelvocab.core.designsystem.component.EmptyState
 import app.reelvocab.core.designsystem.component.LoadingState
+import app.reelvocab.core.designsystem.component.OrbState
 import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.component.ReelButtonStyle
 import app.reelvocab.core.designsystem.component.ReelMenu
@@ -203,6 +204,7 @@ fun NotificationCenterScreen(
                         body = stringResource(R.string.notifications_empty_body),
                         ctaLabel = stringResource(R.string.notifications_empty_cta),
                         onCta = onBack,
+                        orbState = OrbState.Sleeping,
                     )
                 }
             } else {

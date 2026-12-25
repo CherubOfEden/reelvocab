@@ -49,8 +49,10 @@ import androidx.compose.ui.unit.dp
 import app.reelvocab.R
 import app.reelvocab.core.data.guide.GuideStep
 import app.reelvocab.core.data.guide.guideSteps
+import app.reelvocab.core.designsystem.component.BubbleOrb
 import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.component.ReelButtonStyle
+import app.reelvocab.core.designsystem.component.OrbState
 import app.reelvocab.core.designsystem.guide.GuideTargetId
 import app.reelvocab.core.designsystem.guide.GuideTargetRegistry
 import app.reelvocab.core.designsystem.guide.GuideTargetShape
@@ -210,6 +212,14 @@ fun SpotlightHost(
                     contentDescription = cardLabel
                 },
         ) {
+            if (step == GuideStep.Final) {
+                BubbleOrb(
+                    state = OrbState.Success,
+                    size = 72.dp,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                )
+                Spacer(Modifier.height(ReelTheme.spacing.s))
+            }
             Text(
                 text = stepLabel,
                 style = ReelTheme.type.sectionLabel,
