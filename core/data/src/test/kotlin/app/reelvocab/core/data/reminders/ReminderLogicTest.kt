@@ -49,6 +49,40 @@ class ReminderLogicTest {
     }
 
     @Test
+    fun `daysSummary formats every day weekdays weekends and selected days`() {
+        assertEquals("Every day", daysSummary(DayOfWeek.entries.toSet()))
+        assertEquals(
+            "Weekdays",
+            daysSummary(
+                setOf(
+                    DayOfWeek.MONDAY,
+                    DayOfWeek.TUESDAY,
+                    DayOfWeek.WEDNESDAY,
+                    DayOfWeek.THURSDAY,
+                    DayOfWeek.FRIDAY,
+                ),
+            ),
+        )
+        assertEquals("Weekends", daysSummary(setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)))
+        assertEquals(
+            "Mon, Wed, Fri",
+            daysSummary(setOf(DayOfWeek.FRIDAY, DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY)),
+        )
+    }
+
+    @Test
+    fun `quietHoursSummary formats start and end in selected clock`() {
+        assertEquals(
+            "10:00 PM to 6:00 AM",
+            quietHoursSummary(LocalTime.of(22, 0), LocalTime.of(6, 0), is24h = false),
+        )
+        assertEquals(
+            "22:00 to 06:00",
+            quietHoursSummary(LocalTime.of(22, 0), LocalTime.of(6, 0), is24h = true),
+        )
+    }
+
+    @Test
     fun `validator clamps values and normalizes times and days`() {
         val defaults = ReminderSettings().validated()
         assertFalse(defaults.enabled)

@@ -86,6 +86,42 @@ fun formatTime(time: LocalTime, is24h: Boolean): String {
     return String.format(Locale.US, "%d:%02d %s", displayHour, time.minute, suffix)
 }
 
+private val DAY_ORDER = listOf(
+    DayOfWeek.MONDAY,
+    DayOfWeek.TUESDAY,
+    DayOfWeek.WEDNESDAY,
+    DayOfWeek.THURSDAY,
+    DayOfWeek.FRIDAY,
+    DayOfWeek.SATURDAY,
+    DayOfWeek.SUNDAY,
+)
+
+private val DAY_SHORT_NAMES = mapOf(
+    DayOfWeek.MONDAY to "Mon",
+    DayOfWeek.TUESDAY to "Tue",
+    DayOfWeek.WEDNESDAY to "Wed",
+    DayOfWeek.THURSDAY to "Thu",
+    DayOfWeek.FRIDAY to "Fri",
+    DayOfWeek.SATURDAY to "Sat",
+    DayOfWeek.SUNDAY to "Sun",
+)
+
+fun daysSummary(days: Set<DayOfWeek>): String {
+    val ordered = DAY_ORDER.filter { it in days }
+    return when {
+        ordered.size == DAY_ORDER.size -> "Every day"
+        ordered == DAY_ORDER.take(5) -> "Weekdays"
+        ordered == DAY_ORDER.takeLast(2) -> "Weekends"
+        else -> ordered.joinToString(", ") { DAY_SHORT_NAMES.getValue(it) }
+    }
+}
+
+fun quietHoursSummary(
+    quietStart: LocalTime,
+    quietEnd: LocalTime,
+    is24h: Boolean,
+): String = "${formatTime(quietStart, is24h)} to ${formatTime(quietEnd, is24h)}"
+
 enum class AdaptiveBackoff(val factor: Int?) {
     Normal(1),
     EveryOtherDay(2),
