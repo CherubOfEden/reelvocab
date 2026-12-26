@@ -71,6 +71,7 @@ fun EmptyState(
     orbState: OrbState? = null,
 ) {
     val colors = ReelTheme.colors
+    val reduceMotion = ReelTheme.motion.standardMs == 0
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -78,7 +79,7 @@ fun EmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (orbState != null) {
-            BubbleOrb(state = orbState)
+            BubbleOrb(state = orbState, animate = !reduceMotion)
         } else {
             ReelIllustrationArt(illustration = illustration)
         }
