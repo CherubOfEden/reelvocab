@@ -19,15 +19,20 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.reelvocab.core.designsystem.theme.ReelArgb
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.sin
 
 enum class OrbState { Idle, Listening, Thinking, Sleeping, Success }
@@ -154,10 +159,60 @@ private fun DrawScope.drawOrb(
     drawBackdrop(c, r, t, e, dim, pulse, pal, dark)
 }
 
+private fun DrawScope.glowBlob(
+    center: Offset, radius: Float, color: Color, alpha: Float, tangentDeg: Float, stretch: Float,
+) {
+    if (alpha < 0.004f || radius <= 0f) return
+    withTransform({
+        rotate(tangentDeg, pivot = center)
+        scale(stretch, 1f, pivot = center)
+    }) {
+        drawCircle(
+            brush = Brush.radialGradient(
+                0f to color.copy(alpha = alpha), 1f to Color.Transparent,
+                center = center, radius = radius,
+            ),
+            radius = radius, center = center, blendMode = BlendMode.Plus,
+        )
+    }
+}
+
 private fun DrawScope.drawRim(
     c: Offset, r: Float, t: Float, e: Float, dim: Float, level: Float, pulse: Float, pal: OrbPalette, dark: Boolean,
 ) {
-    // Part 3
+    val gain = if (dark) 1f else 1.3f
+    val colors = arrayOf(pal.teal, pal.violet, pal.blue, lerp(Color.White, pal.gold, 0.35f), pal.rose, pal.teal)
+    // Light patches slide along the rim at unrelated speeds (no rotation).
+    for (b in Blobs) {
+        val drift = b.driftDeg * (0.6f + 0.8f * e)
+        val deg = b.baseDeg + drift * sin(TAU * (b.freq * t + b.phase))
+        val a = Math.toRadians(deg.toDouble()).toFloat()
+        val rho = r * (0.95f + 0.025f * sin(TAU * (b.freq * 1.7f * t + b.phase * 2f)))
+        val bc = c + Offset(cos(a), sin(a)) * rho
+        val rad = r * (b.size + b.sizeVar * sin(TAU * (b.sizeFreq * t + b.phase * 3f))) * (1f + 0.25f * level)
+        val hi = b.color == 3
+        val alpha = (b.alpha * (0.55f + 0.75f * e) * dim * gain * (1f + (if (hi) 0.8f else 0.4f) * pulse)).coerceIn(0f, 1f)
+        glowBlob(bc, rad, colors[b.color], alpha, deg + 90f, b.stretch)
+    }
+    // Off-centre hole erases the interior and leaves a crescent rim that breathes.
+    val ha = Math.toRadians((-35f + 20f * sin(TAU * 0.031f * t)).toDouble()).toFloat()
+    val o = Offset(cos(ha), sin(ha)) * (r * (0.085f + 0.02f * sin(TAU * 0.043f * t + 1f)))
+    val holeR = r * 0.90f
+    drawCircle(
+        brush = Brush.radialGradient(
+            0f to Color.Black, 0.72f to Color.Black, 1f to Color.Transparent,
+            center = c + o, radius = holeR,
+        ),
+        radius = holeR, center = c + o, blendMode = BlendMode.DstOut,
+    )
+    // Soft circular clip: everything outside the sphere is removed.
+    drawRect(
+        brush = Brush.radialGradient(
+            0f to Color.Black, 0.985f to Color.Black, 1f to Color.Transparent,
+            center = c, radius = r,
+        ),
+        blendMode = BlendMode.DstIn,
+    )
 }
 
 private fun DrawScope.drawBackdrop(
