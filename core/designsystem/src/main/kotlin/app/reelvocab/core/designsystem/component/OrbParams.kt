@@ -12,12 +12,20 @@ data class OrbParams(
 
 internal const val ORB_IDLE_GLOW_ALPHA = 0.20f
 internal const val ORB_LIGHT_IDLE_GLOW_ALPHA = 0.45f
-internal const val ORB_GLOW_RADIUS_MULTIPLIER = 1.35f
-internal const val ORB_LIGHT_GLOW_RADIUS_MULTIPLIER = 1.5f
-internal const val ORB_LIGHT_RIM_ALPHA = 0.70f
-internal const val ORB_LIGHT_SHADOW_ALPHA = 0.28f
+internal const val ORB_DARK_SHADOW_ALPHA = 0.22f
+internal const val ORB_DARK_SHADOW_RADIUS_MULTIPLIER = 1.40f
+internal const val ORB_LIGHT_SHADOW_ALPHA = 0.30f
 internal const val ORB_LIGHT_SHADOW_OFFSET_DP = 6f
-internal const val ORB_LIGHT_SHADOW_BLUR_DP = 18f
+internal const val ORB_LIGHT_SHADOW_RADIUS_MULTIPLIER = 1.30f
+internal const val ORB_LIGHT_BODY_BASE_ALPHA = 0.70f
+internal const val ORB_MOVING_COLOR_ALPHA = 0.35f
+internal const val ORB_MOVING_COLOR_FEATHER_DP = 6f
+internal const val ORB_DEPTH_DARK_ALPHA = 0.30f
+internal const val ORB_DEPTH_LIGHT_ALPHA = 0.25f
+internal const val ORB_HIGHLIGHT_ALPHA = 0.45f
+internal const val ORB_HIGHLIGHT_RADIUS_FRACTION = 0.20f
+internal const val ORB_RIM_ALPHA = 0.55f
+internal const val ORB_RIM_WIDTH_DP = 1.5f
 internal const val ORB_CYCLE_SECONDS = 3600f
 internal const val ORB_STATE_FADE_MS = 300
 

@@ -1,19 +1,16 @@
 package app.reelvocab.core.designsystem.component
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -23,19 +20,18 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.Dp
@@ -43,14 +39,19 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import app.reelvocab.core.designsystem.theme.ReelDarkColors
 import app.reelvocab.core.designsystem.theme.ReelTheme
 
 enum class OrbState { Idle, Listening, Thinking, Sleeping, Success }
 
 private const val ORB_TIME_CYCLE_MS = 3_600_000
-private const val ORB_RADIUS_FIT = 1.40f
+private const val ORB_RADIUS_FIT = 1.50f
 private const val STATIC_SUCCESS_TIME = 0.25f
+private const val ORB_BODY_TEAL_ALPHA = 0.50f
+private const val ORB_BODY_VIOLET_ALPHA = 0.55f
+private const val ORB_BODY_ROSE_ALPHA = 0.60f
+private const val ORB_HIGHLIGHT_HEIGHT_RATIO = 0.40f
+private const val ORB_HIGHLIGHT_ROTATION = -30f
+private const val ORB_MOVING_DRAW_ALPHA = 0.50f
 
 @Composable
 fun BubbleOrb(
@@ -124,103 +125,113 @@ fun BubbleOrb(
         }
     }
 
-    Box(
-        modifier = modifier.size(size),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (!darkTheme) {
-            Spacer(
-                modifier = Modifier
-                    .size((size.value / ORB_RADIUS_FIT).dp)
-                    .offset(y = ORB_LIGHT_SHADOW_OFFSET_DP.dp)
-                    .shadow(
-                        elevation = ORB_LIGHT_SHADOW_BLUR_DP.dp,
-                        shape = CircleShape,
-                        clip = false,
-                        ambientColor = colors.auraViolet.copy(alpha = ORB_LIGHT_SHADOW_ALPHA),
-                        spotColor = colors.auraViolet.copy(alpha = ORB_LIGHT_SHADOW_ALPHA),
-                    ),
-            )
-        }
-        Spacer(
-            modifier = Modifier
-                .matchParentSize()
-                .drawWithCache {
-                    val center = Offset(this.size.width / 2f, this.size.height / 2f)
-                    val radius = this.size.minDimension / 2f / ORB_RADIUS_FIT
-                    val glowRadiusMultiplier = if (darkTheme) {
-                        ORB_GLOW_RADIUS_MULTIPLIER
-                    } else {
-                        ORB_LIGHT_GLOW_RADIUS_MULTIPLIER
-                    }
-                    val glowRadius = radius * glowRadiusMultiplier
+    Canvas(
+        modifier = modifier
+            .size(size)
+            .drawWithCache {
+                val center = Offset(this.size.width / 2f, this.size.height / 2f)
+                val radius = this.size.minDimension / 2f / ORB_RADIUS_FIT
+                val diameter = radius * 2f
+                val sphereRect = Rect(
+                    left = center.x - radius,
+                    top = center.y - radius,
+                    right = center.x + radius,
+                    bottom = center.y + radius,
+                )
+                val sphereClip = Path().apply { addOval(sphereRect) }
 
-                val goldGlow = Brush.radialGradient(
-                    colors = listOf(colors.auraGold, Color.Transparent),
+                val shadowRadius = radius * if (darkTheme) {
+                    ORB_DARK_SHADOW_RADIUS_MULTIPLIER
+                } else {
+                    ORB_LIGHT_SHADOW_RADIUS_MULTIPLIER
+                }
+                val shadowCenter = Offset(
+                    center.x,
+                    center.y + if (darkTheme) 0f else ORB_LIGHT_SHADOW_OFFSET_DP.dp.toPx(),
+                )
+                val shadowColor = colors.auraViolet.copy(
+                    alpha = if (darkTheme) ORB_DARK_SHADOW_ALPHA else ORB_LIGHT_SHADOW_ALPHA,
+                )
+                val shadowBrush = Brush.radialGradient(
+                    colors = listOf(shadowColor, shadowColor.copy(alpha = 0f)),
+                    center = shadowCenter,
+                    radius = shadowRadius,
+                )
+
+                val bodyCenter = Offset(
+                    sphereRect.left + diameter * 0.35f,
+                    sphereRect.top + diameter * 0.30f,
+                )
+                val bodyCenterAlpha = if (darkTheme) 0.28f else 0.90f
+                val bodyBrush = Brush.radialGradient(
+                    0f to Color.White.copy(alpha = bodyCenterAlpha),
+                    0.35f to colors.auraTeal.copy(alpha = ORB_BODY_TEAL_ALPHA),
+                    0.70f to colors.auraViolet.copy(alpha = ORB_BODY_VIOLET_ALPHA),
+                    1f to colors.auraRose.copy(alpha = ORB_BODY_ROSE_ALPHA),
+                    center = bodyCenter,
+                    radius = radius * 1.4f,
+                )
+                val bodyBaseColor = Color.White.copy(alpha = ORB_LIGHT_BODY_BASE_ALPHA)
+
+                val auraSweep = listOf(
+                    colors.auraGold.copy(alpha = ORB_MOVING_COLOR_ALPHA),
+                    colors.auraRose.copy(alpha = ORB_MOVING_COLOR_ALPHA),
+                    colors.auraViolet.copy(alpha = ORB_MOVING_COLOR_ALPHA),
+                    colors.auraTeal.copy(alpha = ORB_MOVING_COLOR_ALPHA),
+                    colors.auraGold.copy(alpha = ORB_MOVING_COLOR_ALPHA),
+                )
+                val movingBrush = Brush.sweepGradient(
+                    colors = auraSweep,
                     center = center,
-                    radius = glowRadius,
                 )
-                val violetGlow = Brush.radialGradient(
-                    colors = listOf(colors.auraViolet, Color.Transparent),
+                val featherPx = ORB_MOVING_COLOR_FEATHER_DP.dp.toPx()
+                val maskInner = ((radius - featherPx) / radius).coerceIn(0f, 0.99f)
+                val movingMaskBrush = Brush.radialGradient(
+                    0f to Color.White,
+                    maskInner to Color.White,
+                    1f to Color.Transparent,
                     center = center,
-                    radius = glowRadius,
+                    radius = radius,
                 )
-                val sphereBrush = Brush.radialGradient(
-                    colors = listOf(ReelDarkColors.elevated, ReelDarkColors.base),
-                    center = Offset(
-                        center.x - radius * 0.28f,
-                        center.y - radius * 0.28f,
-                    ),
-                    radius = radius * 1.35f,
+                val movingLayerPaint = Paint()
+
+                val depthEdge = if (darkTheme) {
+                    Color.Black.copy(alpha = ORB_DEPTH_DARK_ALPHA)
+                } else {
+                    colors.auraViolet.copy(alpha = ORB_DEPTH_LIGHT_ALPHA)
+                }
+                val depthBrush = Brush.radialGradient(
+                    0.70f to Color.Transparent,
+                    1f to depthEdge,
+                    center = center,
+                    radius = radius,
                 )
-                val rimBrush = Brush.sweepGradient(
+
+                val highlightCenter = Offset(
+                    center.x - radius * 0.35f,
+                    center.y - radius * 0.38f,
+                )
+                val highlightRadius = radius * ORB_HIGHLIGHT_RADIUS_FRACTION
+                val highlightBrush = Brush.radialGradient(
                     colors = listOf(
-                        colors.auraGold.copy(alpha = 0.60f),
-                        colors.auraRose.copy(alpha = 0.50f),
-                        colors.auraViolet.copy(alpha = 0.60f),
-                        colors.auraTeal.copy(alpha = 0.40f),
-                        colors.auraGold.copy(alpha = 0.60f),
-                    ),
-                    center = center,
-                )
-                val rimStyle = Stroke(
-                    width = radius * 0.10f,
-                    cap = StrokeCap.Round,
-                )
-                val highlightColor = colors.highlight.copy(alpha = 0.16f)
-                val highlightInset = radius * 0.18f
-                val highlightTopLeft = Offset(
-                    center.x - radius + highlightInset,
-                    center.y - radius + highlightInset,
-                )
-                val highlightSize = Size(
-                    (radius - highlightInset) * 2f,
-                    (radius - highlightInset) * 2f,
-                )
-                val highlightStyle = Stroke(
-                    width = radius * 0.12f,
-                    cap = StrokeCap.Round,
-                )
-                val reflectionCenter = Offset(center.x, center.y + radius * 0.58f)
-                val reflectionRadius = radius * 0.58f
-                val reflectionBrush = Brush.radialGradient(
-                    colors = listOf(
-                        colors.auraTeal.copy(alpha = 0.10f),
+                        Color.White.copy(alpha = ORB_HIGHLIGHT_ALPHA),
                         Color.Transparent,
                     ),
-                    center = reflectionCenter,
-                    radius = reflectionRadius,
+                    center = highlightCenter,
+                    radius = highlightRadius,
                 )
-                val sphereClip = Path().apply {
-                    addOval(
-                        Rect(
-                            left = center.x - radius,
-                            top = center.y - radius,
-                            right = center.x + radius,
-                            bottom = center.y + radius,
-                        ),
-                    )
-                }
+
+                val rimBrush = Brush.sweepGradient(
+                    colors = listOf(
+                        colors.auraGold.copy(alpha = ORB_RIM_ALPHA),
+                        colors.auraRose.copy(alpha = ORB_RIM_ALPHA),
+                        colors.auraViolet.copy(alpha = ORB_RIM_ALPHA),
+                        colors.auraTeal.copy(alpha = ORB_RIM_ALPHA),
+                        colors.auraGold.copy(alpha = ORB_RIM_ALPHA),
+                    ),
+                    center = center,
+                )
+                val rimStyle = Stroke(width = ORB_RIM_WIDTH_DP.dp.toPx())
 
                 onDrawBehind {
                     val globalTime = timeState.value * ORB_CYCLE_SECONDS
@@ -255,76 +266,94 @@ fun BubbleOrb(
                         orbGlowAlpha(current, levelValue, currentTime, darkTheme),
                         blend,
                     )
-                    val glowMix = lerpOrb(
-                        orbGlowColourMix(previous, previousTime),
-                        orbGlowColourMix(current, currentTime),
-                        blend,
-                    ).coerceIn(0f, 1f)
                     val idleGlow = if (darkTheme) {
                         ORB_IDLE_GLOW_ALPHA
                     } else {
                         ORB_LIGHT_IDLE_GLOW_ALPHA
                     }
                     val orbAlpha = (glowAlpha / idleGlow).coerceIn(0f, 1f)
-                    val rimAlpha = if (darkTheme) {
-                        orbAlpha
-                    } else {
-                        (ORB_LIGHT_RIM_ALPHA * orbAlpha).coerceIn(0f, 1f)
-                    }
-                    val goldAlpha = (glowAlpha * (1f - glowMix)).coerceIn(0f, 1f)
-                    val violetAlpha = (glowAlpha * glowMix).coerceIn(0f, 1f)
 
                     scale(scaleValue, scaleValue, pivot = center) {
                         drawCircle(
-                            brush = goldGlow,
-                            radius = glowRadius,
-                            center = center,
-                            alpha = goldAlpha,
+                            brush = shadowBrush,
+                            radius = shadowRadius,
+                            center = shadowCenter,
+                            alpha = orbAlpha,
                         )
+                        if (!darkTheme) {
+                            drawCircle(
+                                color = bodyBaseColor,
+                                radius = radius,
+                                center = center,
+                                alpha = orbAlpha,
+                            )
+                        }
                         drawCircle(
-                            brush = violetGlow,
-                            radius = glowRadius,
-                            center = center,
-                            alpha = violetAlpha,
-                        )
-                        drawCircle(
-                            brush = sphereBrush,
+                            brush = bodyBrush,
                             radius = radius,
                             center = center,
                             alpha = orbAlpha,
                         )
+                        clipPath(sphereClip) {
+                            drawIntoCanvas { canvas ->
+                                canvas.saveLayer(sphereRect, movingLayerPaint)
+                                rotate(degrees = rimRotation, pivot = center) {
+                                    drawCircle(
+                                        brush = movingBrush,
+                                        radius = radius,
+                                        center = center,
+                                        alpha = ORB_MOVING_DRAW_ALPHA * orbAlpha,
+                                    )
+                                    drawCircle(
+                                        brush = movingBrush,
+                                        radius = radius,
+                                        center = center,
+                                        alpha = ORB_MOVING_DRAW_ALPHA * orbAlpha,
+                                    )
+                                }
+                                drawCircle(
+                                    brush = movingMaskBrush,
+                                    radius = radius,
+                                    center = center,
+                                    blendMode = BlendMode.DstIn,
+                                )
+                                canvas.restore()
+                            }
+                            drawCircle(
+                                brush = depthBrush,
+                                radius = radius,
+                                center = center,
+                                alpha = orbAlpha,
+                            )
+                        }
+                        rotate(degrees = ORB_HIGHLIGHT_ROTATION, pivot = highlightCenter) {
+                            scale(
+                                scaleX = 1f,
+                                scaleY = ORB_HIGHLIGHT_HEIGHT_RATIO,
+                                pivot = highlightCenter,
+                            ) {
+                                drawCircle(
+                                    brush = highlightBrush,
+                                    radius = highlightRadius,
+                                    center = highlightCenter,
+                                    alpha = orbAlpha,
+                                )
+                            }
+                        }
                         rotate(degrees = rimRotation, pivot = center) {
                             drawCircle(
                                 brush = rimBrush,
-                                radius = radius * 0.93f,
+                                radius = radius,
                                 center = center,
-                                alpha = rimAlpha,
-                                style = rimStyle,
-                            )
-                        }
-                        drawArc(
-                            color = highlightColor,
-                            startAngle = 205f,
-                            sweepAngle = 70f,
-                            useCenter = false,
-                            topLeft = highlightTopLeft,
-                            size = highlightSize,
-                            alpha = orbAlpha,
-                            style = highlightStyle,
-                        )
-                        clipPath(sphereClip) {
-                            drawCircle(
-                                brush = reflectionBrush,
-                                radius = reflectionRadius,
-                                center = reflectionCenter,
                                 alpha = orbAlpha,
+                                style = rimStyle,
                             )
                         }
                     }
                 }
-                },
-        )
-    }
+            },
+        onDraw = {},
+    )
 }
 
 private fun orbStateTime(

@@ -52,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.reelvocab.R
 import app.reelvocab.core.designsystem.component.AudioBarState
@@ -702,6 +703,21 @@ fun DesignSystemGallery(
             }
 
             GallerySection(title = stringResource(R.string.gallery_section_orb)) {
+                val currentTheme = stringResource(
+                    if (colors.isDark) {
+                        R.string.gallery_orb_dark
+                    } else {
+                        R.string.gallery_orb_light
+                    },
+                )
+                val oppositeTheme = stringResource(
+                    if (colors.isDark) {
+                        R.string.gallery_orb_light
+                    } else {
+                        R.string.gallery_orb_dark
+                    },
+                )
+                val reduceMotion = ReelTheme.motion.standardMs == 0
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.m)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -709,34 +725,66 @@ fun DesignSystemGallery(
                     ) {
                         OrbThemePreview(
                             label = stringResource(
-                                if (colors.isDark) {
-                                    R.string.gallery_orb_dark
-                                } else {
-                                    R.string.gallery_orb_light
-                                },
+                                R.string.gallery_orb_preview_label,
+                                currentTheme,
+                                96,
                             ),
                             state = orbState,
                             level = orbLevel,
+                            orbSize = 96.dp,
                             modifier = Modifier.weight(1f),
                         )
                         Box(modifier = Modifier.weight(1f)) {
                             ReelTheme(
                                 darkTheme = !colors.isDark,
-                                reduceMotion = ReelTheme.motion.standardMs == 0,
+                                reduceMotion = reduceMotion,
                             ) {
                                 OrbThemePreview(
                                     label = stringResource(
-                                        if (colors.isDark) {
-                                            R.string.gallery_orb_light
-                                        } else {
-                                            R.string.gallery_orb_dark
-                                        },
+                                        R.string.gallery_orb_preview_label,
+                                        oppositeTheme,
+                                        96,
                                     ),
                                     state = orbState,
                                     level = orbLevel,
+                                    orbSize = 96.dp,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             }
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.m),
+                    ) {
+                        OrbThemePreview(
+                            label = stringResource(
+                                R.string.gallery_orb_preview_label,
+                                currentTheme,
+                                160,
+                            ),
+                            state = orbState,
+                            level = orbLevel,
+                            orbSize = 160.dp,
+                            modifier = Modifier.width(172.dp),
+                        )
+                        ReelTheme(
+                            darkTheme = !colors.isDark,
+                            reduceMotion = reduceMotion,
+                        ) {
+                            OrbThemePreview(
+                                label = stringResource(
+                                    R.string.gallery_orb_preview_label,
+                                    oppositeTheme,
+                                    160,
+                                ),
+                                state = orbState,
+                                level = orbLevel,
+                                orbSize = 160.dp,
+                                modifier = Modifier.width(172.dp),
+                            )
                         }
                     }
                     SingleChoiceSegmentedButtonRow(
@@ -935,6 +983,7 @@ private fun OrbThemePreview(
     label: String,
     state: OrbState,
     level: Float,
+    orbSize: Dp,
     modifier: Modifier = Modifier,
 ) {
     val colors = ReelTheme.colors
@@ -949,13 +998,13 @@ private fun OrbThemePreview(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(ReelTheme.radius.cardSmall))
                 .background(colors.surface)
-                .padding(vertical = spacing.m),
+                .padding(vertical = spacing.m, horizontal = spacing.xs),
             contentAlignment = Alignment.Center,
         ) {
             BubbleOrb(
                 state = state,
                 level = level,
-                size = 120.dp,
+                size = orbSize,
             )
         }
         Text(
