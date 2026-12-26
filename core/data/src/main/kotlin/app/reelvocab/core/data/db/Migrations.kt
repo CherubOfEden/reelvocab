@@ -134,3 +134,65 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
         )
     }
 }
+
+val MIGRATION_9_10 = object : Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `note_folders` (" +
+                "`id` TEXT NOT NULL, " +
+                "`name` TEXT NOT NULL, " +
+                "`created_at` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`id`))",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `notes` (" +
+                "`id` TEXT NOT NULL, " +
+                "`title` TEXT NOT NULL, " +
+                "`body_md` TEXT NOT NULL, " +
+                "`created_at` INTEGER NOT NULL, " +
+                "`updated_at` INTEGER NOT NULL, " +
+                "`pinned` INTEGER NOT NULL, " +
+                "`color` INTEGER NOT NULL, " +
+                "`folder_id` TEXT, " +
+                "`locked` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`id`), " +
+                "FOREIGN KEY(`folder_id`) REFERENCES `note_folders`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE SET NULL)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_notes_updated_at` ON `notes` (`updated_at`)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_notes_folder_id` ON `notes` (`folder_id`)",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `note_tags` (" +
+                "`note_id` TEXT NOT NULL, " +
+                "`tag` TEXT NOT NULL, " +
+                "PRIMARY KEY(`note_id`, `tag`), " +
+                "FOREIGN KEY(`note_id`) REFERENCES `notes`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_note_tags_tag` ON `note_tags` (`tag`)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_note_tags_note_id` ON `note_tags` (`note_id`)",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `note_links` (" +
+                "`id` TEXT NOT NULL, " +
+                "`note_id` TEXT NOT NULL, " +
+                "`target_type` TEXT NOT NULL, " +
+                "`target_id` TEXT NOT NULL, " +
+                "`label` TEXT NOT NULL, " +
+                "`created_at` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`id`), " +
+                "FOREIGN KEY(`note_id`) REFERENCES `notes`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_note_links_note_id` ON `note_links` (`note_id`)",
+        )
+    }
+}
