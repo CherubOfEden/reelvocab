@@ -25,7 +25,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.reelvocab.core.designsystem.illustration.ReelIllustration
 import app.reelvocab.core.designsystem.illustration.ReelIllustrationArt
@@ -97,8 +96,6 @@ fun EmptyState(
                 style = ReelTheme.type.bodyM,
                 color = colors.textSecondary,
                 textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         }
         if (ctaLabel != null && onCta != null) {

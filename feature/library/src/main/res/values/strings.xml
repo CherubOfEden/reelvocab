@@ -34,4 +34,11 @@
     <string name="library_empty_title">The vault is empty</string>
     <string name="library_empty_body">Capture a frame, record a clip from the floating pill, or save audio to see it here.</string>
     <string name="library_cta_deck">Go to your deck</string>
+    <string name="library_group_today">Today</string>
+    <string name="library_group_this_week">This week</string>
+    <string name="library_group_earlier">Earlier</string>
+    <string name="library_rename">Rename</string>
+    <string name="library_rename_title">Rename item</string>
+    <string name="library_rename_label">Title</string>
+    <string name="library_rename_confirm">Rename</string>
 </resources>
