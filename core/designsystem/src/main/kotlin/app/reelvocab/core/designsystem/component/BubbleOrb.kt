@@ -218,5 +218,32 @@ private fun DrawScope.drawRim(
 private fun DrawScope.drawBackdrop(
     c: Offset, r: Float, t: Float, e: Float, dim: Float, pulse: Float, pal: OrbPalette, dark: Boolean,
 ) {
-    // Part 4
+    if (dark) {
+        drawCircle(
+            brush = Brush.radialGradient(
+                0f to Color.Transparent, 0.6f to Color.Transparent, 1f to pal.ink.copy(alpha = 0.34f * dim),
+                center = c, radius = r,
+            ),
+            radius = r, center = c, blendMode = BlendMode.DstOver,
+        )
+    } else {
+        drawCircle(
+            brush = Brush.radialGradient(
+                0f to Color.White.copy(alpha = 0.55f * dim), 1f to pal.violet.copy(alpha = 0.10f * dim),
+                center = c + Offset(-0.25f * r, -0.3f * r), radius = r * 1.3f,
+            ),
+            radius = r, center = c, blendMode = BlendMode.DstOver,
+        )
+    }
+    val ga = 0.21f * (0.6f + e) * dim * (1f + pulse)
+    val g1 = c + Offset(r * (-0.22f + 0.06f * sin(TAU * 0.05f * t)), r * (0.60f + 0.05f * sin(TAU * 0.037f * t + 1f)))
+    drawCircle(
+        brush = Brush.radialGradient(0f to pal.teal.copy(alpha = ga), 1f to Color.Transparent, center = g1, radius = r),
+        radius = r, center = g1, blendMode = BlendMode.DstOver,
+    )
+    val g2 = c + Offset(r * (0.45f + 0.05f * sin(TAU * 0.041f * t + 2f)), r * 0.5f)
+    drawCircle(
+        brush = Brush.radialGradient(0f to pal.violet.copy(alpha = ga * 0.8f), 1f to Color.Transparent, center = g2, radius = r * 0.9f),
+        radius = r * 0.9f, center = g2, blendMode = BlendMode.DstOver,
+    )
 }
