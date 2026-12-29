@@ -46,6 +46,12 @@ internal object ReelArgb {
     const val AuraRose: Long = 0xFFC87173
     const val AuraViolet: Long = 0xFF8C7BB5
     const val AuraTeal: Long = 0xFF6FA8A0
+    const val OrbTeal: Long = 0xFF3FD0C4
+    const val OrbViolet: Long = 0xFF8B7BFF
+    const val OrbBlue: Long = 0xFF4A90FF
+    const val OrbRose: Long = 0xFFFF8FB4
+    const val OrbGold: Long = 0xFFF2C48D
+    const val OrbInk: Long = 0xFF080C18
     const val DarkAccentGradientStart: Long = 0xFFC49A66
     const val DarkAccentGradientEnd: Long = 0xFFA17A4D
     const val LightAccentGradientStart: Long = 0xFF8A6842
