@@ -17,6 +17,11 @@ import app.reelvocab.core.data.db.MIGRATION_5_6
 import app.reelvocab.core.data.db.MIGRATION_6_7
 import app.reelvocab.core.data.db.MIGRATION_7_8
 import app.reelvocab.core.data.db.MIGRATION_8_9
+import app.reelvocab.core.data.db.MIGRATION_9_10
+import app.reelvocab.core.data.db.NoteDao
+import app.reelvocab.core.data.db.NoteFolderDao
+import app.reelvocab.core.data.db.NoteLinkDao
+import app.reelvocab.core.data.db.NoteTagDao
 import app.reelvocab.core.data.db.ReelDatabase
 import app.reelvocab.core.data.db.ReminderHistoryDao
 import app.reelvocab.core.data.db.ReviewDao
@@ -56,7 +61,7 @@ object DataModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): ReelDatabase =
         Room.databaseBuilder(context, ReelDatabase::class.java, "reelvocab.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
             .build()
 
     @Provides
@@ -83,6 +88,18 @@ object DataModule {
     @Provides
     fun provideReminderHistoryDao(database: ReelDatabase): ReminderHistoryDao =
         database.reminderHistoryDao()
+
+    @Provides
+    fun provideNoteDao(database: ReelDatabase): NoteDao = database.noteDao()
+
+    @Provides
+    fun provideNoteFolderDao(database: ReelDatabase): NoteFolderDao = database.noteFolderDao()
+
+    @Provides
+    fun provideNoteTagDao(database: ReelDatabase): NoteTagDao = database.noteTagDao()
+
+    @Provides
+    fun provideNoteLinkDao(database: ReelDatabase): NoteLinkDao = database.noteLinkDao()
 }
 
 @Module

@@ -1,6 +1,5 @@
 package app.reelvocab.feature.notes
 
-import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,19 +24,18 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.reelvocab.core.designsystem.component.EmptyState
 import app.reelvocab.core.designsystem.component.OrbState
 import app.reelvocab.core.designsystem.component.ReelButton
@@ -47,70 +45,37 @@ import app.reelvocab.core.designsystem.component.Skeleton
 import app.reelvocab.core.designsystem.component.reelPress
 import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
+import app.reelvocab.core.domain.model.Note
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import java.util.UUID
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import org.json.JSONArray
-import org.json.JSONObject
 
 @Serializable
 data object NotesRoute
 
-private data class Note(
-    val id: String,
-    val title: String,
-    val body: String,
-    val createdAtEpochMs: Long,
-)
-
 @Composable
-fun NotesScreen(modifier: Modifier = Modifier) {
-    val context = LocalContext.current
+fun NotesScreen(
+    modifier: Modifier = Modifier,
+    viewModel: NotesViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val notes = state.notes
+    val loading = state.loading
+    val query = state.query
     val colors = ReelTheme.colors
     val spacing = ReelTheme.spacing
-    val scope = rememberCoroutineScope()
-    var notes by remember { mutableStateOf<List<Note>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
-    var query by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf<Note?>(null) }
     var editorOpen by remember { mutableStateOf(false) }
     var draftTitle by remember { mutableStateOf("") }
     var draftBody by remember { mutableStateOf("") }
 
-    LaunchedEffect(Unit) {
-        notes = withContext(Dispatchers.IO) { loadNotes(context) }
-        loading = false
-    }
-
-    fun updateNotes(next: List<Note>) {
-        val sorted = next.sortedByDescending { it.createdAtEpochMs }
-        notes = sorted
-        scope.launch(Dispatchers.IO) { saveNotes(context, sorted) }
-    }
-
     fun openEditor(note: Note?) {
         editing = note
         draftTitle = note?.title.orEmpty()
-        draftBody = note?.body.orEmpty()
+        draftBody = note?.bodyMd.orEmpty()
         editorOpen = true
-    }
-
-    val filtered = remember(notes, query) {
-        val needle = query.trim()
-        if (needle.isEmpty()) {
-            notes
-        } else {
-            notes.filter {
-                it.title.contains(needle, ignoreCase = true) ||
-                    it.body.contains(needle, ignoreCase = true)
-            }
-        }
     }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -143,7 +108,7 @@ fun NotesScreen(modifier: Modifier = Modifier) {
         }
         ReelInlineSearchField(
             value = query,
-            onValueChange = { query = it },
+            onValueChange = viewModel::onQueryChange,
             placeholder = stringResource(R.string.notes_search_placeholder),
             goDescription = stringResource(R.string.notes_search_go),
             modifier = Modifier.padding(
@@ -166,7 +131,7 @@ fun NotesScreen(modifier: Modifier = Modifier) {
                 loading -> items(4, key = { "notes-skeleton-$it" }) {
                     NotesSkeletonRow()
                 }
-                notes.isEmpty() -> item {
+                notes.isEmpty() && query.isBlank() -> item {
                     EmptyState(
                         title = stringResource(R.string.notes_empty_title),
                         body = stringResource(R.string.notes_empty_body),
@@ -175,14 +140,14 @@ fun NotesScreen(modifier: Modifier = Modifier) {
                         orbState = OrbState.Idle,
                     )
                 }
-                filtered.isEmpty() -> item {
+                notes.isEmpty() -> item {
                     Text(
                         text = stringResource(R.string.notes_search_no_matches),
                         style = ReelTheme.type.bodyM,
                         color = colors.textSecondary,
                     )
                 }
-                else -> items(filtered, key = { it.id }) { note ->
+                else -> items(notes, key = { it.id }) { note ->
                     NoteRow(
                         note = note,
                         onClick = { openEditor(note) },
@@ -247,7 +212,7 @@ fun NotesScreen(modifier: Modifier = Modifier) {
                                 onClick = {
                                     val current = editing
                                     if (current != null) {
-                                        updateNotes(notes.filterNot { it.id == current.id })
+                                        viewModel.delete(current)
                                     }
                                     editorOpen = false
                                 },
@@ -271,26 +236,7 @@ fun NotesScreen(modifier: Modifier = Modifier) {
                                 .ifEmpty { "Untitled" }
                         }
                         val body = draftBody.trim()
-                        if (current == null) {
-                            updateNotes(
-                                notes + Note(
-                                    id = UUID.randomUUID().toString(),
-                                    title = title,
-                                    body = body,
-                                    createdAtEpochMs = System.currentTimeMillis(),
-                                ),
-                            )
-                        } else {
-                            updateNotes(
-                                notes.map { note ->
-                                    if (note.id == current.id) {
-                                        note.copy(title = title, body = body)
-                                    } else {
-                                        note
-                                    }
-                                },
-                            )
-                        }
+                        viewModel.save(current, title, body)
                         editorOpen = false
                     },
                     enabled = draftTitle.isNotBlank() || draftBody.isNotBlank(),
@@ -362,7 +308,7 @@ private fun NoteRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = note.body.replace('\n', ' '),
+                text = note.bodyMd.replace('\n', ' '),
                 style = ReelTheme.type.bodyM,
                 color = colors.textSecondary,
                 maxLines = 2,
@@ -422,48 +368,5 @@ private fun NotesSkeletonRow() {
 
 private fun Note.createdDateLabel(): String = runCatching {
     DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())
-        .format(Instant.ofEpochMilli(createdAtEpochMs).atZone(ZoneId.systemDefault()))
+        .format(Instant.ofEpochMilli(createdAt).atZone(ZoneId.systemDefault()))
 }.getOrDefault("")
-
-private fun loadNotes(context: Context): List<Note> {
-    val raw = context.getSharedPreferences(NOTES_PREFS, Context.MODE_PRIVATE)
-        .getString(NOTES_KEY, null) ?: return emptyList()
-    return runCatching {
-        val array = JSONArray(raw)
-        buildList {
-            for (index in 0 until array.length()) {
-                val json = array.optJSONObject(index) ?: continue
-                val id = json.optString("id")
-                if (id.isBlank()) continue
-                add(
-                    Note(
-                        id = id,
-                        title = json.optString("title"),
-                        body = json.optString("body"),
-                        createdAtEpochMs = json.optLong("createdAtEpochMs", 0L),
-                    ),
-                )
-            }
-        }.sortedByDescending { it.createdAtEpochMs }
-    }.getOrDefault(emptyList())
-}
-
-private fun saveNotes(context: Context, notes: List<Note>) {
-    val array = JSONArray()
-    notes.forEach { note ->
-        array.put(
-            JSONObject()
-                .put("id", note.id)
-                .put("title", note.title)
-                .put("body", note.body)
-                .put("createdAtEpochMs", note.createdAtEpochMs),
-        )
-    }
-    context.getSharedPreferences(NOTES_PREFS, Context.MODE_PRIVATE)
-        .edit()
-        .putString(NOTES_KEY, array.toString())
-        .apply()
-}
-
-private const val NOTES_PREFS = "reel_notes"
-private const val NOTES_KEY = "notes"
