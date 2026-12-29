@@ -86,6 +86,7 @@ fun SpotlightHost(
 
     val colors = ReelTheme.colors
     val motion = ReelTheme.motion
+    val reduceMotion = motion.standardMs == 0
     val density = LocalDensity.current
     val step = state.step
     val targetId = step.targetId()
@@ -217,6 +218,7 @@ fun SpotlightHost(
                     state = OrbState.Success,
                     size = 72.dp,
                     modifier = Modifier.align(Alignment.CenterHorizontally),
+                    animate = !reduceMotion,
                 )
                 Spacer(Modifier.height(ReelTheme.spacing.s))
             }

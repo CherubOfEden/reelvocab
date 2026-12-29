@@ -1,56 +1,107 @@
 package app.reelvocab.core.designsystem.component
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import app.reelvocab.core.designsystem.theme.ReelDarkColors
-import app.reelvocab.core.designsystem.theme.ReelTheme
+import app.reelvocab.core.designsystem.theme.ReelArgb
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 enum class OrbState { Idle, Listening, Thinking, Sleeping, Success }
 
-private const val ORB_TIME_CYCLE_MS = 3_600_000
-private const val ORB_RADIUS_FIT = 1.40f
-private const val STATIC_SUCCESS_TIME = 0.25f
+@Immutable
+data class OrbPalette(
+    val teal: Color,
+    val violet: Color,
+    val blue: Color,
+    val rose: Color,
+    val gold: Color,
+    val ink: Color,
+)
+
+val DefaultOrbPalette = OrbPalette(
+    teal = Color(ReelArgb.OrbTeal),
+    violet = Color(ReelArgb.OrbViolet),
+    blue = Color(ReelArgb.OrbBlue),
+    rose = Color(ReelArgb.OrbRose),
+    gold = Color(ReelArgb.OrbGold),
+    ink = Color(ReelArgb.OrbInk),
+)
+
+@Immutable
+data class OrbDynamics(
+    val speed: Float,
+    val energy: Float,
+    val dim: Float,
+)
+
+fun orbDynamics(state: OrbState, level: Float): OrbDynamics {
+    val l = if (level.isFinite()) level.coerceIn(0f, 1f) else 0f
+    return when (state) {
+        OrbState.Idle -> OrbDynamics(speed = 1.4f, energy = 0.35f, dim = 1f)
+        OrbState.Listening -> OrbDynamics(
+            speed = 2.2f,
+            energy = 0.55f + 0.45f * l,
+            dim = 1f,
+        )
+        OrbState.Thinking -> OrbDynamics(speed = 3.6f, energy = 0.90f, dim = 1f)
+        OrbState.Sleeping -> OrbDynamics(speed = 0.5f, energy = 0.12f, dim = 0.45f)
+        OrbState.Success -> OrbDynamics(speed = 2.0f, energy = 0.70f, dim = 1f)
+    }
+}
+
+@Immutable
+data class Blob(
+    val color: Int,
+    val baseDeg: Float,
+    val driftDeg: Float,
+    val freq: Float,
+    val phase: Float,
+    val size: Float,
+    val sizeVar: Float,
+    val sizeFreq: Float,
+    val alpha: Float,
+    val stretch: Float,
+)
+
+internal val Blobs = listOf(
+    Blob(0, 150f, 22f, 0.043f, 0.10f, 0.60f, 0.10f, 0.061f, 0.62f, 1.5f),
+    Blob(1, 35f, 26f, 0.037f, 0.55f, 0.62f, 0.10f, 0.053f, 0.58f, 1.5f),
+    Blob(2, 100f, 30f, 0.029f, 0.80f, 0.55f, 0.12f, 0.047f, 0.45f, 1.3f),
+    Blob(3, -42f, 14f, 0.051f, 0.33f, 0.30f, 0.06f, 0.071f, 0.55f, 2.0f),
+    Blob(4, 205f, 18f, 0.057f, 0.21f, 0.34f, 0.08f, 0.083f, 0.28f, 2.2f),
+    Blob(5, 70f, 24f, 0.067f, 0.47f, 0.30f, 0.06f, 0.091f, 0.30f, 2.4f),
+)
+
+internal const val TAU = (2.0 * PI).toFloat()
 
 @Composable
 fun BubbleOrb(
@@ -58,289 +109,141 @@ fun BubbleOrb(
     level: Float = 0f,
     size: Dp = 96.dp,
     modifier: Modifier = Modifier,
+    animate: Boolean = true,
+    palette: OrbPalette = DefaultOrbPalette,
 ) {
-    val colors = ReelTheme.colors
-    val motion = ReelTheme.motion
-    val reduced = motion.standardMs == 0
-    val darkTheme = colors.isDark
-    val lifecycleOwner = LocalLifecycleOwner.current
-    var visible by remember(lifecycleOwner) {
-        mutableStateOf(
-            lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED),
-        )
-    }
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, _ ->
-            visible = lifecycleOwner.lifecycle.currentState
-                .isAtLeast(Lifecycle.State.RESUMED)
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    val timeState: State<Float> = if (visible && !reduced) {
-        val transition = rememberInfiniteTransition(label = "bubbleOrb")
-        transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(
-                    durationMillis = ORB_TIME_CYCLE_MS,
-                    easing = LinearEasing,
-                ),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "bubbleOrbTime",
-        )
-    } else {
-        remember { mutableFloatStateOf(0f) }
-    }
-
-    val levelState: State<Float> = animateFloatAsState(
-        targetValue = if (level.isFinite()) level.coerceIn(0f, 1f) else 0f,
-        animationSpec = if (reduced || !visible) snap() else motion.pressSpec,
-        label = "bubbleOrbLevel",
-    )
-
-    var displayedState by remember { mutableStateOf(state) }
-    var fromState by remember { mutableStateOf(state) }
-    var successStartTime by remember { mutableFloatStateOf(0f) }
-    val stateBlend = remember { Animatable(1f) }
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val dyn = orbDynamics(state, level)
+    val speed = animateFloatAsState(dyn.speed, tween(700), label = "orbSpeed")
+    val energy = animateFloatAsState(dyn.energy, spring(stiffness = Spring.StiffnessLow), label = "orbEnergy")
+    val dim = animateFloatAsState(dyn.dim, tween(500), label = "orbDim")
+    val lvl = animateFloatAsState(level.coerceIn(0f, 1f), spring(stiffness = Spring.StiffnessMediumLow), label = "orbLevel")
+    val pulse = remember { Animatable(0f) }
+    val clock = remember { mutableFloatStateOf(0f) }
     LaunchedEffect(state) {
         if (state == OrbState.Success) {
-            successStartTime = timeState.value * ORB_CYCLE_SECONDS
-        }
-        if (state != displayedState) {
-            fromState = displayedState
-            displayedState = state
-            stateBlend.snapTo(0f)
-            stateBlend.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(
-                    durationMillis = ORB_STATE_FADE_MS,
-                    easing = motion.standardEasing,
-                ),
-            )
+            pulse.snapTo(1f)
+            pulse.animateTo(0f, tween(900))
         }
     }
-
-    Box(
-        modifier = modifier.size(size),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (!darkTheme) {
-            Spacer(
-                modifier = Modifier
-                    .size((size.value / ORB_RADIUS_FIT).dp)
-                    .offset(y = ORB_LIGHT_SHADOW_OFFSET_DP.dp)
-                    .shadow(
-                        elevation = ORB_LIGHT_SHADOW_BLUR_DP.dp,
-                        shape = CircleShape,
-                        clip = false,
-                        ambientColor = colors.auraViolet.copy(alpha = ORB_LIGHT_SHADOW_ALPHA),
-                        spotColor = colors.auraViolet.copy(alpha = ORB_LIGHT_SHADOW_ALPHA),
-                    ),
-            )
+    LaunchedEffect(animate) {
+        if (!animate) return@LaunchedEffect
+        var last = 0L
+        while (true) {
+            withFrameNanos { now ->
+                if (last != 0L) {
+                    val dt = ((now - last) / 1_000_000_000f).coerceAtMost(0.1f)
+                    clock.floatValue += dt * speed.value
+                }
+                last = now
+            }
         }
-        Spacer(
-            modifier = Modifier
-                .matchParentSize()
-                .drawWithCache {
-                    val center = Offset(this.size.width / 2f, this.size.height / 2f)
-                    val radius = this.size.minDimension / 2f / ORB_RADIUS_FIT
-                    val glowRadiusMultiplier = if (darkTheme) {
-                        ORB_GLOW_RADIUS_MULTIPLIER
-                    } else {
-                        ORB_LIGHT_GLOW_RADIUS_MULTIPLIER
-                    }
-                    val glowRadius = radius * glowRadiusMultiplier
+    }
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(
+            Modifier
+                .requiredSize(size * 1.6f)
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
+        ) {
+            drawOrb(clock.floatValue, energy.value, dim.value, lvl.value, pulse.value, palette, dark)
+        }
+    }
+}
 
-                val goldGlow = Brush.radialGradient(
-                    colors = listOf(colors.auraGold, Color.Transparent),
-                    center = center,
-                    radius = glowRadius,
-                )
-                val violetGlow = Brush.radialGradient(
-                    colors = listOf(colors.auraViolet, Color.Transparent),
-                    center = center,
-                    radius = glowRadius,
-                )
-                val sphereBrush = Brush.radialGradient(
-                    colors = listOf(ReelDarkColors.elevated, ReelDarkColors.base),
-                    center = Offset(
-                        center.x - radius * 0.28f,
-                        center.y - radius * 0.28f,
-                    ),
-                    radius = radius * 1.35f,
-                )
-                val rimBrush = Brush.sweepGradient(
-                    colors = listOf(
-                        colors.auraGold.copy(alpha = 0.60f),
-                        colors.auraRose.copy(alpha = 0.50f),
-                        colors.auraViolet.copy(alpha = 0.60f),
-                        colors.auraTeal.copy(alpha = 0.40f),
-                        colors.auraGold.copy(alpha = 0.60f),
-                    ),
-                    center = center,
-                )
-                val rimStyle = Stroke(
-                    width = radius * 0.10f,
-                    cap = StrokeCap.Round,
-                )
-                val highlightColor = colors.highlight.copy(alpha = 0.16f)
-                val highlightInset = radius * 0.18f
-                val highlightTopLeft = Offset(
-                    center.x - radius + highlightInset,
-                    center.y - radius + highlightInset,
-                )
-                val highlightSize = Size(
-                    (radius - highlightInset) * 2f,
-                    (radius - highlightInset) * 2f,
-                )
-                val highlightStyle = Stroke(
-                    width = radius * 0.12f,
-                    cap = StrokeCap.Round,
-                )
-                val reflectionCenter = Offset(center.x, center.y + radius * 0.58f)
-                val reflectionRadius = radius * 0.58f
-                val reflectionBrush = Brush.radialGradient(
-                    colors = listOf(
-                        colors.auraTeal.copy(alpha = 0.10f),
-                        Color.Transparent,
-                    ),
-                    center = reflectionCenter,
-                    radius = reflectionRadius,
-                )
-                val sphereClip = Path().apply {
-                    addOval(
-                        Rect(
-                            left = center.x - radius,
-                            top = center.y - radius,
-                            right = center.x + radius,
-                            bottom = center.y + radius,
-                        ),
-                    )
-                }
+private fun DrawScope.drawOrb(
+    t: Float, e: Float, dim: Float, level: Float, pulse: Float, pal: OrbPalette, dark: Boolean,
+) {
+    val c = center
+    val r = size.minDimension / 3.2f * (1f + 0.012f * e * sin(TAU * 0.16f * t)) * (1f + 0.04f * pulse)
+    drawRim(c, r, t, e, dim, level, pulse, pal, dark)
+    drawBackdrop(c, r, t, e, dim, pulse, pal, dark)
+}
 
-                onDrawBehind {
-                    val globalTime = timeState.value * ORB_CYCLE_SECONDS
-                    val levelValue = levelState.value.coerceIn(0f, 1f)
-                    val blend = stateBlend.value.coerceIn(0f, 1f)
-                    val current = displayedState
-                    val previous = fromState
-                    val currentTime = orbStateTime(
-                        state = current,
-                        globalTime = globalTime,
-                        reduced = reduced,
-                        successStartTime = successStartTime,
-                    )
-                    val previousTime = orbStateTime(
-                        state = previous,
-                        globalTime = globalTime,
-                        reduced = reduced,
-                        successStartTime = successStartTime,
-                    )
-                    val scaleValue = lerpOrb(
-                        orbScale(previous, levelValue, previousTime),
-                        orbScale(current, levelValue, currentTime),
-                        blend,
-                    )
-                    val rimRotation = lerpOrb(
-                        orbRimRotation(previous, previousTime),
-                        orbRimRotation(current, currentTime),
-                        blend,
-                    )
-                    val glowAlpha = lerpOrb(
-                        orbGlowAlpha(previous, levelValue, previousTime, darkTheme),
-                        orbGlowAlpha(current, levelValue, currentTime, darkTheme),
-                        blend,
-                    )
-                    val glowMix = lerpOrb(
-                        orbGlowColourMix(previous, previousTime),
-                        orbGlowColourMix(current, currentTime),
-                        blend,
-                    ).coerceIn(0f, 1f)
-                    val idleGlow = if (darkTheme) {
-                        ORB_IDLE_GLOW_ALPHA
-                    } else {
-                        ORB_LIGHT_IDLE_GLOW_ALPHA
-                    }
-                    val orbAlpha = (glowAlpha / idleGlow).coerceIn(0f, 1f)
-                    val rimAlpha = if (darkTheme) {
-                        orbAlpha
-                    } else {
-                        (ORB_LIGHT_RIM_ALPHA * orbAlpha).coerceIn(0f, 1f)
-                    }
-                    val goldAlpha = (glowAlpha * (1f - glowMix)).coerceIn(0f, 1f)
-                    val violetAlpha = (glowAlpha * glowMix).coerceIn(0f, 1f)
-
-                    scale(scaleValue, scaleValue, pivot = center) {
-                        drawCircle(
-                            brush = goldGlow,
-                            radius = glowRadius,
-                            center = center,
-                            alpha = goldAlpha,
-                        )
-                        drawCircle(
-                            brush = violetGlow,
-                            radius = glowRadius,
-                            center = center,
-                            alpha = violetAlpha,
-                        )
-                        drawCircle(
-                            brush = sphereBrush,
-                            radius = radius,
-                            center = center,
-                            alpha = orbAlpha,
-                        )
-                        rotate(degrees = rimRotation, pivot = center) {
-                            drawCircle(
-                                brush = rimBrush,
-                                radius = radius * 0.93f,
-                                center = center,
-                                alpha = rimAlpha,
-                                style = rimStyle,
-                            )
-                        }
-                        drawArc(
-                            color = highlightColor,
-                            startAngle = 205f,
-                            sweepAngle = 70f,
-                            useCenter = false,
-                            topLeft = highlightTopLeft,
-                            size = highlightSize,
-                            alpha = orbAlpha,
-                            style = highlightStyle,
-                        )
-                        clipPath(sphereClip) {
-                            drawCircle(
-                                brush = reflectionBrush,
-                                radius = reflectionRadius,
-                                center = reflectionCenter,
-                                alpha = orbAlpha,
-                            )
-                        }
-                    }
-                }
-                },
+private fun DrawScope.glowBlob(
+    center: Offset, radius: Float, color: Color, alpha: Float, tangentDeg: Float, stretch: Float,
+) {
+    if (alpha < 0.004f || radius <= 0f) return
+    withTransform({
+        rotate(tangentDeg, pivot = center)
+        scale(stretch, 1f, pivot = center)
+    }) {
+        drawCircle(
+            brush = Brush.radialGradient(
+                0f to color.copy(alpha = alpha), 1f to Color.Transparent,
+                center = center, radius = radius,
+            ),
+            radius = radius, center = center, blendMode = BlendMode.Plus,
         )
     }
 }
 
-private fun orbStateTime(
-    state: OrbState,
-    globalTime: Float,
-    reduced: Boolean,
-    successStartTime: Float,
-): Float {
-    if (reduced) {
-        return if (state == OrbState.Success) STATIC_SUCCESS_TIME else 0f
+private fun DrawScope.drawRim(
+    c: Offset, r: Float, t: Float, e: Float, dim: Float, level: Float, pulse: Float, pal: OrbPalette, dark: Boolean,
+) {
+    val gain = if (dark) 1f else 1.3f
+    val colors = arrayOf(pal.teal, pal.violet, pal.blue, lerp(Color.White, pal.gold, 0.35f), pal.rose, pal.teal)
+    // Light patches slide along the rim at unrelated speeds (no rotation).
+    for (b in Blobs) {
+        val drift = b.driftDeg * (0.6f + 0.8f * e)
+        val deg = b.baseDeg + drift * sin(TAU * (b.freq * t + b.phase))
+        val a = Math.toRadians(deg.toDouble()).toFloat()
+        val rho = r * (0.95f + 0.025f * sin(TAU * (b.freq * 1.7f * t + b.phase * 2f)))
+        val bc = c + Offset(cos(a), sin(a)) * rho
+        val rad = r * (b.size + b.sizeVar * sin(TAU * (b.sizeFreq * t + b.phase * 3f))) * (1f + 0.25f * level)
+        val hi = b.color == 3
+        val alpha = (b.alpha * (0.55f + 0.75f * e) * dim * gain * (1f + (if (hi) 0.8f else 0.4f) * pulse)).coerceIn(0f, 1f)
+        glowBlob(bc, rad, colors[b.color], alpha, deg + 90f, b.stretch)
     }
-    if (state != OrbState.Success) return globalTime
-    val elapsed = globalTime - successStartTime
-    val wrapped = elapsed % ORB_CYCLE_SECONDS
-    return if (wrapped < 0f) wrapped + ORB_CYCLE_SECONDS else wrapped
+    // Off-centre hole erases the interior and leaves a crescent rim that breathes.
+    val ha = Math.toRadians((-35f + 20f * sin(TAU * 0.031f * t)).toDouble()).toFloat()
+    val o = Offset(cos(ha), sin(ha)) * (r * (0.085f + 0.02f * sin(TAU * 0.043f * t + 1f)))
+    val holeR = r * 0.90f
+    drawCircle(
+        brush = Brush.radialGradient(
+            0f to Color.Black, 0.72f to Color.Black, 1f to Color.Transparent,
+            center = c + o, radius = holeR,
+        ),
+        radius = holeR, center = c + o, blendMode = BlendMode.DstOut,
+    )
+    // Soft circular clip: everything outside the sphere is removed.
+    drawRect(
+        brush = Brush.radialGradient(
+            0f to Color.Black, 0.985f to Color.Black, 1f to Color.Transparent,
+            center = c, radius = r,
+        ),
+        blendMode = BlendMode.DstIn,
+    )
 }
 
-private fun lerpOrb(from: Float, to: Float, fraction: Float): Float =
-    from + (to - from) * fraction
+private fun DrawScope.drawBackdrop(
+    c: Offset, r: Float, t: Float, e: Float, dim: Float, pulse: Float, pal: OrbPalette, dark: Boolean,
+) {
+    if (dark) {
+        drawCircle(
+            brush = Brush.radialGradient(
+                0f to Color.Transparent, 0.6f to Color.Transparent, 1f to pal.ink.copy(alpha = 0.34f * dim),
+                center = c, radius = r,
+            ),
+            radius = r, center = c, blendMode = BlendMode.DstOver,
+        )
+    } else {
+        drawCircle(
+            brush = Brush.radialGradient(
+                0f to Color.White.copy(alpha = 0.55f * dim), 1f to pal.violet.copy(alpha = 0.10f * dim),
+                center = c + Offset(-0.25f * r, -0.3f * r), radius = r * 1.3f,
+            ),
+            radius = r, center = c, blendMode = BlendMode.DstOver,
+        )
+    }
+    val ga = 0.21f * (0.6f + e) * dim * (1f + pulse)
+    val g1 = c + Offset(r * (-0.22f + 0.06f * sin(TAU * 0.05f * t)), r * (0.60f + 0.05f * sin(TAU * 0.037f * t + 1f)))
+    drawCircle(
+        brush = Brush.radialGradient(0f to pal.teal.copy(alpha = ga), 1f to Color.Transparent, center = g1, radius = r),
+        radius = r, center = g1, blendMode = BlendMode.DstOver,
+    )
+    val g2 = c + Offset(r * (0.45f + 0.05f * sin(TAU * 0.041f * t + 2f)), r * 0.5f)
+    drawCircle(
+        brush = Brush.radialGradient(0f to pal.violet.copy(alpha = ga * 0.8f), 1f to Color.Transparent, center = g2, radius = r * 0.9f),
+        radius = r * 0.9f, center = g2, blendMode = BlendMode.DstOver,
+    )
+}

@@ -939,6 +939,7 @@ private fun OrbThemePreview(
 ) {
     val colors = ReelTheme.colors
     val spacing = ReelTheme.spacing
+    val reduceMotion = ReelTheme.motion.standardMs == 0
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -956,6 +957,7 @@ private fun OrbThemePreview(
                 state = state,
                 level = level,
                 size = 120.dp,
+                animate = !reduceMotion,
             )
         }
         Text(
