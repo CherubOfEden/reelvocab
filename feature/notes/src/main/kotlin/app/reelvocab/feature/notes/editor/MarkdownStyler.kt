@@ -68,5 +68,45 @@ object MarkdownStyler {
 }
 
 internal object Inline {
-    fun style(line: String, from: Int, base: Int, out: MutableList<MdSpan>) {}
+    private class Rule(val re: Regex, val kind: MdKind, val markLen: Int)
+    private val codeRe = Regex("`([^`\\n]+)`")
+    private val linkRe = Regex("\\[([^\\]\\n]+)]\\(([^)\\s]+)\\)")
+    private val rules = listOf(
+        Rule(Regex("\\*\\*(?!\\s)(.+?)(?<!\\s)\\*\\*"), MdKind.BOLD, 2),
+        Rule(Regex("~~(?!\\s)(.+?)(?<!\\s)~~"), MdKind.STRIKE, 2),
+        Rule(Regex("==(?!\\s)(.+?)(?<!\\s)=="), MdKind.HIGHLIGHT, 2),
+        Rule(Regex("(?<![*\\w])\\*(?![*\\s])(.+?)(?<![*\\s])\\*(?![*\\w])"), MdKind.ITALIC, 1),
+        Rule(Regex("(?<![_\\w])_(?![_\\s])(.+?)(?<![_\\s])_(?![_\\w])"), MdKind.ITALIC, 1),
+    )
+    fun style(line: String, from: Int, base: Int, out: MutableList<MdSpan>) {
+        if (from >= line.length) return
+        val masked = BooleanArray(line.length)
+        for (m in codeRe.findAll(line, from)) {
+            val s = m.range.first
+            val e = m.range.last + 1
+            for (i in s until e) masked[i] = true
+            out += MdSpan(base + s, base + e, MdKind.CODE)
+            out += MdSpan(base + s, base + s + 1, MdKind.MARKER)
+            out += MdSpan(base + e - 1, base + e, MdKind.MARKER)
+        }
+        for (m in linkRe.findAll(line, from)) {
+            val s = m.range.first
+            val e = m.range.last + 1
+            if (masked[s] || masked[e - 1]) continue
+            val textEnd = s + 1 + m.groupValues[1].length
+            out += MdSpan(base + s, base + e, MdKind.LINK)
+            out += MdSpan(base + s, base + s + 1, MdKind.MARKER)
+            out += MdSpan(base + textEnd, base + e, MdKind.MARKER)
+        }
+        for (rule in rules) {
+            for (m in rule.re.findAll(line, from)) {
+                val s = m.range.first
+                val e = m.range.last + 1
+                if (masked[s] || masked[e - 1]) continue
+                out += MdSpan(base + s, base + e, rule.kind)
+                out += MdSpan(base + s, base + s + rule.markLen, MdKind.MARKER)
+                out += MdSpan(base + e - rule.markLen, base + e, MdKind.MARKER)
+            }
+        }
+    }
 }

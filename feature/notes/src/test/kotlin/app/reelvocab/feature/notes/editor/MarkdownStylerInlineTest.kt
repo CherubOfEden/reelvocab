@@ -1,0 +1,35 @@
+package app.reelvocab.feature.notes.editor
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class MarkdownStylerInlineTest {
+
+    @Test
+    fun testInlineStyles() {
+        assertSetEquals(setOf(MdSpan(0, 8, MdKind.BOLD), MdSpan(0, 2, MdKind.MARKER), MdSpan(6, 8, MdKind.MARKER)), MarkdownStyler.style("**bold**"))
+        assertSetEquals(setOf(MdSpan(0, 4, MdKind.ITALIC), MdSpan(0, 1, MdKind.MARKER), MdSpan(3, 4, MdKind.MARKER)), MarkdownStyler.style("*it*"))
+        assertSetEquals(setOf(MdSpan(0, 4, MdKind.ITALIC), MdSpan(0, 1, MdKind.MARKER), MdSpan(3, 4, MdKind.MARKER)), MarkdownStyler.style("_it_"))
+        
+        assertEquals(0, MarkdownStyler.style("snake_case_word").count { it.kind != MdKind.MARKER })
+        assertEquals(0, MarkdownStyler.style("2 * 3 * 4").count { it.kind != MdKind.MARKER })
+        assertEquals(0, MarkdownStyler.style("**open").count { it.kind != MdKind.MARKER })
+
+        assertSetEquals(setOf(MdSpan(0, 5, MdKind.STRIKE), MdSpan(0, 2, MdKind.MARKER), MdSpan(3, 5, MdKind.MARKER)), MarkdownStyler.style("~~x~~"))
+        assertSetEquals(setOf(MdSpan(0, 5, MdKind.HIGHLIGHT), MdSpan(0, 2, MdKind.MARKER), MdSpan(3, 5, MdKind.MARKER)), MarkdownStyler.style("==x=="))
+        
+        val codeSpans = MarkdownStyler.style("`a**b**c`")
+        assertTrue(codeSpans.any { it.kind == MdKind.CODE })
+        assertTrue(codeSpans.none { it.kind == MdKind.BOLD })
+        
+        assertSetEquals(setOf(MdSpan(0, 15, MdKind.LINK), MdSpan(0, 1, MdKind.MARKER), MdSpan(2, 15, MdKind.MARKER)), MarkdownStyler.style("[t](http://a.b)"))
+        
+        val headerBold = MarkdownStyler.style("# **x**")
+        assertTrue(headerBold.any { it.kind == MdKind.H1 })
+        assertTrue(headerBold.any { it.kind == MdKind.BOLD })
+    }
+
+    private fun assertSetEquals(expected: Set<MdSpan>, actual: List<MdSpan>) {
+        assertEquals(expected, actual.toSet())
+    }
+}
