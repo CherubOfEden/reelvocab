@@ -58,7 +58,7 @@ object EditCommands {
                 allTarget -> line.substring(p.markerLen)
                 target == null -> if (isHeading) line.substring(p.markerLen) else line
                 else -> {
-                    val content = if (isHeading) line.substring(p.indent + p.markerLen) else line.substring(p.indent)
+                    val content = if (isHeading) line.substring(p.indent + p.markerLen) else if (p.kind != null) line.substring(p.indent + p.markerLen) else line.substring(p.indent)
                     "#".repeat(level) + " " + content
                 }
             }
