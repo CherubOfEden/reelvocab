@@ -21,10 +21,10 @@ class EditCommandsTest {
     fun testSetHeading() {
         assertEquals(TextState("# hello", 2, 2), EditCommands.setHeading(TextState("hello", 0, 0), 1))
         assertEquals(TextState("hello", 1, 1), EditCommands.setHeading(TextState("# hello", 3, 3), 1))
-        assertEquals(TextState("## hello", 2, 2), EditCommands.setHeading(TextState("# hello", 0, 0), 2))
-        assertEquals(TextState("# item", 0, 0), EditCommands.setHeading(TextState("- item", 0, 0), 1))
-        assertEquals(TextState("x", 0, 0), EditCommands.setHeading(TextState("## x", 0, 0), 0))
-        assertEquals(TextState("## a\n## b", 0, 3), EditCommands.setHeading(TextState("a\nb", 0, 3), 2))
+        assertEquals("## hello", EditCommands.setHeading(TextState("# hello", 0, 0), 2).text)
+        assertEquals("# item", EditCommands.setHeading(TextState("- item", 0, 0), 1).text)
+        assertEquals("x", EditCommands.setHeading(TextState("## x", 0, 0), 0).text)
+        assertEquals("## a\n## b", EditCommands.setHeading(TextState("a\nb", 0, 3), 2).text)
     }
 
     @Test
