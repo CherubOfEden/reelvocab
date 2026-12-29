@@ -32,6 +32,8 @@ fun ListRow(
     trailing: @Composable (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     minHeight: Dp? = null,
+    titleMaxLines: Int = 1,
+    subtitleMaxLines: Int = 1,
 ) {
     val colors = ReelTheme.colors
     val spacing = ReelTheme.spacing
@@ -75,7 +77,7 @@ fun ListRow(
                 text = title,
                 style = ReelTheme.type.bodyL,
                 color = colors.textPrimary,
-                maxLines = 1,
+                maxLines = titleMaxLines,
                 overflow = TextOverflow.Ellipsis,
             )
             if (subtitle != null) {
@@ -83,7 +85,7 @@ fun ListRow(
                     text = subtitle,
                     style = ReelTheme.type.label,
                     color = colors.textTertiary,
-                    maxLines = 1,
+                    maxLines = subtitleMaxLines,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

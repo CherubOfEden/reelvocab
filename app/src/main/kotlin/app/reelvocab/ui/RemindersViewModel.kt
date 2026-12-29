@@ -304,6 +304,10 @@ class RemindersViewModel @Inject constructor(
         updateSettings { it.copy(quietEnd = time) }
     }
 
+    fun setQuietHours(start: LocalTime, end: LocalTime) {
+        updateSettings { it.copy(quietStart = start, quietEnd = end) }
+    }
+
     fun setMinDue(value: Int) {
         updateSettings { it.copy(minDue = value.coerceIn(1, 50)) }
     }
