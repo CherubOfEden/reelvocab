@@ -57,7 +57,10 @@ object EditCommands {
                 line.isBlank() && lines.size > 1 -> line
                 allTarget -> line.substring(p.markerLen)
                 target == null -> if (isHeading) line.substring(p.markerLen) else line
-                else -> "#".repeat(level) + " " + line.substring(p.indent + p.markerLen)
+                else -> {
+                    val content = if (isHeading) line.substring(p.indent + p.markerLen) else line.substring(p.indent)
+                    "#".repeat(level) + " " + content
+                }
             }
         }
     }
@@ -74,7 +77,7 @@ object EditCommands {
             } else {
                 val p = linePrefix(line)
                 val indent = " ".repeat(p.indent)
-                val content = line.substring(p.indent + p.markerLen)
+                val content = if (p.kind != null) line.substring(p.indent + p.markerLen) else line.substring(p.indent)
                 if (allTarget) {
                     indent + content
                 } else {
