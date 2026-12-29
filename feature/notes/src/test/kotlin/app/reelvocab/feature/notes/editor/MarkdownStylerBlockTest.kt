@@ -11,15 +11,15 @@ class MarkdownStylerBlockTest {
     fun testBasicBlocks() {
         assertSetEquals(setOf(MdSpan(0, 4, MdKind.H1), MdSpan(0, 2, MdKind.MARKER)), MarkdownStyler.style("# Hi"))
         assertSetEquals(setOf(MdSpan(0, 4, MdKind.H2), MdSpan(0, 3, MdKind.MARKER)), MarkdownStyler.style("## A"))
-        assertSetEquals(setOf(MdSpan(0, 4, MdKind.H3), MdSpan(0, 4, MdKind.MARKER)), MarkdownStyler.style("### A"))
+        assertSetEquals(setOf(MdSpan(0, 5, MdKind.H3), MdSpan(0, 4, MdKind.MARKER)), MarkdownStyler.style("### A"))
         assertSetEquals(setOf(MdSpan(0, 3, MdKind.QUOTE), MdSpan(0, 2, MdKind.MARKER)), MarkdownStyler.style("> q"))
-        assertSetEquals(setOf(MdSpan(0, 2, MdKind.BULLET), MdSpan(0, 2, MdKind.MARKER)), MarkdownStyler.style("- a"))
-        assertSetEquals(setOf(MdSpan(0, 2, MdKind.BULLET), MdSpan(0, 2, MdKind.MARKER)), MarkdownStyler.style("* a"))
-        assertSetEquals(setOf(MdSpan(0, 4, MdKind.BULLET), MdSpan(0, 4, MdKind.MARKER)), MarkdownStyler.style("  - a"))
-        assertSetEquals(setOf(MdSpan(0, 3, MdKind.NUMBERED), MdSpan(0, 3, MdKind.MARKER)), MarkdownStyler.style("1. a"))
-        assertSetEquals(setOf(MdSpan(0, 4, MdKind.NUMBERED), MdSpan(0, 4, MdKind.MARKER)), MarkdownStyler.style("12. a"))
-        assertSetEquals(setOf(MdSpan(0, 6, MdKind.CHECK_OPEN), MdSpan(0, 6, MdKind.MARKER)), MarkdownStyler.style("- [ ] a"))
-        assertSetEquals(setOf(MdSpan(0, 6, MdKind.CHECK_DONE), MdSpan(0, 6, MdKind.MARKER)), MarkdownStyler.style("- [x] a"))
+        assertSetEquals(setOf(MdSpan(0, 3, MdKind.BULLET), MdSpan(0, 2, MdKind.MARKER)), MarkdownStyler.style("- a"))
+        assertSetEquals(setOf(MdSpan(0, 3, MdKind.BULLET), MdSpan(0, 2, MdKind.MARKER)), MarkdownStyler.style("* a"))
+        assertSetEquals(setOf(MdSpan(0, 5, MdKind.BULLET), MdSpan(0, 4, MdKind.MARKER)), MarkdownStyler.style("  - a"))
+        assertSetEquals(setOf(MdSpan(0, 4, MdKind.NUMBERED), MdSpan(0, 3, MdKind.MARKER)), MarkdownStyler.style("1. a"))
+        assertSetEquals(setOf(MdSpan(0, 5, MdKind.NUMBERED), MdSpan(0, 4, MdKind.MARKER)), MarkdownStyler.style("12. a"))
+        assertSetEquals(setOf(MdSpan(0, 7, MdKind.CHECK_OPEN), MdSpan(0, 6, MdKind.MARKER)), MarkdownStyler.style("- [ ] a"))
+        assertSetEquals(setOf(MdSpan(0, 7, MdKind.CHECK_DONE), MdSpan(0, 6, MdKind.MARKER)), MarkdownStyler.style("- [x] a"))
         assertSetEquals(setOf(MdSpan(0, 3, MdKind.DIVIDER), MdSpan(0, 3, MdKind.MARKER)), MarkdownStyler.style("---"))
     }
 
