@@ -233,6 +233,7 @@ fun NotificationCenterScreen(
     if (confirmClearAll) {
         AlertDialog(
             onDismissRequest = { confirmClearAll = false },
+            containerColor = colors.elevated,
             title = {
                 Text(
                     text = stringResource(R.string.notifications_clear_all_confirm_title),

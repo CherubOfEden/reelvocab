@@ -1351,6 +1351,7 @@ private fun SkipDurationDialog(
     val colors = ReelTheme.colors
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = colors.elevated,
         title = {
             Text(
                 text = stringResource(R.string.media_skip_duration_title),
@@ -1408,6 +1409,7 @@ private fun SpeedDialog(
     val colors = ReelTheme.colors
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = colors.elevated,
         title = {
             Text(
                 text = title,

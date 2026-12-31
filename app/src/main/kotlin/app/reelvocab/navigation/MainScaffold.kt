@@ -491,7 +491,7 @@ fun MainScaffold(
         drawerContent = {
             ModalDrawerSheet(
                 drawerState = drawerState,
-                drawerContainerColor = ReelTheme.colors.surfaceHigh,
+                drawerContainerColor = ReelTheme.colors.elevated,
                 drawerContentColor = ReelTheme.colors.textPrimary,
                 drawerTonalElevation = 0.dp,
             ) {
