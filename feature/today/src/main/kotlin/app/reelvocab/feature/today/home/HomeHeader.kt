@@ -1,7 +1,6 @@
 package app.reelvocab.feature.today.home
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +28,7 @@ import app.reelvocab.core.designsystem.guide.GuideTargetShape
 import app.reelvocab.core.designsystem.guide.guideTarget
 import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
+import app.reelvocab.core.designsystem.theme.glassBar
 import app.reelvocab.feature.today.R
 
 @Composable
@@ -65,7 +65,7 @@ fun HomeHeader(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(colors.base),
+            .glassBar(colors.isDark),
     ) {
         Column(
             modifier = Modifier
@@ -190,12 +190,7 @@ private fun HeaderActionButton(
             modifier = Modifier
                 .size(ReelTheme.spacing.xxxl)
                 .clip(CircleShape)
-                .background(colors.elevated)
-                .border(
-                    width = ReelTheme.spacing.hairline,
-                    color = if (active) colors.gold else colors.strokeSubtle,
-                    shape = CircleShape,
-                ),
+                .background(colors.elevated),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

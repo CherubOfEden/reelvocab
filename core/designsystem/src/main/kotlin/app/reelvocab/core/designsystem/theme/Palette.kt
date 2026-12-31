@@ -69,6 +69,14 @@ internal object ReelArgb {
     const val LightAuroraTop: Long = 0xFFE9F2FC
     const val LightAuroraMid: Long = 0xFFF4F1FF
     const val LightAuroraBottom: Long = 0xFFFDF3EC
+    const val GlassWhite: Long = 0xFFFFFFFF
+    const val GlassBlack: Long = 0xFF000000
+    const val GlassTintLight: Long = 0xFF6A58E6
+    const val GlassGlowDark: Long = 0xFF4FE3D2
+    const val DarkSecondaryFill: Long = 0x1FFFFFFF
+    const val LightSecondaryFill: Long = 0x1414213A
+    const val DarkGlassBar: Long = 0x0FFFFFFF
+    const val LightGlassBar: Long = 0x99FFFFFF
 }
 
 @Immutable

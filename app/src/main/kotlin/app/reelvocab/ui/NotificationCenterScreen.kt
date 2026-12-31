@@ -1,7 +1,6 @@
 package app.reelvocab.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -342,7 +341,6 @@ private fun NotificationCard(
             .fillMaxWidth()
             .clip(shape)
             .background(colors.surface)
-            .border(ReelTheme.spacing.hairline, colors.divider, shape)
             .clickable(onClick = onClick)
             .padding(ReelTheme.spacing.l),
         verticalAlignment = Alignment.Top,

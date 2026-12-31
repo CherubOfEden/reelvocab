@@ -1,6 +1,5 @@
 package app.reelvocab.core.designsystem.component
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -25,12 +24,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.reelvocab.core.designsystem.theme.ReelArgb
 import app.reelvocab.core.designsystem.theme.ReelBrushes
 import app.reelvocab.core.designsystem.theme.ReelTheme
 
@@ -64,6 +65,11 @@ fun ReelButton(
         disabledElevation = 0.dp,
     )
     val accentBrush = ReelBrushes.accent
+    val secondaryFill = if (colors.isDark) {
+        Color(ReelArgb.DarkSecondaryFill)
+    } else {
+        Color(ReelArgb.LightSecondaryFill)
+    }
 
     val content: @Composable RowScope.() -> Unit = {
         if (loading) {
@@ -106,10 +112,10 @@ fun ReelButton(
 
         ReelButtonStyle.Secondary -> OutlinedButton(
             onClick = onClick,
-            modifier = size.background(colors.surfaceHigh, shape),
+            modifier = size.background(secondaryFill, shape),
             enabled = active,
             shape = shape,
-            border = BorderStroke(ReelTheme.spacing.hairline, colors.strokeSubtle),
+            border = null,
             colors = ButtonDefaults.outlinedButtonColors(
                 contentColor = colors.textPrimary,
                 disabledContentColor = colors.textTertiary,
@@ -196,11 +202,6 @@ fun ReelChip(
         selected -> colors.accent
         else -> colors.textSecondary
     }
-    val borderColor = when {
-        !enabled -> colors.strokeSubtle
-        selected -> colors.accent.copy(alpha = 0.5f)
-        else -> colors.strokeSubtle
-    }
     Surface(
         onClick = {
             haptics.tick()
@@ -211,7 +212,6 @@ fun ReelChip(
         shape = RoundedCornerShape(ReelTheme.radius.chip),
         color = container,
         contentColor = labelColor,
-        border = BorderStroke(ReelTheme.spacing.hairline, borderColor),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),

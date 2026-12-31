@@ -1,7 +1,6 @@
 package app.reelvocab.core.designsystem.theme
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
@@ -9,6 +8,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -18,55 +18,87 @@ import androidx.compose.ui.unit.dp
 fun Modifier.reelSurface(level: Int, shape: Shape, fill: Color? = null): Modifier {
     val colors = ReelTheme.colors
     val resolved = level.coerceIn(0, 3)
-    val surfaceFill = when (resolved) {
-        0 -> colors.base
-        1, 2 -> colors.surface
-        else -> colors.surfaceHigh
-    }
-    val resolvedFill = fill ?: surfaceFill
-    var modifier = this
-    if (!colors.isDark && resolved == 2) {
-        modifier = modifier.shadow(
-            elevation = 10.dp,
-            shape = shape,
-            clip = false,
-            ambientColor = colors.textPrimary.copy(alpha = 0.18f),
-            spotColor = colors.textPrimary.copy(alpha = 0.22f),
-        )
-    }
-    if (!colors.isDark && resolved == 3) {
-        modifier = modifier.shadow(
-            elevation = 24.dp,
-            shape = shape,
-            clip = false,
-            ambientColor = colors.textPrimary.copy(alpha = 0.18f),
-            spotColor = colors.textPrimary.copy(alpha = 0.22f),
-        )
-    }
-    modifier = modifier
-        .clip(shape)
-        .background(resolvedFill, shape)
-    if (colors.isDark && resolved == 2) {
-        val glow = colors.gold.copy(alpha = 0.10f)
-        val fade = colors.gold.copy(alpha = 0f)
-        modifier = modifier.drawBehind {
-            drawRect(
-                brush = Brush.radialGradient(
-                    colors = listOf(glow, fade),
-                    center = Offset(0f, 0f),
-                    radius = size.maxDimension * 0.75f,
-                ),
-            )
+    return when (resolved) {
+        0 -> this
+        1, 2 -> glass(shape = shape, dark = colors.isDark, level = resolved)
+        else -> {
+            val tint = if (colors.isDark) {
+                Color(ReelArgb.GlassBlack).copy(alpha = 0.45f)
+            } else {
+                Color(ReelArgb.GlassTintLight).copy(alpha = 0.20f)
+            }
+            this
+                .shadow(
+                    elevation = 24.dp,
+                    shape = shape,
+                    clip = false,
+                    ambientColor = tint,
+                    spotColor = tint,
+                )
+                .clip(shape)
+                .background(fill ?: colors.surfaceHigh, shape)
         }
     }
-    if (resolved == 1 || resolved == 2) {
-        modifier = modifier.border(
-            width = 1.dp,
-            brush = Brush.verticalGradient(listOf(colors.highlight, colors.strokeSubtle)),
-            shape = shape,
-        )
+}
+
+fun Modifier.glassBar(dark: Boolean): Modifier {
+    val fill = if (dark) Color(ReelArgb.DarkGlassBar) else Color(ReelArgb.LightGlassBar)
+    return this
+        .background(fill)
+        .drawBehind {
+            val h = minOf(56.dp.toPx(), size.height)
+            drawRect(
+                brush = Brush.verticalGradient(
+                    0f to Color(ReelArgb.GlassWhite).copy(alpha = if (dark) 0.09f else 0.55f),
+                    1f to Color.Transparent,
+                    startY = 0f, endY = h,
+                ),
+                size = Size(size.width, h),
+            )
+        }
+}
+
+fun Modifier.glass(shape: Shape, dark: Boolean, level: Int = 1): Modifier {
+    val fill = if (dark) {
+        Color(ReelArgb.GlassWhite).copy(alpha = if (level >= 2) 0.10f else 0.07f)
+    } else {
+        Color(ReelArgb.GlassWhite).copy(alpha = if (level >= 2) 0.80f else 0.62f)
     }
-    return modifier
+    val tint = if (dark) {
+        Color(ReelArgb.GlassBlack).copy(alpha = 0.45f)
+    } else {
+        Color(ReelArgb.GlassTintLight).copy(alpha = 0.20f)
+    }
+    val base = if (level >= 2) {
+        this.shadow(elevation = 14.dp, shape = shape, clip = false, ambientColor = tint, spotColor = tint)
+    } else {
+        this
+    }
+    return base
+        .clip(shape)
+        .background(fill)
+        .drawBehind {
+            val h = minOf(56.dp.toPx(), size.height)
+            drawRect(
+                brush = Brush.verticalGradient(
+                    0f to Color(ReelArgb.GlassWhite).copy(alpha = if (dark) 0.09f else 0.55f),
+                    1f to Color.Transparent,
+                    startY = 0f, endY = h,
+                ),
+                size = Size(size.width, h),
+            )
+            if (dark && level >= 2) {
+                val c = Offset(size.width * 0.15f, 0f)
+                val r = size.width * 0.7f
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        0f to Color(ReelArgb.GlassGlowDark).copy(alpha = 0.08f), 1f to Color.Transparent,
+                        center = c, radius = r,
+                    ),
+                    radius = r, center = c,
+                )
+            }
+        }
 }
 
 object ReelBrushes {

@@ -33,10 +33,14 @@ fun AuroraBackground(
     LaunchedEffect(running) {
         if (!running) return@LaunchedEffect
         var last = 0L
+        var frame = 0
         while (true) {
             withFrameNanos { now ->
-                if (last != 0L) clock.floatValue += ((now - last) / 1_000_000_000f).coerceAtMost(0.1f)
-                last = now
+                if (frame % 2 == 0) {
+                    if (last != 0L) clock.floatValue += ((now - last) / 1_000_000_000f).coerceAtMost(0.1f)
+                    last = now
+                }
+                frame++
             }
         }
     }

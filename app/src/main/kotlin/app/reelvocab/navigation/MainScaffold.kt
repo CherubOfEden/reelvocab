@@ -18,7 +18,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,6 +59,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -82,11 +82,11 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import app.reelvocab.BuildConfig
 import app.reelvocab.R
-import app.reelvocab.core.designsystem.component.ReelRule
 import app.reelvocab.core.designsystem.guide.GuideTargetRegistry
 import app.reelvocab.core.designsystem.guide.LocalGuideTargetRegistry
 import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
+import app.reelvocab.core.designsystem.theme.glassBar
 import app.reelvocab.core.data.bubble.BubbleSettings
 import app.reelvocab.core.data.guide.GuideStep
 import app.reelvocab.core.data.notifications.NotificationTarget
@@ -520,7 +520,7 @@ fun MainScaffold(
     ) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
-            containerColor = ReelTheme.colors.base,
+            containerColor = Color.Transparent,
             snackbarHost = { SnackbarHost(snackbarHostState) },
             contentWindowInsets = if (immersivePlayer) {
                 WindowInsets(0, 0, 0, 0)
@@ -1133,10 +1133,9 @@ private fun ReelBottomBar(
 ) {
     val colors = ReelTheme.colors
     val haptics = ReelTheme.haptics
-    Column(modifier = Modifier.background(colors.base)) {
-        ReelRule()
+    Column(modifier = Modifier.glassBar(colors.isDark)) {
         NavigationBar(
-            containerColor = colors.surface,
+            containerColor = Color.Transparent,
             contentColor = colors.textPrimary,
             tonalElevation = 0.dp,
         ) {
@@ -1163,7 +1162,7 @@ private fun ReelBottomBar(
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = colors.accent,
                         selectedTextColor = colors.accent,
-                        indicatorColor = colors.accent.copy(alpha = 0.10f),
+                        indicatorColor = colors.lumen.copy(alpha = 0.18f),
                         unselectedIconColor = colors.textTertiary,
                         unselectedTextColor = colors.textTertiary,
                     ),

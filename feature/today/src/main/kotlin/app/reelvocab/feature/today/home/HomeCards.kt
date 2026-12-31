@@ -1,7 +1,6 @@
 package app.reelvocab.feature.today.home
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -81,7 +80,6 @@ fun OfflineChipCard(modifier: Modifier = Modifier) {
         modifier = modifier
             .clip(shape)
             .background(colors.surface)
-            .border(ReelTheme.spacing.hairline, colors.strokeSubtle, shape)
             .padding(horizontal = ReelTheme.spacing.s, vertical = ReelTheme.spacing.xs),
     )
 }
@@ -130,7 +128,6 @@ fun RestoreCard(
             .reelPress()
             .clip(shape)
             .background(colors.surface)
-            .border(ReelTheme.spacing.hairline, colors.strokeSubtle, shape)
             .clickable(onClick = onRestore)
             .padding(horizontal = ReelTheme.spacing.l, vertical = ReelTheme.spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
@@ -165,7 +162,6 @@ fun StreakAtRiskCard(
             .fillMaxWidth()
             .clip(shape)
             .background(colors.surface)
-            .border(ReelTheme.spacing.hairline, colors.gold, shape)
             .padding(horizontal = ReelTheme.spacing.l, vertical = ReelTheme.spacing.s),
     ) {
         Text(
@@ -520,7 +516,6 @@ private fun LevelPill(text: String) {
         color = colors.gold,
         modifier = Modifier
             .clip(shape)
-            .border(ReelTheme.spacing.hairline, colors.gold, shape)
             .padding(horizontal = ReelTheme.spacing.s, vertical = ReelTheme.spacing.xxs),
     )
 }
@@ -634,7 +629,6 @@ fun RecentCapturesCard(
             .fillMaxWidth()
             .clip(shape)
             .background(colors.surface)
-            .border(ReelTheme.spacing.hairline, colors.strokeSubtle, shape)
             .reelPress()
             .clickable(onClick = onClick)
             .padding(ReelTheme.spacing.l),
