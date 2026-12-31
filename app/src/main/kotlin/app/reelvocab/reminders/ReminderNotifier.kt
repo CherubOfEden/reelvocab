@@ -378,6 +378,7 @@ object ReminderNotifier {
         type: ReminderNotificationType,
     ): NotificationCompat.Builder = NotificationCompat.Builder(context, CHANNEL_ID)
         .setSmallIcon(R.drawable.ic_stat_reelvocab)
+        .setColor(ContextCompat.getColor(context, R.color.notification_accent))
         .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
         .setAutoCancel(true)
         .setOnlyAlertOnce(true)
@@ -388,6 +389,7 @@ object ReminderNotifier {
         contentIntent: PendingIntent,
     ): Notification = NotificationCompat.Builder(context, CHANNEL_ID)
         .setSmallIcon(R.drawable.ic_stat_reelvocab)
+        .setColor(ContextCompat.getColor(context, R.color.notification_accent))
         .setContentTitle(context.getString(R.string.reminder_public_title))
         .setContentText(context.getString(R.string.reminder_public_text))
         .setContentIntent(contentIntent)

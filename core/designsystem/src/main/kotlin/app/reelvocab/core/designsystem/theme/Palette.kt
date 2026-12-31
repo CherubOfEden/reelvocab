@@ -21,8 +21,8 @@ internal object ReelArgb {
     const val DarkGoldDim: Long = DarkLumenDim
     const val DarkTeal: Long = DarkPulse
     const val DarkOnAccent: Long = 0xFF07211F
-    const val DarkCancelPill: Long = 0xFF404040
-    const val DarkSurfaceHigh: Long = 0xFF25211B
+    const val DarkCancelPill: Long = 0xFF3A4465
+    const val DarkSurfaceHigh: Long = 0xFF2E3860
     const val DarkHighlight: Long = 0x14FFFFFF
 
     const val LightBase: Long = 0xFFEEF3FB
@@ -42,18 +42,17 @@ internal object ReelArgb {
     const val LightGoldDim: Long = LightLumenDim
     const val LightTeal: Long = LightPulse
     const val LightOnAccent: Long = 0xFFFFFFFF
-    const val LightCancelPill: Long = 0xFFE0E0E0
+    const val LightCancelPill: Long = 0xFFDDE5F4
     const val LightSurfaceHigh: Long = 0xFFFFFFFF
     const val LightHighlight: Long = 0xB3FFFFFF
 
     const val DarkScrim: Long = 0x99000000
     const val LightScrim: Long = 0x99000000
     const val CropScrim: Long = 0xE6000000
-    const val Bronze: Long = 0xFFCD7F32
-    const val AuraGold: Long = 0xFFB08A5A
-    const val AuraRose: Long = 0xFFC87173
-    const val AuraViolet: Long = 0xFF8C7BB5
-    const val AuraTeal: Long = 0xFF6FA8A0
+    const val AuraGold: Long = DarkEmber
+    const val AuraRose: Long = DarkRose
+    const val AuraViolet: Long = DarkPulse
+    const val AuraTeal: Long = DarkLumenDim
     const val OrbTeal: Long = 0xFF3FD0C4
     const val OrbViolet: Long = 0xFF8B7BFF
     const val OrbBlue: Long = 0xFF4A90FF
