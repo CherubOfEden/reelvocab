@@ -159,7 +159,6 @@ fun NotesScreen(
     if (editorOpen) {
         AlertDialog(
             onDismissRequest = { editorOpen = false },
-            containerColor = colors.elevated,
             title = {
                 Text(
                     text = stringResource(

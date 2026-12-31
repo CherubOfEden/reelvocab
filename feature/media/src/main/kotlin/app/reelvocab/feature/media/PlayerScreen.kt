@@ -1394,7 +1394,6 @@ private fun SkipDurationDialog(
                 )
             }
         },
-        containerColor = colors.surface,
     )
 }
 
@@ -1452,7 +1451,6 @@ private fun SpeedDialog(
                 )
             }
         },
-        containerColor = colors.surface,
     )
 }
 
