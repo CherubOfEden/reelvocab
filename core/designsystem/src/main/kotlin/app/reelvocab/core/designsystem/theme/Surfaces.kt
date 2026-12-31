@@ -7,7 +7,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -58,48 +57,8 @@ fun Modifier.glassBar(dark: Boolean): Modifier {
         }
 }
 
-fun Modifier.glass(shape: Shape, dark: Boolean, level: Int = 1): Modifier {
-    val fill = if (dark) {
-        Color(ReelArgb.GlassWhite).copy(alpha = if (level >= 2) 0.10f else 0.07f)
-    } else {
-        Color(ReelArgb.GlassWhite).copy(alpha = if (level >= 2) 0.80f else 0.62f)
-    }
-    val tint = if (dark) {
-        Color(ReelArgb.GlassBlack).copy(alpha = 0.45f)
-    } else {
-        Color(ReelArgb.GlassTintLight).copy(alpha = 0.20f)
-    }
-    val base = if (level >= 2) {
-        this.shadow(elevation = 14.dp, shape = shape, clip = false, ambientColor = tint, spotColor = tint)
-    } else {
-        this
-    }
-    return base
-        .clip(shape)
-        .background(fill)
-        .drawBehind {
-            val h = minOf(56.dp.toPx(), size.height)
-            drawRect(
-                brush = Brush.verticalGradient(
-                    0f to Color(ReelArgb.GlassWhite).copy(alpha = if (dark) 0.09f else 0.55f),
-                    1f to Color.Transparent,
-                    startY = 0f, endY = h,
-                ),
-                size = Size(size.width, h),
-            )
-            if (dark && level >= 2) {
-                val c = Offset(size.width * 0.15f, 0f)
-                val r = size.width * 0.7f
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        0f to Color(ReelArgb.GlassGlowDark).copy(alpha = 0.08f), 1f to Color.Transparent,
-                        center = c, radius = r,
-                    ),
-                    radius = r, center = c,
-                )
-            }
-        }
-}
+fun Modifier.glass(shape: Shape, dark: Boolean, level: Int = 1): Modifier =
+    this.clip(shape).background(if (dark) DeepDarkSurface else DeepLightSurface)
 
 object ReelBrushes {
     val accent: Brush

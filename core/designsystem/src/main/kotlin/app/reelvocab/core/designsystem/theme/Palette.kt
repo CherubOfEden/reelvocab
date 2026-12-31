@@ -3,6 +3,9 @@ package app.reelvocab.core.designsystem.theme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
+val DeepDarkSurface = Color(0xFF222B32)
+val DeepLightSurface = Color(0xFFFFFFFF)
+
 internal object ReelArgb {
     const val DarkBase: Long = 0xFF192127
     const val DarkSurface: Long = 0xFF222B32
