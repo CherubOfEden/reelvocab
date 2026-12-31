@@ -109,12 +109,12 @@ fun TodayScreen(
                     .fillMaxWidth()
                     .weight(1f),
                 contentPadding = PaddingValues(
-                    start = ReelTheme.spacing.l,
-                    top = ReelTheme.spacing.m,
-                    end = ReelTheme.spacing.l,
+                    start = 16.dp,
+                    top = 16.dp,
+                    end = 16.dp,
                     bottom = ReelTheme.spacing.screenBottom,
                 ),
-                verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.l),
+                verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.cardGap),
             ) {
                 if (showOfflineChip) {
                     item(key = "offline") { OfflineChipCard() }
@@ -129,27 +129,19 @@ fun TodayScreen(
                             moreCount = state.dueMoreCount,
                             nextDueAtMs = state.stats?.nextDueAtMs,
                             newToday = state.stats?.newToday ?: 0,
+                            reviewedToday = state.stats?.reviewedToday ?: 0,
+                            goal = state.goal,
+                            celebrationToken = if (state.goalCelebrationVisible) {
+                                state.goalCelebrationToken
+                            } else {
+                                0
+                            },
+                            onCelebrationFinished = viewModel::clearGoalCelebration,
                             onStartReview = onStartReview,
                             onRowClick = { row ->
                                 viewModel.openWordDetail(row.word, row.fullMeaning)
                             },
                         )
-                    }
-                }
-                if (state.cardCount > 0) {
-                    state.stats?.let { stats ->
-                        item(key = "daily-goal") {
-                            DailyGoalCard(
-                                reviewedToday = stats.reviewedToday,
-                                goal = state.goal,
-                                celebrationToken = if (state.goalCelebrationVisible) {
-                                    state.goalCelebrationToken
-                                } else {
-                                    0
-                                },
-                                onCelebrationFinished = viewModel::clearGoalCelebration,
-                            )
-                        }
                     }
                 }
                 if (state.recentRows.isNotEmpty()) {

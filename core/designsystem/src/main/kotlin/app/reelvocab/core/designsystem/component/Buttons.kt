@@ -96,7 +96,7 @@ fun ReelButton(
     when (style) {
         ReelButtonStyle.Primary -> Button(
             onClick = onClick,
-            modifier = if (active) size.background(accentBrush, shape) else size,
+            modifier = if (active) size.background(colors.accent, shape) else size,
             enabled = active,
             shape = shape,
             colors = ButtonDefaults.buttonColors(
