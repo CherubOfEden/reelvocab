@@ -102,56 +102,36 @@ fun HomeHeader(
                         .weight(1f)
                         .padding(horizontal = ReelTheme.spacing.xxs),
                 )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                Box(
+                    modifier = Modifier
+                        .guideTarget(GuideTargetId.BELL, GuideTargetShape.Circle)
+                        .size(ReelTheme.spacing.minTouchTarget),
                 ) {
                     HeaderActionButton(
-                        icon = ReelIcons.PictureInPicture2,
-                        contentDescription = stringResource(
-                            if (pipActive) R.string.today_pip_on else R.string.today_pip_off,
-                        ),
-                        onClick = onTogglePip,
-                        active = pipActive,
-                        modifier = Modifier.guideTarget(GuideTargetId.BUBBLE, GuideTargetShape.Circle),
+                        icon = ReelIcons.Bell,
+                        contentDescription = stringResource(R.string.today_label_notifications),
+                        onClick = onOpenNotifications,
+                        modifier = Modifier.matchParentSize(),
                     )
-                    HeaderActionButton(
-                        icon = ReelIcons.AlarmClock,
-                        contentDescription = stringResource(R.string.today_label_alarm),
-                        onClick = onOpenAlarm,
-                        modifier = Modifier.guideTarget(GuideTargetId.ALARM, GuideTargetShape.Circle),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .guideTarget(GuideTargetId.BELL, GuideTargetShape.Circle)
-                            .size(ReelTheme.spacing.minTouchTarget),
-                    ) {
-                        HeaderActionButton(
-                            icon = ReelIcons.Bell,
-                            contentDescription = stringResource(R.string.today_label_notifications),
-                            onClick = onOpenNotifications,
-                            modifier = Modifier.matchParentSize(),
+                    if (unreadCount > 0) {
+                        Text(
+                            text = if (unreadCount > 99) {
+                                stringResource(R.string.today_unread_overflow)
+                            } else {
+                                unreadCount.toString()
+                            },
+                            style = ReelTheme.type.sectionLabel.copy(
+                                fontSize = 10.sp,
+                                lineHeight = 12.sp,
+                            ),
+                            color = colors.onAccent,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .clip(CircleShape)
+                                .background(colors.gold)
+                                .padding(horizontal = 4.dp, vertical = 1.dp),
                         )
-                        if (unreadCount > 0) {
-                            Text(
-                                text = if (unreadCount > 99) {
-                                    stringResource(R.string.today_unread_overflow)
-                                } else {
-                                    unreadCount.toString()
-                                },
-                                style = ReelTheme.type.sectionLabel.copy(
-                                    fontSize = 10.sp,
-                                    lineHeight = 12.sp,
-                                ),
-                                color = colors.onAccent,
-                                maxLines = 1,
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .clip(CircleShape)
-                                    .background(colors.gold)
-                                    .padding(horizontal = 4.dp, vertical = 1.dp),
-                            )
-                        }
                     }
                 }
             }
