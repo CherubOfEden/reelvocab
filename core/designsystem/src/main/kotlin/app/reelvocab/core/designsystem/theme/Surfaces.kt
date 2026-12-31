@@ -5,9 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -40,22 +38,8 @@ fun Modifier.reelSurface(level: Int, shape: Shape, fill: Color? = null): Modifie
     }
 }
 
-fun Modifier.glassBar(dark: Boolean): Modifier {
-    val fill = if (dark) Color(ReelArgb.DarkGlassBar) else Color(ReelArgb.LightGlassBar)
-    return this
-        .background(fill)
-        .drawBehind {
-            val h = minOf(56.dp.toPx(), size.height)
-            drawRect(
-                brush = Brush.verticalGradient(
-                    0f to Color(ReelArgb.GlassWhite).copy(alpha = if (dark) 0.09f else 0.55f),
-                    1f to Color.Transparent,
-                    startY = 0f, endY = h,
-                ),
-                size = Size(size.width, h),
-            )
-        }
-}
+fun Modifier.glassBar(dark: Boolean): Modifier =
+    this.background(if (dark) Color(ReelArgb.DarkBase) else Color(ReelArgb.LightBase))
 
 fun Modifier.glass(shape: Shape, dark: Boolean, level: Int = 1): Modifier =
     this.clip(shape).background(if (dark) DeepDarkSurface else DeepLightSurface)
