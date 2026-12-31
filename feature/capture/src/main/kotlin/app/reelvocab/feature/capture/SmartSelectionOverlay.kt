@@ -447,7 +447,7 @@ fun SmartOkOverlay(
                         Box(
                             modifier = Modifier
                                 .height(36.dp)
-                                .background(colors.accent, RoundedCornerShape(18.dp))
+                                .background(colors.actionFill, RoundedCornerShape(18.dp))
                                 .clickable {
                                     Log.d("SMARTCAP", "OK clicked")
                                     onConfirm(selectedWords)
@@ -457,7 +457,7 @@ fun SmartOkOverlay(
                         ) {
                             Text(
                                 text = "OK",
-                                color = Color.White,
+                                color = colors.onActionFill,
                                 fontSize = 13.sp
                             )
                         }

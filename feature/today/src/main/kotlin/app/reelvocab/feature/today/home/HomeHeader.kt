@@ -25,8 +25,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.reelvocab.core.designsystem.component.BubbleOrb
-import app.reelvocab.core.designsystem.component.OrbState
+import app.reelvocab.core.designsystem.component.LiveOrb
 import app.reelvocab.core.designsystem.component.rememberCountUpValue
 import app.reelvocab.core.designsystem.guide.GuideTargetId
 import app.reelvocab.core.designsystem.guide.GuideTargetShape
@@ -133,12 +132,12 @@ fun HomeHeader(
                                 fontSize = 10.sp,
                                 lineHeight = 12.sp,
                             ),
-                            color = colors.onAccent,
+                             color = colors.onActionFill,
                             maxLines = 1,
-                            modifier = Modifier
+                             modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .clip(CircleShape)
-                                .background(colors.gold)
+                                .background(colors.actionFill)
                                 .padding(horizontal = 4.dp, vertical = 1.dp),
                         )
                     }
@@ -150,11 +149,10 @@ fun HomeHeader(
                         .guideTarget(GuideTargetId.BUBBLE, GuideTargetShape.Circle)
                         .semantics { contentDescription = bubbleDescription },
                 ) {
-                    BubbleOrb(
-                        state = OrbState.Idle,
-                        size = 32.dp,
-                        animate = pipActive && !reduceMotion,
-                        modifier = Modifier.alpha(if (pipActive) 1f else 0.45f),
+                    LiveOrb(
+                        on = pipActive,
+                        animate = !reduceMotion,
+                        modifier = Modifier.size(40.dp),
                     )
                 }
             }

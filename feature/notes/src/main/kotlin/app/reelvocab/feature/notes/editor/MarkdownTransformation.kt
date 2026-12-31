@@ -30,7 +30,7 @@ class MarkdownTheme(
         MdKind.ITALIC -> SpanStyle(fontStyle = FontStyle.Italic)
         MdKind.STRIKE -> SpanStyle(textDecoration = TextDecoration.LineThrough)
         MdKind.HIGHLIGHT -> SpanStyle(background = highlightBackground)
-        MdKind.CODE -> SpanStyle(background = codeBackground)
+        MdKind.CODE -> SpanStyle(background = codeBackground, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
         MdKind.QUOTE -> SpanStyle(fontStyle = FontStyle.Italic, color = secondary)
         MdKind.CHECK_DONE -> SpanStyle(color = secondary, textDecoration = TextDecoration.LineThrough)
         MdKind.LINK -> SpanStyle(color = accent, textDecoration = TextDecoration.Underline)

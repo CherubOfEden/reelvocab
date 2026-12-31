@@ -96,14 +96,14 @@ fun ReelButton(
     when (style) {
         ReelButtonStyle.Primary -> Button(
             onClick = onClick,
-            modifier = if (active) size.background(colors.accent, shape) else size,
+            modifier = if (active) size.background(colors.actionFill, shape) else size,
             enabled = active,
             shape = shape,
             colors = ButtonDefaults.buttonColors(
-                containerColor = colors.accent.copy(alpha = 0f),
-                contentColor = colors.onAccent,
-                disabledContainerColor = colors.accentMuted,
-                disabledContentColor = colors.onAccent.copy(alpha = 0.5f),
+                containerColor = colors.actionFill.copy(alpha = 0f),
+                contentColor = colors.onActionFill,
+                disabledContainerColor = colors.actionFill.copy(alpha = 0.4f),
+                disabledContentColor = colors.onActionFill.copy(alpha = 0.5f),
             ),
             elevation = flatElevation,
             contentPadding = contentPadding,

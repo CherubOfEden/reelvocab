@@ -1162,7 +1162,7 @@ private fun ReelBottomBar(
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = colors.accent,
                         selectedTextColor = colors.accent,
-                        indicatorColor = colors.lumen.copy(alpha = 0.14f),
+                        indicatorColor = colors.navIndicator,
                         unselectedIconColor = colors.textTertiary,
                         unselectedTextColor = colors.textTertiary,
                     ),

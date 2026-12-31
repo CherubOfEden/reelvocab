@@ -35,10 +35,10 @@ internal object ReelArgb {
     const val LightTextPrimary: Long = 0xFF17232B
     const val LightTextSecondary: Long = 0xFF55646E
     const val LightTextTertiary: Long = 0xFF626E87
-    const val LightLumen: Long = 0xFF2F7F78
+    const val LightLumen: Long = 0xFF256A64
     const val LightLumenDim: Long = 0xFF0B97A8
     const val LightPulse: Long = 0xFF4A6478
-    const val LightEmber: Long = 0xFF9A6A2C
+    const val LightEmber: Long = 0xFF855A22
     const val LightRose: Long = 0xFFC2384A
     const val LightGreen: Long = 0xFF2E7D55
     const val LightGold: Long = LightLumen
@@ -80,6 +80,12 @@ internal object ReelArgb {
     const val LightSecondaryFill: Long = 0x1414213A
     const val DarkGlassBar: Long = 0x0FFFFFFF
     const val LightGlassBar: Long = 0x99FFFFFF
+
+    const val ActionFillDark: Long = 0xFF2C4A52
+    const val ActionFillLight: Long = 0xFF2E5A66
+    const val OrbAqua: Long = 0xFF4FE3D2
+    const val OrbBlue: Long = 0xFF4AA8FF
+    const val OrbViolet: Long = 0xFF8C7BFF
 }
 
 @Immutable
@@ -109,6 +115,9 @@ data class ReelColors(
     val auraTeal: Color,
     val accentGradientStart: Color,
     val accentGradientEnd: Color,
+    val actionFill: Color,
+    val onActionFill: Color,
+    val navIndicator: Color,
     val isDark: Boolean,
 ) {
     val gold: Color get() = lumen
@@ -121,6 +130,10 @@ data class ReelColors(
     val error: Color get() = rose
     val success: Color get() = green
 }
+
+val OrbAqua = Color(ReelArgb.OrbAqua)
+val OrbBlue = Color(ReelArgb.OrbBlue)
+val OrbViolet = Color(ReelArgb.OrbViolet)
 
 val ReelDarkColors = ReelColors(
     base = Color(ReelArgb.DarkBase),
@@ -148,6 +161,9 @@ val ReelDarkColors = ReelColors(
     auraTeal = Color(ReelArgb.AuraTeal),
     accentGradientStart = Color(ReelArgb.DarkAccentGradientStart),
     accentGradientEnd = Color(ReelArgb.DarkAccentGradientEnd),
+    actionFill = Color(ReelArgb.ActionFillDark),
+    onActionFill = Color(ReelArgb.DarkTextPrimary),
+    navIndicator = Color(0x14FFFFFF),
     isDark = true,
 )
 
@@ -177,5 +193,8 @@ val ReelLightColors = ReelColors(
     auraTeal = Color(ReelArgb.AuraTeal),
     accentGradientStart = Color(ReelArgb.LightAccentGradientStart),
     accentGradientEnd = Color(ReelArgb.LightAccentGradientEnd),
+    actionFill = Color(ReelArgb.ActionFillLight),
+    onActionFill = Color(0xFFFFFFFF),
+    navIndicator = Color(0x1414213A),
     isDark = false,
 )
