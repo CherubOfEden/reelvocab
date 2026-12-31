@@ -4,36 +4,44 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
 internal object ReelArgb {
-    const val DarkBase: Long = 0xFF0E0D0B
-    const val DarkSurface: Long = 0xFF151310
-    const val DarkElevated: Long = 0xFF1D1A16
-    const val DarkStroke: Long = 0xFF302A23
-    const val DarkTextPrimary: Long = 0xFFF3EDE3
-    const val DarkTextSecondary: Long = 0xFFB8AD9E
-    const val DarkTextTertiary: Long = 0xFF8C8173
-    const val DarkGold: Long = 0xFFB08A5A
-    const val DarkGoldDim: Long = 0xFF7E6344
-    const val DarkTeal: Long = 0xFF7C8870
-    const val DarkRose: Long = 0xFFC87173
-    const val DarkGreen: Long = 0xFF7F9B78
-    const val DarkOnAccent: Long = 0xFF16120C
+    const val DarkBase: Long = 0xFF161D33
+    const val DarkSurface: Long = 0xFF212A45
+    const val DarkElevated: Long = 0xFF2A3354
+    const val DarkStroke: Long = 0xFF2E3652
+    const val DarkTextPrimary: Long = 0xFFF2F5FB
+    const val DarkTextSecondary: Long = 0xFFB7C0D6
+    const val DarkTextTertiary: Long = 0xFF8A94AE
+    const val DarkLumen: Long = 0xFF4FE3D2
+    const val DarkLumenDim: Long = 0xFF2FA89B
+    const val DarkPulse: Long = 0xFF8C7BFF
+    const val DarkEmber: Long = 0xFFFFC27A
+    const val DarkRose: Long = 0xFFFF7A8A
+    const val DarkGreen: Long = 0xFF7FD6A8
+    const val DarkGold: Long = DarkLumen
+    const val DarkGoldDim: Long = DarkLumenDim
+    const val DarkTeal: Long = DarkPulse
+    const val DarkOnAccent: Long = 0xFF07211F
     const val DarkCancelPill: Long = 0xFF404040
     const val DarkSurfaceHigh: Long = 0xFF25211B
     const val DarkHighlight: Long = 0x14FFFFFF
 
-    const val LightBase: Long = 0xFFF5F0E7
-    const val LightSurface: Long = 0xFFFBF7F0
-    const val LightElevated: Long = 0xFFFFFCF6
-    const val LightStroke: Long = 0xFFDED3C3
-    const val LightTextPrimary: Long = 0xFF211E1A
-    const val LightTextSecondary: Long = 0xFF625B51
-    const val LightTextTertiary: Long = 0xFF6E655A
-    const val LightGold: Long = 0xFF7E5F3A
-    const val LightGoldDim: Long = 0xFF9A7B52
-    const val LightTeal: Long = 0xFF5F6D57
-    const val LightRose: Long = 0xFFA34B50
-    const val LightGreen: Long = 0xFF4E7455
-    const val LightOnAccent: Long = 0xFFFFFDF8
+    const val LightBase: Long = 0xFFEEF3FB
+    const val LightSurface: Long = 0xFFF9FBFF
+    const val LightElevated: Long = 0xFFFFFFFF
+    const val LightStroke: Long = 0xFFD5DEEF
+    const val LightTextPrimary: Long = 0xFF14213A
+    const val LightTextSecondary: Long = 0xFF4C5A78
+    const val LightTextTertiary: Long = 0xFF626E87
+    const val LightLumen: Long = 0xFF097B71
+    const val LightLumenDim: Long = 0xFF0B97A8
+    const val LightPulse: Long = 0xFF6A58E6
+    const val LightEmber: Long = 0xFFE08A2B
+    const val LightRose: Long = 0xFFC2384A
+    const val LightGreen: Long = 0xFF2E7D55
+    const val LightGold: Long = LightLumen
+    const val LightGoldDim: Long = LightLumenDim
+    const val LightTeal: Long = LightPulse
+    const val LightOnAccent: Long = 0xFFFFFFFF
     const val LightCancelPill: Long = 0xFFE0E0E0
     const val LightSurfaceHigh: Long = 0xFFFFFFFF
     const val LightHighlight: Long = 0xB3FFFFFF
@@ -52,10 +60,16 @@ internal object ReelArgb {
     const val OrbRose: Long = 0xFFFF8FB4
     const val OrbGold: Long = 0xFFF2C48D
     const val OrbInk: Long = 0xFF080C18
-    const val DarkAccentGradientStart: Long = 0xFFC49A66
-    const val DarkAccentGradientEnd: Long = 0xFFA17A4D
-    const val LightAccentGradientStart: Long = 0xFF8A6842
-    const val LightAccentGradientEnd: Long = 0xFF6F5331
+    const val DarkAccentGradientStart: Long = DarkLumen
+    const val DarkAccentGradientEnd: Long = 0xFF3FB6E6
+    const val LightAccentGradientStart: Long = LightLumen
+    const val LightAccentGradientEnd: Long = 0xFF098292
+    const val DarkAuroraTop: Long = 0xFF121A2B
+    const val DarkAuroraMid: Long = 0xFF1B2340
+    const val DarkAuroraBottom: Long = 0xFF2B2347
+    const val LightAuroraTop: Long = 0xFFE9F2FC
+    const val LightAuroraMid: Long = 0xFFF4F1FF
+    const val LightAuroraBottom: Long = 0xFFFDF3EC
 }
 
 @Immutable
@@ -67,9 +81,10 @@ data class ReelColors(
     val textPrimary: Color,
     val textSecondary: Color,
     val textTertiary: Color,
-    val gold: Color,
-    val goldDim: Color,
-    val teal: Color,
+    val lumen: Color,
+    val lumenDim: Color,
+    val pulse: Color,
+    val ember: Color,
     val rose: Color,
     val green: Color,
     val scrim: Color,
@@ -86,9 +101,12 @@ data class ReelColors(
     val accentGradientEnd: Color,
     val isDark: Boolean,
 ) {
-    val accent: Color get() = gold
-    val accentMuted: Color get() = goldDim
-    val secondary: Color get() = teal
+    val gold: Color get() = lumen
+    val goldDim: Color get() = lumenDim
+    val teal: Color get() = pulse
+    val accent: Color get() = lumen
+    val accentMuted: Color get() = lumenDim
+    val secondary: Color get() = pulse
     val divider: Color get() = strokeSubtle
     val error: Color get() = rose
     val success: Color get() = green
@@ -102,9 +120,10 @@ val ReelDarkColors = ReelColors(
     textPrimary = Color(ReelArgb.DarkTextPrimary),
     textSecondary = Color(ReelArgb.DarkTextSecondary),
     textTertiary = Color(ReelArgb.DarkTextTertiary),
-    gold = Color(ReelArgb.DarkGold),
-    goldDim = Color(ReelArgb.DarkGoldDim),
-    teal = Color(ReelArgb.DarkTeal),
+    lumen = Color(ReelArgb.DarkLumen),
+    lumenDim = Color(ReelArgb.DarkLumenDim),
+    pulse = Color(ReelArgb.DarkPulse),
+    ember = Color(ReelArgb.DarkEmber),
     rose = Color(ReelArgb.DarkRose),
     green = Color(ReelArgb.DarkGreen),
     scrim = Color(ReelArgb.DarkScrim),
@@ -130,9 +149,10 @@ val ReelLightColors = ReelColors(
     textPrimary = Color(ReelArgb.LightTextPrimary),
     textSecondary = Color(ReelArgb.LightTextSecondary),
     textTertiary = Color(ReelArgb.LightTextTertiary),
-    gold = Color(ReelArgb.LightGold),
-    goldDim = Color(ReelArgb.LightGoldDim),
-    teal = Color(ReelArgb.LightTeal),
+    lumen = Color(ReelArgb.LightLumen),
+    lumenDim = Color(ReelArgb.LightLumenDim),
+    pulse = Color(ReelArgb.LightPulse),
+    ember = Color(ReelArgb.LightEmber),
     rose = Color(ReelArgb.LightRose),
     green = Color(ReelArgb.LightGreen),
     scrim = Color(ReelArgb.LightScrim),
