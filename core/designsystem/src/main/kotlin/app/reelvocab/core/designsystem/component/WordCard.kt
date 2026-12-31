@@ -92,11 +92,7 @@ fun WordCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = model.headword,
-                        style = if (compact) {
-                            type.wordmark
-                        } else {
-                            type.displayM
-                        },
+                        style = type.displayM,
                         color = colors.textPrimary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
