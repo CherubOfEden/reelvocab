@@ -116,17 +116,17 @@ class MainActivity : ComponentActivity() {
                             MainUiState.Main -> MainScaffold(
                                 themeMode = themeMode,
                                 onThemeModeChange = { mode ->
-                                    AppearancePrefs.setThemeMode(this, mode)
+                                    AppearancePrefs.setThemeMode(this@MainActivity, mode)
                                     themeMode = mode
                                 },
                                 hapticsEnabled = hapticsEnabled,
                                 onHapticsEnabledChange = { enabled ->
-                                    FeelPrefs.setHapticsEnabled(this, enabled)
+                                    FeelPrefs.setHapticsEnabled(this@MainActivity, enabled)
                                     hapticsEnabled = enabled
                                 },
                                 reduceMotionEnabled = reduceMotion,
                                 onReduceMotionChange = { enabled ->
-                                    FeelPrefs.setReduceMotion(this, enabled)
+                                    FeelPrefs.setReduceMotion(this@MainActivity, enabled)
                                     reduceMotion = enabled
                                 },
                                 openReviewRequest = pendingReview,
