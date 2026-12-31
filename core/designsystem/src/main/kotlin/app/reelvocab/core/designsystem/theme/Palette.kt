@@ -4,38 +4,38 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
 internal object ReelArgb {
-    const val DarkBase: Long = 0xFF161D33
-    const val DarkSurface: Long = 0xFF212A45
-    const val DarkElevated: Long = 0xFF2A3354
-    const val DarkStroke: Long = 0xFF2E3652
-    const val DarkTextPrimary: Long = 0xFFF2F5FB
-    const val DarkTextSecondary: Long = 0xFFB7C0D6
+    const val DarkBase: Long = 0xFF192127
+    const val DarkSurface: Long = 0xFF222B32
+    const val DarkElevated: Long = 0xFF222B32
+    const val DarkStroke: Long = 0xFF2E3941
+    const val DarkTextPrimary: Long = 0xFFE9EEF1
+    const val DarkTextSecondary: Long = 0xFF9AA8B1
     const val DarkTextTertiary: Long = 0xFF8A94AE
-    const val DarkLumen: Long = 0xFF4FE3D2
+    const val DarkLumen: Long = 0xFF5FBFB3
     const val DarkLumenDim: Long = 0xFF2FA89B
-    const val DarkPulse: Long = 0xFF8C7BFF
-    const val DarkEmber: Long = 0xFFFFC27A
+    const val DarkPulse: Long = 0xFF9DB4C6
+    const val DarkEmber: Long = 0xFFD9A76A
     const val DarkRose: Long = 0xFFFF7A8A
     const val DarkGreen: Long = 0xFF7FD6A8
     const val DarkGold: Long = DarkLumen
     const val DarkGoldDim: Long = DarkLumenDim
     const val DarkTeal: Long = DarkPulse
-    const val DarkOnAccent: Long = 0xFF07211F
+    const val DarkOnAccent: Long = 0xFF0F1A1D
     const val DarkCancelPill: Long = 0xFF3A4465
     const val DarkSurfaceHigh: Long = 0xFF2E3860
     const val DarkHighlight: Long = 0x14FFFFFF
 
-    const val LightBase: Long = 0xFFEEF3FB
-    const val LightSurface: Long = 0xFFF9FBFF
+    const val LightBase: Long = 0xFFEEF1F3
+    const val LightSurface: Long = 0xFFFFFFFF
     const val LightElevated: Long = 0xFFFFFFFF
-    const val LightStroke: Long = 0xFFD5DEEF
-    const val LightTextPrimary: Long = 0xFF14213A
-    const val LightTextSecondary: Long = 0xFF4C5A78
+    const val LightStroke: Long = 0xFFDCE2E6
+    const val LightTextPrimary: Long = 0xFF17232B
+    const val LightTextSecondary: Long = 0xFF55646E
     const val LightTextTertiary: Long = 0xFF626E87
-    const val LightLumen: Long = 0xFF097B71
+    const val LightLumen: Long = 0xFF2F7F78
     const val LightLumenDim: Long = 0xFF0B97A8
-    const val LightPulse: Long = 0xFF6A58E6
-    const val LightEmber: Long = 0xFFE08A2B
+    const val LightPulse: Long = 0xFF4A6478
+    const val LightEmber: Long = 0xFF9A6A2C
     const val LightRose: Long = 0xFFC2384A
     const val LightGreen: Long = 0xFF2E7D55
     const val LightGold: Long = LightLumen
