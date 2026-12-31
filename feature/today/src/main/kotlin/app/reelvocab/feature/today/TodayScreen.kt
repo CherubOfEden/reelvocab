@@ -21,7 +21,6 @@ import app.reelvocab.core.designsystem.component.DictionaryDetailSheet
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.feature.today.home.CinemaCard
 import app.reelvocab.feature.today.home.CinemaCardUi
-import app.reelvocab.feature.today.home.DailyGoalCard
 import app.reelvocab.feature.today.home.DueNowCard
 import app.reelvocab.feature.today.home.HomeHeader
 import app.reelvocab.feature.today.home.OfflineChipCard

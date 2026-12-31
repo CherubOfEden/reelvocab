@@ -41,7 +41,6 @@ import app.reelvocab.core.designsystem.component.ReelButtonStyle
 import app.reelvocab.core.designsystem.component.ReelSpeakButton
 import app.reelvocab.core.designsystem.component.reelPress
 import app.reelvocab.core.designsystem.component.rememberCountUpValue
-import app.reelvocab.core.designsystem.component.SectionHeader
 import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.designsystem.theme.reelSurface

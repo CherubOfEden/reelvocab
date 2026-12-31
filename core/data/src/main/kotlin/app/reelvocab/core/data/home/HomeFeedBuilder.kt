@@ -1,6 +1,39 @@
+package app.reelvocab.core.data.home
 
+object HomeFeedBuilder {
 
-            }
+    private const val BACKUP_NUDGE_INTERVAL_MS = 14L * 24L * 60L * 60L * 1000L
+    private const val BACKUP_NUDGE_MIN_DECK = 30
+
+    fun buildHomeFeed(inputs: HomeFeedInputs): List<HomeCard> {
+        val cards = mutableListOf<HomeCard>()
+
+        if (!inputs.isOnline) {
+            cards += HomeCard.OfflineChip
+        }
+
+        if (inputs.deckWordCount == 0) {
+            cards += HomeCard.Onboarding
+            if (inputs.hasWordOfTheDay) cards += HomeCard.WordOfTheDay
+            if (inputs.hasCinemaContent) cards += HomeCard.CinemaCard
+            if (BACKUP_AVAILABLE) cards += HomeCard.RestoreCard
+            inputs.announcementText?.let { cards += HomeCard.Announcement(it) }
+            if (reminderPromptEligible(inputs)) cards += HomeCard.ReminderPrompt
+            if (GAMES_AVAILABLE) cards += HomeCard.GamesMenu
+            return cards
+        }
+
+        val streakAtRisk = inputs.streak >= 3 &&
+            inputs.reviewedToday <= 0 &&
+            inputs.currentHourLocal >= 18
+        if (streakAtRisk) {
+            cards += HomeCard.StreakAtRisk(inputs.streak)
+        }
+
+        if (inputs.dueCount > 0) {
+            cards += HomeCard.DueWords(inputs.dueCount, inputs.dueNext24HoursCount)
+        } else {
+            cards += HomeCard.AllCaughtUp(inputs.nextDueAtMs, inputs.newToday)
         }
 
         if (inputs.hasWordOfTheDay) cards += HomeCard.WordOfTheDay

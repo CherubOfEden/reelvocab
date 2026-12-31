@@ -116,6 +116,7 @@ class HomeFeedBuilderTest {
     }
 
     @Test
+    fun dueZero_reviewedZero_hasAllCaughtUp_noDailyGoal() {
         val cards = build(inputs(deckWordCount = 5, dueCount = 0, reviewedToday = 0))
         assertTrue(cards.any { it is HomeCard.AllCaughtUp })
     }
@@ -135,27 +136,27 @@ class HomeFeedBuilderTest {
     }
 
     @Test
+    fun dueZero_reviewedFive_hasAllCaughtUpAndDailyGoal() {
         val cards = build(inputs(deckWordCount = 5, dueCount = 0, reviewedToday = 5))
         assertTrue(cards.any { it is HomeCard.AllCaughtUp })
     }
 
     @Test
+    fun effectiveDailyGoal_capsAtRemainingWork() {
+        assertEquals(4, effectiveDailyGoal(dailyGoal = 10, reviewedToday = 1, dueNow = 3))
     }
 
     @Test
+    fun effectiveDailyGoal_keepsDailyGoalWhenWorkIsHigher() {
+        assertEquals(10, effectiveDailyGoal(dailyGoal = 10, reviewedToday = 8, dueNow = 5))
     }
 
     @Test
+    fun effectiveDailyGoal_isNeverZero() {
+        assertEquals(1, effectiveDailyGoal(dailyGoal = 10, reviewedToday = 0, dueNow = 0))
     }
 
-    @Test
-    fun dailyGoal_duePositive_reviewedZero_usesDueCountAsGoal() {
-        val cards = build(inputs(deckWordCount = 5, dueCount = 3, reviewedToday = 0))
-    }
 
-    @Test
-        val cards = build(inputs(deckWordCount = 5, dueCount = 0, reviewedToday = 12, goal = 10))
-    }
 
     @Test
     fun recentCaptures_presentWhenPositive_absentWhenZero() {
