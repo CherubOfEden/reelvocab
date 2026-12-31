@@ -21,7 +21,7 @@ class MarkdownTransformationTest {
 
     @Test
     fun testFilterStylesHeaderAndMarker() {
-        const val input = "# Hi"
+        val input = "# Hi"
         val transformation = MarkdownTransformation(theme)
         val transformed = transformation.filter(AnnotatedString(input))
         assertEquals(input, transformed.text.text)
