@@ -40,7 +40,7 @@ internal object ReelArgb {
     const val LightPulse: Long = 0xFF4A6478
     const val LightEmber: Long = 0xFF855A22
     const val LightRose: Long = 0xFFC2384A
-    const val LightGreen: Long = 0xFF2E7D55
+    const val LightGreen: Long = 0xFF2D7B54
     const val LightGold: Long = LightLumen
     const val LightGoldDim: Long = LightLumenDim
     const val LightTeal: Long = LightPulse
