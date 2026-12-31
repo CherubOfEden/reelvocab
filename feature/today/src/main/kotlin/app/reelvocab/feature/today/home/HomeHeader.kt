@@ -15,13 +15,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.reelvocab.core.designsystem.component.BubbleOrb
+import app.reelvocab.core.designsystem.component.OrbState
 import app.reelvocab.core.designsystem.component.rememberCountUpValue
 import app.reelvocab.core.designsystem.guide.GuideTargetId
 import app.reelvocab.core.designsystem.guide.GuideTargetShape
@@ -45,6 +50,10 @@ fun HomeHeader(
     modifier: Modifier = Modifier,
 ) {
     val colors = ReelTheme.colors
+    val reduceMotion = ReelTheme.motion.standardMs == 0
+    val bubbleDescription = stringResource(
+        if (pipActive) R.string.today_pip_on else R.string.today_pip_off,
+    )
     val shownDeckCount = rememberCountUpValue(deckWordCount)
     val shownStreak = rememberCountUpValue(streak)
     val statusText = if (deckWordCount == 0) {
@@ -133,6 +142,20 @@ fun HomeHeader(
                                 .padding(horizontal = 4.dp, vertical = 1.dp),
                         )
                     }
+                }
+                IconButton(
+                    onClick = onTogglePip,
+                    modifier = Modifier
+                        .size(ReelTheme.spacing.minTouchTarget)
+                        .guideTarget(GuideTargetId.BUBBLE, GuideTargetShape.Circle)
+                        .semantics { contentDescription = bubbleDescription },
+                ) {
+                    BubbleOrb(
+                        state = OrbState.Idle,
+                        size = 32.dp,
+                        animate = pipActive && !reduceMotion,
+                        modifier = Modifier.alpha(if (pipActive) 1f else 0.45f),
+                    )
                 }
             }
             if (dateLabel.isNotBlank()) {
