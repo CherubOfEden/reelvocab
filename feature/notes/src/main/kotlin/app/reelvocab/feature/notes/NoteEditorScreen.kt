@@ -232,9 +232,13 @@ fun NoteEditorScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 contentPadding = PaddingValues(horizontal = spacing.s),
             ) {
+import androidx.compose.ui.res.painterResource
+import app.reelvocab.feature.notes.R as NotesR
+
+// Inside NoteEditorScreen ...
                 val actions = listOf(
-                    Pair(ReelIcons.Undo, { updateState(editorController.undo() ?: editorController.state) }),
-                    Pair(ReelIcons.Redo, { updateState(editorController.redo() ?: editorController.state) }),
+                    Pair(painterResource(NotesR.drawable.ic_editor_undo), { updateState(editorController.undo() ?: editorController.state) }),
+                    Pair(painterResource(NotesR.drawable.ic_editor_redo), { updateState(editorController.redo() ?: editorController.state) }),
                     Pair(ReelIcons.Bold, { updateState(editorController.apply { EditCommands.toggleInline(it, EditCommands.BOLD) }) }),
                     Pair(ReelIcons.Italic, { updateState(editorController.apply { EditCommands.toggleInline(it, EditCommands.ITALIC) }) }),
                     Pair(ReelIcons.Heading1, { updateState(editorController.apply { EditCommands.setHeading(it, 1) }) }),
@@ -244,9 +248,13 @@ fun NoteEditorScreen(
                 items(actions) { (icon, action) ->
                     IconButton(
                         onClick = action,
-                        modifier = Modifier.size(48.dp),
+                        modifier = Modifier.size(40.dp, 44.dp),
                     ) {
-                        Icon(imageVector = icon, contentDescription = null, tint = colors.textPrimary)
+                        if (icon is androidx.compose.ui.graphics.vector.ImageVector) {
+                             Icon(imageVector = icon, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                        } else {
+                             Icon(painter = icon as androidx.compose.ui.graphics.painter.Painter, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                        }
                     }
                 }
             }
