@@ -131,6 +131,19 @@ fun HomeHeader(
                         .weight(1f)
                         .padding(horizontal = ReelTheme.spacing.xxs),
                 )
+                IconButton(
+                    onClick = onTogglePip,
+                    modifier = Modifier
+                        .size(ReelTheme.spacing.minTouchTarget)
+                        .guideTarget(GuideTargetId.BUBBLE, GuideTargetShape.Circle)
+                        .semantics { contentDescription = bubbleDescription },
+                ) {
+                    Reeli(
+                        mood = mood,
+                        animate = !reduceMotion,
+                        modifier = Modifier.size(44.dp),
+                    )
+                }
                 Box(
                     modifier = Modifier
                         .guideTarget(GuideTargetId.BELL, GuideTargetShape.Circle)
@@ -162,19 +175,6 @@ fun HomeHeader(
                                 .padding(horizontal = 4.dp, vertical = 1.dp),
                         )
                     }
-                }
-                IconButton(
-                    onClick = onTogglePip,
-                    modifier = Modifier
-                        .size(ReelTheme.spacing.minTouchTarget)
-                        .guideTarget(GuideTargetId.BUBBLE, GuideTargetShape.Circle)
-                        .semantics { contentDescription = bubbleDescription },
-                ) {
-                    Reeli(
-                        mood = mood,
-                        animate = !reduceMotion,
-                        modifier = Modifier.size(44.dp),
-                    )
                 }
             }
             if (dateLabel.isNotBlank()) {
