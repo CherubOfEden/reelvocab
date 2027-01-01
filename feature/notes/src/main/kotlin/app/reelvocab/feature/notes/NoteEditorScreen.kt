@@ -225,7 +225,7 @@ fun NoteEditorScreen(
                 )
             }
 
-            val actions = listOf<Pair<androidx.compose.ui.graphics.painter.Painter, () -> Unit>>(
+            val actions: List<Pair<androidx.compose.ui.graphics.painter.Painter, () -> Unit>> = listOf(
                     Pair(painterResource(R.drawable.ic_editor_undo), { updateState(editorController.undo() ?: editorController.state) }),
                     Pair(painterResource(R.drawable.ic_editor_redo), { updateState(editorController.redo() ?: editorController.state) }),
                 )
@@ -238,7 +238,7 @@ fun NoteEditorScreen(
                 )
 
                 LazyRow {
-                    items(actions) { (icon, action) ->
+                    for ((icon, action) in actions) {
                         IconButton(
                             onClick = action,
                             modifier = Modifier.size(40.dp, 44.dp),
