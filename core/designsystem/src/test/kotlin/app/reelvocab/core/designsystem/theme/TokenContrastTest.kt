@@ -24,7 +24,7 @@ class TokenContrastTest {
         assertAa("light gold on base", ReelArgb.LightGold, ReelArgb.LightBase, 4.5)
         assertAa("light gold on elevated", ReelArgb.LightGold, ReelArgb.LightElevated, 4.5)
         assertAa("light on-accent on gold", ReelArgb.LightOnAccent, ReelArgb.LightGold, 4.5)
-        assertAa("light teal on base", ReelArgb.LightTeal, ReelArgb.LightBase, 1.8)
+        assertAa("light teal on base", ReelArgb.LightTeal, ReelArgb.LightBase, 4.5)
         assertAa("light rose on base", ReelArgb.LightRose, ReelArgb.LightBase, 4.5)
         assertAa("light green on base", ReelArgb.LightGreen, ReelArgb.LightBase, 4.5)
     }
