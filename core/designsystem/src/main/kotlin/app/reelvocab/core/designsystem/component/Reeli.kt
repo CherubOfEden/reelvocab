@@ -12,7 +12,7 @@ import kotlin.math.*
 enum class ReeliMood { Idle, Listening, Thinking, Happy, Sleep }
 
 @Composable
-fun Reeli(mood: ReeliMood, animate: Boolean, modifier: Modifier = Modifier, showZzz: Boolean = true) {
+fun Reeli(mood: ReeliMood, animate: Boolean, modifier: Modifier = Modifier) {
     var t by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(animate) {
         if (!animate) return@LaunchedEffect
@@ -28,7 +28,6 @@ fun Reeli(mood: ReeliMood, animate: Boolean, modifier: Modifier = Modifier, show
                 clapper(mood, t)
                 face(mood, t)
             }
-            if (mood == ReeliMood.Sleep && showZzz) zzz(t)
         }
     }
 }
@@ -98,18 +97,5 @@ private fun DrawScope.face(mood: ReeliMood, t: Float) {
         drawCircle(ReeliEye, 3f, Offset(50f, 77f))
     } else {
         drawArc(ReeliEye, 25f, 130f, false, Offset(42f, 68f), Size(16f, 12f), style = line)
-    }
-}
-
-private fun DrawScope.zzz(t: Float) {
-    val swing = sin(t * 1.4f)
-    val x = 84f
-    val y = 6f + swing
-    val s = 9f
-    val color = ReeliAccent.copy(alpha = 0.85f)
-    rotate(10f * swing, Offset(x + s / 2f, y - 4f)) {
-        drawLine(color, Offset(x, y), Offset(x + s, y), 2.4f, StrokeCap.Round)
-        drawLine(color, Offset(x + s, y), Offset(x, y + s), 2.4f, StrokeCap.Round)
-        drawLine(color, Offset(x, y + s), Offset(x + s, y + s), 2.4f, StrokeCap.Round)
     }
 }
