@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -75,6 +76,7 @@ fun NotesScreen(
     val spacing = ReelTheme.spacing
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -153,16 +155,14 @@ fun NotesScreen(
                         )
                     }
                     else -> items(items = sortedNotes, key = { it.id }) { note: Note ->
-                        val msg = stringResource(R.string.notes_deleted)
-                        val action = stringResource(R.string.notes_undo)
                         val dismissState = rememberSwipeToDismissBoxState(
                             confirmValueChange = {
                                 if (it == SwipeToDismissBoxValue.EndToStart || it == SwipeToDismissBoxValue.StartToEnd) {
                                     viewModel.delete(note)
                                     scope.launch {
                                         val result = snackbarHostState.showSnackbar(
-                                            message = msg,
-                                            actionLabel = action,
+                                            message = context.getString(R.string.notes_deleted),
+                                            actionLabel = context.getString(R.string.notes_undo),
                                             duration = SnackbarDuration.Short,
                                         )
                                         if (result == SnackbarResult.ActionPerformed) {
