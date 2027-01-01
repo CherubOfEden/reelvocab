@@ -14,7 +14,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import app.reelvocab.core.designsystem.component.ReelPress
+import app.reelvocab.core.designsystem.component.reelPress
 import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.domain.model.Note
@@ -116,7 +116,7 @@ fun NoteEditorScreen(
                     },
                 ) {
                     Icon(
-                        imageVector = ReelIcons.ArrowBack,
+                        imageVector = ReelIcons.ArrowLeft,
                         contentDescription = stringResource(R.string.notes_cancel),
                         tint = colors.textPrimary,
                     )
@@ -124,7 +124,7 @@ fun NoteEditorScreen(
                 Box {
                     IconButton(onClick = { menuExpanded = true }) {
                         Icon(
-                            imageVector = ReelIcons.MoreVert,
+                            imageVector = ReelIcons.EllipsisVertical,
                             contentDescription = null,
                             tint = colors.textPrimary,
                         )
