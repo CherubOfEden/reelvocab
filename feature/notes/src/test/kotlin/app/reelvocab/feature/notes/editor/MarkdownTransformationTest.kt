@@ -20,26 +20,30 @@ class MarkdownTransformationTest {
     )
 
     @Test
-    fun testFilterStylesHeaderAndMarker() {
+    fun testFilterHidesMarkersAndStyles() {
         val input = "# Hi"
         val transformation = MarkdownTransformation(theme)
         val transformed = transformation.filter(AnnotatedString(input))
-        assertEquals(input, transformed.text.text)
+        assertEquals("Hi", transformed.text.text)
         val styles = transformed.text.spanStyles
         val fontStyle = styles.find { it.item.fontSize == 28.sp }
-        val markerStyle = styles.find { it.item.color == theme.marker }
         assertEquals(0, fontStyle?.start)
-        assertEquals(4, fontStyle?.end)
-        assertEquals(0, markerStyle?.start)
-        assertEquals(2, markerStyle?.end)
+        assertEquals(2, fontStyle?.end)
     }
 
     @Test
-    fun testOffsetMappingIdentity() {
+    fun testOffsetMapping() {
         val transformation = MarkdownTransformation(theme)
         val mapping = transformation.filter(AnnotatedString("# Hi")).offsetMapping
-        assertEquals(3, mapping.originalToTransformed(3))
-        assertEquals(3, mapping.transformedToOriginal(3))
+        // # is hidden, so original 0-2 maps to transformed 0, original 3 ('H') maps to 0, 4 ('i') maps to 1
+        assertEquals(0, mapping.originalToTransformed(0))
+        assertEquals(0, mapping.originalToTransformed(2))
+        assertEquals(1, mapping.originalToTransformed(3))
+        assertEquals(2, mapping.originalToTransformed(4))
+        
+        assertEquals(0, mapping.transformedToOriginal(0))
+        assertEquals(3, mapping.transformedToOriginal(1))
+        assertEquals(4, mapping.transformedToOriginal(2))
     }
 
     @Test
