@@ -6,7 +6,7 @@ import androidx.compose.ui.graphics.Color
 val DeepDarkSurface = Color(0xFF222B32)
 val DeepLightSurface = Color(0xFFFFFFFF)
 
-val ReeliAccent = Color(0xFF28C2DA)
+val ReeliAccent = Color(0xFFC5613F)
 val ReeliBody = Color(0xFF2C3A44)
 val ReeliInk = Color(0xFF0F1A1D)
 val ReeliEye = Color(0xFFF2F7F9)
@@ -84,8 +84,8 @@ internal object ReelArgb {
     const val DarkGlassBar: Long = 0x0FFFFFFF
     const val LightGlassBar: Long = 0x99FFFFFF
 
-    const val ActionFillDark: Long = 0xFF28C2DA
-    const val ActionFillLight: Long = 0xFF2E5A66
+    const val ActionFillDark: Long = 0xFFB5573A
+    const val ActionFillLight: Long = 0xFFB5573A
     const val OrbAqua: Long = 0xFF4FE3D2
     const val OrbBlue: Long = 0xFF4AA8FF
     const val OrbViolet: Long = 0xFF8C7BFF
@@ -165,7 +165,7 @@ val ReelDarkColors = ReelColors(
     accentGradientStart = Color(ReelArgb.DarkAccentGradientStart),
     accentGradientEnd = Color(ReelArgb.DarkAccentGradientEnd),
     actionFill = Color(ReelArgb.ActionFillDark),
-    onActionFill = Color(ReelArgb.DarkOnAccent),
+    onActionFill = Color(0xFFFFFAF4),
     navIndicator = Color(0x14FFFFFF),
     isDark = true,
 )
@@ -197,7 +197,7 @@ val ReelLightColors = ReelColors(
     accentGradientStart = Color(ReelArgb.LightAccentGradientStart),
     accentGradientEnd = Color(ReelArgb.LightAccentGradientEnd),
     actionFill = Color(ReelArgb.ActionFillLight),
-    onActionFill = Color(0xFFFFFFFF),
+    onActionFill = Color(0xFFFFFAF4),
     navIndicator = Color(0x1414213A),
     isDark = false,
 )
