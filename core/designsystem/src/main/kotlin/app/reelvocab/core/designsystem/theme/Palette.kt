@@ -79,7 +79,7 @@ internal object ReelArgb {
     const val DarkGlassBar: Long = 0x0FFFFFFF
     const val LightGlassBar: Long = 0x99FFFFFF
 
-    const val ActionFillDark: Long = 0xFF2C4A52
+    const val ActionFillDark: Long = 0xFF28C2DA
     const val ActionFillLight: Long = 0xFF2E5A66
     const val OrbAqua: Long = 0xFF4FE3D2
     const val OrbBlue: Long = 0xFF4AA8FF
@@ -160,7 +160,7 @@ val ReelDarkColors = ReelColors(
     accentGradientStart = Color(ReelArgb.DarkAccentGradientStart),
     accentGradientEnd = Color(ReelArgb.DarkAccentGradientEnd),
     actionFill = Color(ReelArgb.ActionFillDark),
-    onActionFill = Color(ReelArgb.DarkTextPrimary),
+    onActionFill = Color(ReelArgb.DarkOnAccent),
     navIndicator = Color(0x14FFFFFF),
     isDark = true,
 )
