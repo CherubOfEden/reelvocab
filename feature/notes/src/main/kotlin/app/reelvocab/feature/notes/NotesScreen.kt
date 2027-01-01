@@ -69,6 +69,9 @@ fun NotesScreen(
     viewModel: NotesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val notes = state.notes
+    val loading = state.loading
+    val query = state.query
     val colors = ReelTheme.colors
     val spacing = ReelTheme.spacing
     val snackbarHostState = remember { SnackbarHostState() }
@@ -165,11 +168,7 @@ fun NotesScreen(
                             color = colors.textSecondary,
                         )
                     }
-                    else -> items(
-                        count = sortedNotes.size,
-                        key = { index -> sortedNotes[index].id },
-                    ) { index ->
-                        val note = sortedNotes[index]
+                    else -> items(sortedNotes, key = { it.id }) { note ->
                         NoteSwipeToDismiss(
                             note = note,
                             onDelete = { viewModel.delete(note); pendingDeleteNote = note },
