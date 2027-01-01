@@ -12,7 +12,7 @@ import kotlin.math.*
 enum class ReeliMood { Idle, Listening, Thinking, Happy, Sleep }
 
 @Composable
-fun Reeli(mood: ReeliMood, animate: Boolean, modifier: Modifier = Modifier) {
+fun Reeli(mood: ReeliMood, animate: Boolean, modifier: Modifier = Modifier, showZzz: Boolean = true) {
     var t by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(animate) {
         if (!animate) return@LaunchedEffect
@@ -28,7 +28,7 @@ fun Reeli(mood: ReeliMood, animate: Boolean, modifier: Modifier = Modifier) {
                 clapper(mood, t)
                 face(mood, t)
             }
-            if (mood == ReeliMood.Sleep) zzz(t)
+            if (mood == ReeliMood.Sleep && showZzz) zzz(t)
         }
     }
 }
