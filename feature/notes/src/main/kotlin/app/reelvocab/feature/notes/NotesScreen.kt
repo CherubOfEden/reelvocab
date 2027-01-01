@@ -32,12 +32,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -75,8 +72,22 @@ fun NotesScreen(
     val colors = ReelTheme.colors
     val spacing = ReelTheme.spacing
     val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
+    var pendingDeleteNote by remember { mutableStateOf<Note?>(null) }
+    val deletedMsg = stringResource(R.string.notes_deleted)
+    val undoMsg = stringResource(R.string.notes_undo)
+
+    LaunchedEffect(pendingDeleteNote) {
+        val note = pendingDeleteNote ?: return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(
+            message = deletedMsg,
+            actionLabel = undoMsg,
+            duration = SnackbarDuration.Short,
+        )
+        if (result == SnackbarResult.ActionPerformed) {
+            viewModel.save(null, note.title, note.bodyMd)
+        }
+        pendingDeleteNote = null
+    }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -159,16 +170,7 @@ fun NotesScreen(
                             confirmValueChange = {
                                 if (it == SwipeToDismissBoxValue.EndToStart || it == SwipeToDismissBoxValue.StartToEnd) {
                                     viewModel.delete(note)
-                                    scope.launch {
-                                        val result = snackbarHostState.showSnackbar(
-                                            message = context.getString(R.string.notes_deleted),
-                                            actionLabel = context.getString(R.string.notes_undo),
-                                            duration = SnackbarDuration.Short,
-                                        )
-                                        if (result == SnackbarResult.ActionPerformed) {
-                                            viewModel.save(null, note.title, note.bodyMd)
-                                        }
-                                    }
+                                    pendingDeleteNote = note
                                     true
                                 } else false
                             },
