@@ -224,36 +224,75 @@ fun NoteEditorScreen(
                 )
             }
 
-            val actions: List<Pair<androidx.compose.ui.graphics.painter.Painter, () -> Unit>> = listOf(
-                    Pair(painterResource(R.drawable.ic_editor_undo), { updateState(editorController.undo() ?: editorController.state) }),
-                    Pair(painterResource(R.drawable.ic_editor_redo), { updateState(editorController.redo() ?: editorController.state) }),
-                )
-                val vectorActions = listOf(
-                    ReelIcons.Bold to { updateState(editorController.apply { EditCommands.toggleInline(it, EditCommands.BOLD) }) },
-                    ReelIcons.Italic to { updateState(editorController.apply { EditCommands.toggleInline(it, EditCommands.ITALIC) }) },
-                    ReelIcons.Heading1 to { updateState(editorController.apply { EditCommands.setHeading(it, 1) }) },
-                    ReelIcons.List to { updateState(editorController.apply { EditCommands.toggleBullet(it) }) },
-                    ReelIcons.CheckSquare to { updateState(editorController.apply { EditCommands.toggleChecklist(it) }) },
-                )
+                        val undoPainter = painterResource(R.drawable.ic_editor_undo)
+            val redoPainter = painterResource(R.drawable.ic_editor_redo)
 
-                LazyRow {
-                    for ((icon, action) in actions) {
-                        IconButton(
-                            onClick = action,
-                            modifier = Modifier.size(40.dp, 44.dp),
-                        ) {
-                            Icon(painter = icon, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
-                        }
-                    }
-                    for ((icon, action) in vectorActions) {
-                        IconButton(
-                            onClick = action,
-                            modifier = Modifier.size(40.dp, 44.dp),
-                        ) {
-                            Icon(imageVector = icon, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
-                        }
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.elevated)
+                    .height(44.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                contentPadding = PaddingValues(horizontal = spacing.s),
+            ) {
+                item {
+                    IconButton(
+                        onClick = { updateState(editorController.undo() ?: editorController.state) },
+                        modifier = Modifier.size(40.dp, 44.dp),
+                    ) {
+                        Icon(painter = undoPainter, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
                     }
                 }
+                item {
+                    IconButton(
+                        onClick = { updateState(editorController.redo() ?: editorController.state) },
+                        modifier = Modifier.size(40.dp, 44.dp),
+                    ) {
+                        Icon(painter = redoPainter, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                    }
+                }
+                item {
+                    IconButton(
+                        onClick = { updateState(editorController.apply { EditCommands.toggleInline(it, EditCommands.BOLD) }) },
+                        modifier = Modifier.size(40.dp, 44.dp),
+                    ) {
+                        Icon(imageVector = ReelIcons.Bold, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                    }
+                }
+                item {
+                    IconButton(
+                        onClick = { updateState(editorController.apply { EditCommands.toggleInline(it, EditCommands.ITALIC) }) },
+                        modifier = Modifier.size(40.dp, 44.dp),
+                    ) {
+                        Icon(imageVector = ReelIcons.Italic, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                    }
+                }
+                item {
+                    IconButton(
+                        onClick = { updateState(editorController.apply { EditCommands.setHeading(it, 1) }) },
+                        modifier = Modifier.size(40.dp, 44.dp),
+                    ) {
+                        Icon(imageVector = ReelIcons.Heading1, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                    }
+                }
+                item {
+                    IconButton(
+                        onClick = { updateState(editorController.apply { EditCommands.toggleBullet(it) }) },
+                        modifier = Modifier.size(40.dp, 44.dp),
+                    ) {
+                        Icon(imageVector = ReelIcons.List, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                    }
+                }
+                item {
+                    IconButton(
+                        onClick = { updateState(editorController.apply { EditCommands.toggleChecklist(it) }) },
+                        modifier = Modifier.size(40.dp, 44.dp),
+                    ) {
+                        Icon(imageVector = ReelIcons.CheckSquare, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                    }
+                }
+            }
         }
 
         if (showDeleteConfirm) {
