@@ -92,7 +92,7 @@ fun NoteEditorScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(colors.background),
+            .background(colors.base),
     ) {
         Column(
             modifier = Modifier
