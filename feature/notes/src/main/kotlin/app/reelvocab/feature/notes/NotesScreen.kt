@@ -165,13 +165,17 @@ fun NotesScreen(
                             color = colors.textSecondary,
                         )
                     }
-                    else -> items(sortedNotes, key = { note -> note.id }) { note ->
-                        NoteSwipeToDismiss(
-                            note = note,
-                            onDelete = { viewModel.delete(note); pendingDeleteNote = note },
-                            onClick = { onEdit(note.id) },
-                            onPin = { viewModel.togglePin(note) },
-                        )
+                    else -> {
+                        sortedNotes.forEach { note ->
+                            item(key = note.id) {
+                                NoteSwipeToDismiss(
+                                    note = note,
+                                    onDelete = { viewModel.delete(note); pendingDeleteNote = note },
+                                    onClick = { onEdit(note.id) },
+                                    onPin = { viewModel.togglePin(note) },
+                                )
+                            }
+                        }
                     }
                 }
             }
