@@ -92,4 +92,10 @@ class NotesViewModel @Inject constructor(
             }
         }
     }
+
+    fun togglePin(note: Note) {
+        viewModelScope.launch {
+            repository.setPinned(note.id, !note.pinned)
+        }
+    }
 }

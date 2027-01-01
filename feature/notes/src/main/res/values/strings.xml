@@ -15,4 +15,8 @@
     <string name="notes_search_no_matches">No notes match.</string>
     <string name="notes_empty_title">No notes yet</string>
     <string name="notes_empty_body">Write down a phrase, a thought, or something you want to remember.</string>
+    <string name="notes_pin">Pin</string>
+    <string name="notes_unpin">Unpin</string>
+    <string name="notes_deleted">Note deleted</string>
+    <string name="notes_undo">Undo</string>
 </resources>
