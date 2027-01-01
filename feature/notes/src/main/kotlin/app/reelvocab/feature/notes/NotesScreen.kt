@@ -152,7 +152,7 @@ fun NotesScreen(
                             color = colors.textSecondary,
                         )
                     }
-                    else -> items(sortedNotes, key = { it.id }) { note ->
+                    else -> items(items = sortedNotes, key = { it.id }) { note ->
                         val msg = stringResource(R.string.notes_deleted)
                         val action = stringResource(R.string.notes_undo)
                         val dismissState = rememberSwipeToDismissBoxState(
