@@ -2,6 +2,8 @@ package app.reelvocab.feature.notes
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -63,6 +65,10 @@ fun NoteEditorScreen(
 
     val isNew = existingNote == null
     val hasContent = title.isNotBlank() || textFieldValue.text.isNotBlank()
+
+    fun updateState(newState: TextState) {
+        textFieldValue = newState.toValue()
+    }
 
     fun performSave(force: Boolean = false) {
         val currentText = textFieldValue.text
@@ -215,6 +221,34 @@ fun NoteEditorScreen(
                         }
                     },
                 )
+            }
+
+            // Toolbar
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.elevated)
+                    .height(48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                contentPadding = PaddingValues(horizontal = spacing.s),
+            ) {
+                val actions = listOf(
+                    Pair(ReelIcons.Undo, { updateState(editorController.undo() ?: editorController.state) }),
+                    Pair(ReelIcons.Redo, { updateState(editorController.redo() ?: editorController.state) }),
+                    Pair(ReelIcons.Bold, { updateState(editorController.apply { toggleInline(editorController.state, "**") }) }),
+                    Pair(ReelIcons.Italic, { updateState(editorController.apply { toggleInline(editorController.state, "_") }) }),
+                    Pair(ReelIcons.Heading1, { updateState(editorController.apply { setHeading(editorController.state, 1) }) }),
+                    Pair(ReelIcons.List, { updateState(editorController.apply { toggleBullet(editorController.state) }) }),
+                    Pair(ReelIcons.CheckSquare, { updateState(editorController.apply { toggleChecklist(editorController.state) }) }),
+                )
+                items(actions) { (icon, action) ->
+                    IconButton(
+                        onClick = action,
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(imageVector = icon, contentDescription = null, tint = colors.textPrimary)
+                    }
+                }
             }
         }
 

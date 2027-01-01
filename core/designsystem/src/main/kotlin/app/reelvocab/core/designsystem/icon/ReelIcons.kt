@@ -402,6 +402,33 @@ object ReelIcons {
             "M12 3v4a1 1 0 0 0 1 1h4",
         )
     }
+    val Bold: ImageVector by lazy {
+        lucide("Bold", autoMirror = false,
+            "M6 4h8a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z",
+            "M6 12h9a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z",
+        )
+    }
+    val Italic: ImageVector by lazy {
+        lucide("Italic", autoMirror = false,
+            "M19 4h-9M14 20H5M15 4L9 20",
+        )
+    }
+    val Heading1: ImageVector by lazy {
+        lucide("Heading1", autoMirror = false,
+            "M4 12h8M4 18V6M12 18V6M17 12l3-2v8",
+        )
+    }
+    val List: ImageVector by lazy {
+        lucide("List", autoMirror = false,
+            "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
+        )
+    }
+    val CheckSquare: ImageVector by lazy {
+        lucide("CheckSquare", autoMirror = false,
+            "m9 11 3 3L22 4",
+            "M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11",
+        )
+    }
 }
 
 @Composable
