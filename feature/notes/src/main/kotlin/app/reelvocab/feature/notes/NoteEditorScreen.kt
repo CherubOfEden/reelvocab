@@ -235,11 +235,11 @@ fun NoteEditorScreen(
                 val actions = listOf(
                     Pair(ReelIcons.Undo, { updateState(editorController.undo() ?: editorController.state) }),
                     Pair(ReelIcons.Redo, { updateState(editorController.redo() ?: editorController.state) }),
-                    Pair(ReelIcons.Bold, { updateState(editorController.apply { toggleInline(editorController.state, "**") }) }),
-                    Pair(ReelIcons.Italic, { updateState(editorController.apply { toggleInline(editorController.state, "_") }) }),
-                    Pair(ReelIcons.Heading1, { updateState(editorController.apply { setHeading(editorController.state, 1) }) }),
-                    Pair(ReelIcons.List, { updateState(editorController.apply { toggleBullet(editorController.state) }) }),
-                    Pair(ReelIcons.CheckSquare, { updateState(editorController.apply { toggleChecklist(editorController.state) }) }),
+                    Pair(ReelIcons.Bold, { updateState(editorController.apply { EditCommands.toggleInline(this, EditCommands.BOLD) }) }),
+                    Pair(ReelIcons.Italic, { updateState(editorController.apply { EditCommands.toggleInline(this, EditCommands.ITALIC) }) }),
+                    Pair(ReelIcons.Heading1, { updateState(editorController.apply { EditCommands.setHeading(this, 1) }) }),
+                    Pair(ReelIcons.List, { updateState(editorController.apply { EditCommands.toggleBullet(this) }) }),
+                    Pair(ReelIcons.CheckSquare, { updateState(editorController.apply { EditCommands.toggleChecklist(this) }) }),
                 )
                 items(actions) { (icon, action) ->
                     IconButton(
