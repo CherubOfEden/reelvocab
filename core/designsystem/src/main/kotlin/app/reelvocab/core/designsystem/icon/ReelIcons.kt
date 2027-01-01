@@ -98,6 +98,12 @@ object ReelIcons {
             "M7 16h6",
         )
     }
+    val PinOutline: ImageVector by lazy {
+        lucide("Pin", false, "M12 17v5", "M2 12h20", "M12 2v15")
+    }
+    val PinFilled: ImageVector by lazy {
+        lucideFilled("PinFilled", "M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7z")
+    }
     val BookOpenText: ImageVector by lazy {
         lucide("BookOpenText", autoMirror = true,
             "M12 5v16",
