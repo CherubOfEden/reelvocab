@@ -52,10 +52,14 @@ import java.util.Locale
 import kotlinx.serialization.Serializable
 
 @Serializable
+data class NoteEditorRoute(val noteId: String? = null)
+
+@Serializable
 data object NotesRoute
 
 @Composable
 fun NotesScreen(
+    onEdit: (String?) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: NotesViewModel = hiltViewModel(),
 ) {
@@ -65,17 +69,6 @@ fun NotesScreen(
     val query = state.query
     val colors = ReelTheme.colors
     val spacing = ReelTheme.spacing
-    var editing by remember { mutableStateOf<Note?>(null) }
-    var editorOpen by remember { mutableStateOf(false) }
-    var draftTitle by remember { mutableStateOf("") }
-    var draftBody by remember { mutableStateOf("") }
-
-    fun openEditor(note: Note?) {
-        editing = note
-        draftTitle = note?.title.orEmpty()
-        draftBody = note?.bodyMd.orEmpty()
-        editorOpen = true
-    }
 
     Column(modifier = modifier.fillMaxSize()) {
         Row(
@@ -98,7 +91,7 @@ fun NotesScreen(
             ReelButton(
                 text = stringResource(R.string.notes_new),
                 onClick = {
-                    if (!loading) openEditor(null)
+                    if (!loading) onEdit(null)
                 },
                 style = ReelButtonStyle.Secondary,
                 fillWidth = false,
@@ -135,7 +128,7 @@ fun NotesScreen(
                         title = stringResource(R.string.notes_empty_title),
                         body = stringResource(R.string.notes_empty_body),
                         ctaLabel = stringResource(R.string.notes_new),
-                        onCta = { openEditor(null) },
+                        onCta = { onEdit(null) },
                         orbState = OrbState.Idle,
                     )
                 }
@@ -149,117 +142,11 @@ fun NotesScreen(
                 else -> items(notes, key = { it.id }) { note ->
                     NoteRow(
                         note = note,
-                        onClick = { openEditor(note) },
+                        onClick = { onEdit(note.id) },
                     )
                 }
             }
         }
-    }
-
-    if (editorOpen) {
-        AlertDialog(
-            onDismissRequest = { editorOpen = false },
-            title = {
-                Text(
-                    text = stringResource(
-                        if (editing == null) R.string.notes_new else R.string.notes_edit,
-                    ),
-                    style = ReelTheme.type.titleM,
-                    color = colors.textPrimary,
-                )
-            },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(spacing.s),
-                ) {
-                    OutlinedTextField(
-                        value = draftTitle,
-                        onValueChange = { draftTitle = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        textStyle = ReelTheme.type.bodyM,
-                        label = {
-                            Text(
-                                text = stringResource(R.string.notes_field_title),
-                                style = ReelTheme.type.caption,
-                            )
-                        },
-                    )
-                    OutlinedTextField(
-                        value = draftBody,
-                        onValueChange = { draftBody = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        minLines = 4,
-                        maxLines = 10,
-                        textStyle = ReelTheme.type.bodyM,
-                        label = {
-                            Text(
-                                text = stringResource(R.string.notes_field_body),
-                                style = ReelTheme.type.caption,
-                            )
-                        },
-                    )
-                    if (editing != null) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End,
-                        ) {
-                            TextButton(
-                                onClick = {
-                                    val current = editing
-                                    if (current != null) {
-                                        viewModel.delete(current)
-                                    }
-                                    editorOpen = false
-                                },
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.notes_delete),
-                                    color = colors.error,
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val current = editing
-                        val title = draftTitle.trim().ifEmpty {
-                            draftBody.lineSequence().firstOrNull()?.trim()?.take(60)
-                                .orEmpty()
-                                .ifEmpty { "Untitled" }
-                        }
-                        val body = draftBody.trim()
-                        viewModel.save(current, title, body)
-                        editorOpen = false
-                    },
-                    enabled = draftTitle.isNotBlank() || draftBody.isNotBlank(),
-                ) {
-                    Text(
-                        text = stringResource(R.string.notes_save),
-                        color = if (draftTitle.isNotBlank() || draftBody.isNotBlank()) {
-                            colors.accent
-                        } else {
-                            colors.textTertiary
-                        },
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { editorOpen = false }) {
-                    Text(
-                        text = stringResource(R.string.notes_cancel),
-                        color = colors.textSecondary,
-                    )
-                }
-            },
-            containerColor = colors.elevated,
-        )
     }
 }
 

@@ -112,6 +112,8 @@ import app.reelvocab.feature.media.PlayerRoute
 import app.reelvocab.feature.media.PlayerScreen
 import app.reelvocab.feature.media.PlayerTrack
 import app.reelvocab.feature.media.rememberPlaybackController
+import app.reelvocab.feature.notes.NoteEditorRoute
+import app.reelvocab.feature.notes.NoteEditorScreen
 import app.reelvocab.feature.notes.NotesRoute
 import app.reelvocab.feature.notes.NotesScreen
 import app.reelvocab.feature.settings.CloudSettingsUi
@@ -787,7 +789,17 @@ fun MainScaffold(
                 */
 
                 composable<NotesRoute> {
-                    NotesScreen()
+                    NotesScreen(
+                        onEdit = { id -> navController.navigate(NoteEditorRoute(id)) }
+                    )
+                }
+
+                composable<NoteEditorRoute> { entry ->
+                    val route = entry.toRoute<NoteEditorRoute>()
+                    NoteEditorScreen(
+                        noteId = route.noteId,
+                        onBack = { navController.popBackStack() },
+                    )
                 }
 
                 composable<MediaRoute> {
