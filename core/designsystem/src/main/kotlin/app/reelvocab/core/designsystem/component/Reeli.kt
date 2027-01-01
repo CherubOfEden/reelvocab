@@ -102,14 +102,14 @@ private fun DrawScope.face(mood: ReeliMood, t: Float) {
 }
 
 private fun DrawScope.zzz(t: Float) {
-    for (i in 0..2) {
-        val p = (t * 0.4f + i / 3f) % 1f
-        val s = 5f + 6f * p
-        val x = 66f + 22f * p
-        val y = 22f - 20f * p
-        val color = ReeliAccent.copy(alpha = sin(p * PI.toFloat()))
-        drawLine(color, Offset(x, y), Offset(x + s, y), 2.2f, StrokeCap.Round)
-        drawLine(color, Offset(x + s, y), Offset(x, y + s), 2.2f, StrokeCap.Round)
-        drawLine(color, Offset(x, y + s), Offset(x + s, y + s), 2.2f, StrokeCap.Round)
+    val swing = sin(t * 1.4f)
+    val x = 84f
+    val y = 6f + swing
+    val s = 9f
+    val color = ReeliAccent.copy(alpha = 0.85f)
+    rotate(10f * swing, Offset(x + s / 2f, y - 4f)) {
+        drawLine(color, Offset(x, y), Offset(x + s, y), 2.4f, StrokeCap.Round)
+        drawLine(color, Offset(x + s, y), Offset(x, y + s), 2.4f, StrokeCap.Round)
+        drawLine(color, Offset(x, y + s), Offset(x + s, y + s), 2.4f, StrokeCap.Round)
     }
 }

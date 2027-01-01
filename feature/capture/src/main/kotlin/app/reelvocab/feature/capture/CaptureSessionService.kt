@@ -1755,7 +1755,7 @@ class CaptureSessionService : Service() {
         private const val EXTRA_CAPTURE_NOW = "capture_now"
 
         private const val PILL_SIZE_DP = 48
-        private const val PILL_ICON_DP = 20
+        private const val PILL_ICON_DP = 34
         private const val PILL_MARGIN_DP = 12
         private const val MENU_EDGE_MARGIN_DP = 12
         private const val MENU_GAP_DP = 10
