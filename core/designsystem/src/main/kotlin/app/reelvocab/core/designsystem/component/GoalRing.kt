@@ -145,7 +145,7 @@ fun GoalRing(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = shownReviewed.toString(),
-                style = ReelTheme.type.displayM.copy(fontSize = 28.sp, lineHeight = 30.sp),
+                style = ReelTheme.type.titleL.copy(fontSize = 28.sp, lineHeight = 30.sp),
                 color = if (reached) colors.gold else colors.textPrimary,
             )
         }

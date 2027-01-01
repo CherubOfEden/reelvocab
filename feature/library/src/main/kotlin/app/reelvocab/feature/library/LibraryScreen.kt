@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -171,7 +172,7 @@ fun LibraryScreen(
             onSelect = { section = it },
             modifier = Modifier
                 .fillMaxWidth()
-                .background(colors.base)
+                .background(Color.Transparent)
                 .padding(horizontal = ReelTheme.spacing.screenH)
                 .padding(top = ReelTheme.spacing.m, bottom = ReelTheme.spacing.s),
         )

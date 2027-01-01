@@ -81,7 +81,7 @@ fun StreakRing(
             }
             Text(
                 text = current.toString(),
-                style = ReelTheme.type.displayM.copy(fontSize = 28.sp, lineHeight = 30.sp),
+                style = ReelTheme.type.titleL.copy(fontSize = 28.sp, lineHeight = 30.sp),
                 color = colors.textPrimary,
             )
         }

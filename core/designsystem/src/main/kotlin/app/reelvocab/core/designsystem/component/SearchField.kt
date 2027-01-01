@@ -12,6 +12,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.ImeAction
 import app.reelvocab.core.designsystem.theme.ReelTheme
@@ -68,8 +69,8 @@ fun ReelSearchField(
             unfocusedTextColor = colors.textPrimary,
             focusedContainerColor = colors.surface,
             unfocusedContainerColor = colors.surface,
-            focusedBorderColor = colors.accent,
-            unfocusedBorderColor = colors.strokeSubtle,
+            focusedBorderColor = Color.Transparent,
+            unfocusedBorderColor = Color.Transparent,
             cursorColor = colors.accent,
         ),
     )

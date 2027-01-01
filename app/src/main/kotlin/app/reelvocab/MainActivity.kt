@@ -17,11 +17,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.reelvocab.core.common.DiagLog
 import app.reelvocab.core.data.db.ReminderHistoryDao
 import app.reelvocab.core.data.reminders.ReminderReviewTarget
+import app.reelvocab.core.designsystem.component.AuroraBackground
 import app.reelvocab.core.designsystem.component.LoadingState
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.designsystem.tts.ProvideReelSpeaker
@@ -89,10 +91,16 @@ class MainActivity : ComponentActivity() {
                 }
                 ProvideReelSpeaker {
                     val state by viewModel.state.collectAsStateWithLifecycle()
-                    Surface(
+                    AuroraBackground(
+                        dark = darkTheme,
+                        animate = !reduceMotion,
                         modifier = Modifier.fillMaxSize(),
-                        color = ReelTheme.colors.base,
                     ) {
+                        Surface(
+                            modifier = Modifier.fillMaxSize(),
+                            color = Color.Transparent,
+                            contentColor = ReelTheme.colors.textPrimary,
+                        ) {
                         when (state) {
                             MainUiState.Loading -> Box(
                                 modifier = Modifier.fillMaxSize(),
@@ -108,17 +116,17 @@ class MainActivity : ComponentActivity() {
                             MainUiState.Main -> MainScaffold(
                                 themeMode = themeMode,
                                 onThemeModeChange = { mode ->
-                                    AppearancePrefs.setThemeMode(this, mode)
+                                    AppearancePrefs.setThemeMode(this@MainActivity, mode)
                                     themeMode = mode
                                 },
                                 hapticsEnabled = hapticsEnabled,
                                 onHapticsEnabledChange = { enabled ->
-                                    FeelPrefs.setHapticsEnabled(this, enabled)
+                                    FeelPrefs.setHapticsEnabled(this@MainActivity, enabled)
                                     hapticsEnabled = enabled
                                 },
                                 reduceMotionEnabled = reduceMotion,
                                 onReduceMotionChange = { enabled ->
-                                    FeelPrefs.setReduceMotion(this, enabled)
+                                    FeelPrefs.setReduceMotion(this@MainActivity, enabled)
                                     reduceMotion = enabled
                                 },
                                 openReviewRequest = pendingReview,
@@ -132,6 +140,7 @@ class MainActivity : ComponentActivity() {
                                     intent?.removeExtra(EXTRA_OPEN_SETTINGS)
                                 },
                             )
+                        }
                         }
                     }
                 }

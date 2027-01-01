@@ -6,7 +6,6 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -23,12 +22,14 @@ import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import androidx.compose.ui.graphics.toArgb
 import app.reelvocab.MainActivity
 import app.reelvocab.R
 import app.reelvocab.core.domain.model.CardRepository
 import app.reelvocab.core.domain.model.DictionaryRepository
 import app.reelvocab.core.domain.model.displayThesaurus
 import app.reelvocab.core.domain.model.ReviewRepository
+import app.reelvocab.core.designsystem.theme.ReelDarkColors
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -116,7 +117,7 @@ class MorningOverlayService : Service() {
         fun dp(value: Int) = (value * density).toInt()
 
         val root = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#CC000000"))
+            setBackgroundColor(ReelDarkColors.scrim.copy(alpha = 0.8f).toArgb())
             isClickable = true
             setOnClickListener { }
         }
@@ -124,7 +125,7 @@ class MorningOverlayService : Service() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(18), dp(20), dp(16))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#17181C"))
+                setColor(ReelDarkColors.elevated.toArgb())
                 cornerRadii = floatArrayOf(
                     dp(28).toFloat(),
                     dp(28).toFloat(),
@@ -141,17 +142,17 @@ class MorningOverlayService : Service() {
         }
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
-        content.addView(label(review.word, 30, "#F5F1E8", bold = true))
-        content.addView(label(review.definition, 15, "#C9C3B8", singleLine = true))
+        content.addView(label(review.word, 30, ReelDarkColors.textPrimary.toArgb(), bold = true))
+        content.addView(label(review.definition, 15, ReelDarkColors.textSecondary.toArgb(), singleLine = true))
         review.sentence?.let { sentence ->
-            content.addView(label("\u201C$sentence\u201D", 14, "#9A958C", singleLine = true))
+            content.addView(label("\u201C$sentence\u201D", 14, ReelDarkColors.textTertiary.toArgb(), singleLine = true))
         }
         if (review.synonyms.isNotEmpty()) {
             content.addView(
                 label(
                     getString(R.string.reminder_overlay_synonyms, review.synonyms.take(4).joinToString(", ")),
                     12,
-                    "#64C7B8",
+                    ReelDarkColors.accent.toArgb(),
                     singleLine = true,
                 ),
             )
@@ -213,14 +214,14 @@ class MorningOverlayService : Service() {
     private fun label(
         text: String,
         sp: Int,
-        color: String,
+        color: Int,
         bold: Boolean = false,
         singleLine: Boolean = false,
     ): TextView =
         TextView(this).apply {
             this.text = text
             textSize = sp.toFloat()
-            setTextColor(Color.parseColor(color))
+            setTextColor(color)
             setPadding(0, (4 * resources.displayMetrics.density).toInt(), 0, 0)
             maxLines = if (singleLine) 1 else if (sp >= 20) 2 else 4
             ellipsize = TextUtils.TruncateAt.END
@@ -233,11 +234,21 @@ class MorningOverlayService : Service() {
             textSize = 12f
             gravity = Gravity.CENTER
             setPadding(8, 16, 8, 16)
-            setTextColor(if (filled) Color.parseColor("#17181C") else Color.parseColor("#E0B15C"))
+            setTextColor(
+                if (filled) {
+                    ReelDarkColors.onAccent.toArgb()
+                } else {
+                    ReelDarkColors.accent.toArgb()
+                },
+            )
             background = GradientDrawable().apply {
                 cornerRadius = 20f * resources.displayMetrics.density
                 setColor(
-                    if (filled) Color.parseColor("#E0B15C") else Color.parseColor("#24252A"),
+                    if (filled) {
+                        ReelDarkColors.accent.toArgb()
+                    } else {
+                        ReelDarkColors.surfaceHigh.toArgb()
+                    },
                 )
             }
             setOnClickListener { onClick() }
@@ -261,6 +272,7 @@ class MorningOverlayService : Service() {
         ensureChannel()
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_reelvocab)
+            .setColor(ContextCompat.getColor(this, R.color.notification_accent))
             .setContentTitle(getString(R.string.reminder_overlay_kicker))
             .setContentText(getString(R.string.reminder_overlay_waiting))
             .setOngoing(true)

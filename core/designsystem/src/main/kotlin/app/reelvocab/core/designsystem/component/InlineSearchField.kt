@@ -13,18 +13,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.dp
 import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
 
 /**
- * Minimal single-line search input: no boxed outline, just a thin underline, with a
- * trailing search icon that doubles as the "go" action. It is meant for live filtering,
- * so there is no clear button — emptying the text restores the full list on its own.
+ * Minimal single-line search input: no outline, with a trailing search icon that
+ * doubles as the "go" action. It is meant for live filtering, so there is no clear
+ * button — emptying the text restores the full list on its own.
  */
 @Composable
 fun ReelInlineSearchField(
@@ -45,16 +42,7 @@ fun ReelInlineSearchField(
             onValueChange = onValueChange,
             modifier = Modifier
                 .weight(1f)
-                .padding(vertical = ReelTheme.spacing.xs)
-                .drawBehind {
-                    val strokeWidth = 1.dp.toPx()
-                    drawLine(
-                        color = colors.strokeSubtle,
-                        start = Offset(0f, size.height - strokeWidth / 2f),
-                        end = Offset(size.width, size.height - strokeWidth / 2f),
-                        strokeWidth = strokeWidth,
-                    )
-                },
+                .padding(vertical = ReelTheme.spacing.xs),
             singleLine = true,
             textStyle = ReelTheme.type.bodyM.copy(color = colors.textPrimary),
             cursorBrush = SolidColor(colors.accent),

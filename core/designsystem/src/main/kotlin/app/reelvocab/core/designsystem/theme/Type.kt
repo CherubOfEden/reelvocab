@@ -67,18 +67,18 @@ data class ReelType(
         letterSpacing = 0.em,
     ),
     val wordmark: TextStyle = TextStyle(
-        fontFamily = Amiri,
-        fontWeight = FontWeight.Normal,
+        fontFamily = Jost,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 26.sp,
         lineHeight = 34.sp,
         letterSpacing = 0.em,
     ),
     val titleL: TextStyle = TextStyle(
-        fontFamily = Amiri,
-        fontWeight = FontWeight.Normal,
+        fontFamily = Jost,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 22.sp,
         lineHeight = 31.sp,
-        letterSpacing = 0.em,
+        letterSpacing = 0.01f.em,
     ),
     val titleM: TextStyle = TextStyle(
         fontFamily = Jost,
