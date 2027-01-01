@@ -166,41 +166,56 @@ fun NotesScreen(
                         )
                     }
                     else -> items(items = sortedNotes, key = { it.id }) { note: Note ->
-                        val dismissState = rememberSwipeToDismissBoxState(
-                            confirmValueChange = {
-                                if (it == SwipeToDismissBoxValue.EndToStart || it == SwipeToDismissBoxValue.StartToEnd) {
-                                    viewModel.delete(note)
-                                    pendingDeleteNote = note
-                                    true
-                                } else false
-                            },
-                        )
-                        SwipeToDismissBox(
-                            state = dismissState,
-                            backgroundContent = {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(colors.error.copy(alpha = 0.5f))
-                                        .padding(horizontal = 16.dp),
-                                    contentAlignment = Alignment.CenterEnd,
-                                ) {
-                                    Icon(imageVector = ReelIcons.Trash2, contentDescription = null, tint = colors.textPrimary)
-                                }
-                            },
-                            content = {
-                                NoteRow(
-                                    note = note,
-                                    onClick = { onEdit(note.id) },
-                                    onPin = { viewModel.togglePin(note) },
-                                )
-                            },
+                        NoteSwipeToDismiss(
+                            note = note,
+                            onDelete = { viewModel.delete(note); pendingDeleteNote = note },
+                            onClick = { onEdit(note.id) },
+                            onPin = { viewModel.togglePin(note) },
                         )
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun NoteSwipeToDismiss(
+    note: Note,
+    onDelete: () -> Unit,
+    onClick: () -> Unit,
+    onPin: () -> Unit,
+) {
+    val colors = ReelTheme.colors
+    val dismissState = rememberSwipeToDismissBoxState(
+        confirmValueChange = {
+            if (it == SwipeToDismissBoxValue.EndToStart || it == SwipeToDismissBoxValue.StartToEnd) {
+                onDelete()
+                true
+            } else false
+        },
+    )
+    SwipeToDismissBox(
+        state = dismissState,
+        backgroundContent = {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(colors.error.copy(alpha = 0.5f))
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Icon(imageVector = ReelIcons.Trash2, contentDescription = null, tint = colors.textPrimary)
+            }
+        },
+        content = {
+            NoteRow(
+                note = note,
+                onClick = onClick,
+                onPin = onPin,
+            )
+        },
+    )
 }
 
 @Composable
