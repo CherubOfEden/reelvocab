@@ -73,6 +73,8 @@ import app.reelvocab.core.designsystem.component.LoadingState
 import app.reelvocab.core.designsystem.component.OfflineBanner
 import app.reelvocab.core.designsystem.component.OrbState
 import app.reelvocab.core.designsystem.component.PermissionSheet
+import app.reelvocab.core.designsystem.component.Reeli
+import app.reelvocab.core.designsystem.component.ReeliMood
 import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.component.ReelButtonStyle
 import app.reelvocab.core.designsystem.component.ReelChip
@@ -832,6 +834,25 @@ fun DesignSystemGallery(
                 }
             }
 
+            GallerySection(title = stringResource(R.string.gallery_section_reeli)) {
+                val currentTheme = stringResource(
+                    if (colors.isDark) R.string.gallery_orb_dark else R.string.gallery_orb_light,
+                )
+                val oppositeTheme = stringResource(
+                    if (colors.isDark) R.string.gallery_orb_light else R.string.gallery_orb_dark,
+                )
+                val reduceMotion = ReelTheme.motion.standardMs == 0
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.m)) {
+                    ReeliThemeRow(label = currentTheme)
+                    ReelTheme(
+                        darkTheme = !colors.isDark,
+                        reduceMotion = reduceMotion,
+                    ) {
+                        ReeliThemeRow(label = oppositeTheme)
+                    }
+                }
+            }
+
             GallerySection(title = stringResource(R.string.gallery_section_states)) {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.m)) {
                     LoadingState(
@@ -1015,6 +1036,67 @@ private fun OrbThemePreview(
             color = colors.textSecondary,
         )
     }
+}
+
+@Composable
+private fun ReeliThemeRow(label: String) {
+    val colors = ReelTheme.colors
+    val spacing = ReelTheme.spacing
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+        Text(
+            text = label,
+            style = ReelTheme.type.label,
+            color = colors.textSecondary,
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(spacing.m),
+        ) {
+            ReeliMood.entries.forEach { mood ->
+                ReeliThemePreview(mood = mood)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReeliThemePreview(mood: ReeliMood) {
+    val colors = ReelTheme.colors
+    val spacing = ReelTheme.spacing
+    val reduceMotion = ReelTheme.motion.standardMs == 0
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(spacing.xs),
+    ) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(ReelTheme.radius.cardSmall))
+                .background(colors.surface)
+                .padding(spacing.s),
+            contentAlignment = Alignment.Center,
+        ) {
+            Reeli(
+                mood = mood,
+                animate = !reduceMotion,
+                modifier = Modifier.size(96.dp),
+            )
+        }
+        Text(
+            text = stringResource(mood.labelRes()),
+            style = ReelTheme.type.caption,
+            color = colors.textSecondary,
+        )
+    }
+}
+
+private fun ReeliMood.labelRes(): Int = when (this) {
+    ReeliMood.Idle -> R.string.gallery_reeli_idle
+    ReeliMood.Listening -> R.string.gallery_reeli_listening
+    ReeliMood.Thinking -> R.string.gallery_reeli_thinking
+    ReeliMood.Happy -> R.string.gallery_reeli_happy
+    ReeliMood.Sleep -> R.string.gallery_reeli_sleep
 }
 
 @Composable

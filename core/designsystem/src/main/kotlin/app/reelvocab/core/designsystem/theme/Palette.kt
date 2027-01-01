@@ -3,6 +3,11 @@ package app.reelvocab.core.designsystem.theme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
+val ReeliAccent = Color(0xFF28C2DA)
+val ReeliBody = Color(0xFF2C3A44)
+val ReeliInk = Color(0xFF0F1A1D)
+val ReeliEye = Color(0xFFF2F7F9)
+
 internal object ReelArgb {
     const val DarkBase: Long = 0xFF0E0D0B
     const val DarkSurface: Long = 0xFF151310
