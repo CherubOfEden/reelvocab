@@ -30,15 +30,10 @@ object HomeFeedBuilder {
             cards += HomeCard.StreakAtRisk(inputs.streak)
         }
 
-        val goal = effectiveDailyGoal(inputs.goal, inputs.reviewedToday, inputs.dueCount)
         if (inputs.dueCount > 0) {
             cards += HomeCard.DueWords(inputs.dueCount, inputs.dueNext24HoursCount)
-            cards += HomeCard.DailyGoal(inputs.reviewedToday, goal)
         } else {
             cards += HomeCard.AllCaughtUp(inputs.nextDueAtMs, inputs.newToday)
-            if (inputs.reviewedToday > 0) {
-                cards += HomeCard.DailyGoal(inputs.reviewedToday, goal)
-            }
         }
 
         if (inputs.hasWordOfTheDay) cards += HomeCard.WordOfTheDay

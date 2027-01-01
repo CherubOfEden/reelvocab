@@ -7,8 +7,8 @@
     <string name="today_unread_overflow">99+</string>
     <string name="today_reviewed_today">Reviewed today</string>
     <string name="today_settings">Open settings</string>
-    <string name="today_pip_on">Turn off floating word capture</string>
-    <string name="today_pip_off">Turn on floating word capture</string>
+    <string name="today_pip_on">Turn capture bubble off</string>
+    <string name="today_pip_off">Turn capture bubble on</string>
     <string name="today_reminder">Reminder settings</string>
     <string name="today_label_capture">Capture</string>
     <string name="today_label_alarm">Alarm</string>

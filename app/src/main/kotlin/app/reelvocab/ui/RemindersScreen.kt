@@ -386,6 +386,7 @@ fun RemindersScreen(
                 quietConflict = null
                 pendingTimeChange = null
             },
+            containerColor = colors.elevated,
             title = {
                 Text(
                     text = stringResource(R.string.reminders_quiet_conflict_title),

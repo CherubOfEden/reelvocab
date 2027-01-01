@@ -186,7 +186,7 @@ private fun DictionaryResult(
         ) {
             Text(
                 text = entry.lemma,
-                style = ReelTheme.type.wordmark,
+                style = ReelTheme.type.displayM,
                 color = colors.textPrimary,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,

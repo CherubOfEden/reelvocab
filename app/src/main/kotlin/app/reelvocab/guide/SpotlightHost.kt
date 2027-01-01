@@ -5,7 +5,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -202,11 +201,6 @@ fun SpotlightHost(
                 .graphicsLayer { alpha = cardAlpha.value }
                 .clip(RoundedCornerShape(ReelTheme.radius.sheet))
                 .background(colors.elevated)
-                .border(
-                    width = ReelTheme.spacing.hairline,
-                    color = colors.strokeSubtle,
-                    shape = RoundedCornerShape(ReelTheme.radius.sheet),
-                )
                 .padding(ReelTheme.spacing.l)
                 .semantics {
                     liveRegion = LiveRegionMode.Polite

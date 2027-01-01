@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import app.reelvocab.core.data.home.HomeCard
 import app.reelvocab.core.data.stats.StudyStats
@@ -21,7 +22,6 @@ import app.reelvocab.core.designsystem.component.DictionaryDetailSheet
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.feature.today.home.CinemaCard
 import app.reelvocab.feature.today.home.CinemaCardUi
-import app.reelvocab.feature.today.home.DailyGoalCard
 import app.reelvocab.feature.today.home.DueNowCard
 import app.reelvocab.feature.today.home.HomeHeader
 import app.reelvocab.feature.today.home.OfflineChipCard
@@ -109,12 +109,12 @@ fun TodayScreen(
                     .fillMaxWidth()
                     .weight(1f),
                 contentPadding = PaddingValues(
-                    start = ReelTheme.spacing.l,
-                    top = ReelTheme.spacing.m,
-                    end = ReelTheme.spacing.l,
+                    start = 16.dp,
+                    top = 16.dp,
+                    end = 16.dp,
                     bottom = ReelTheme.spacing.screenBottom,
                 ),
-                verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.l),
+                verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.cardGap),
             ) {
                 if (showOfflineChip) {
                     item(key = "offline") { OfflineChipCard() }
@@ -129,27 +129,19 @@ fun TodayScreen(
                             moreCount = state.dueMoreCount,
                             nextDueAtMs = state.stats?.nextDueAtMs,
                             newToday = state.stats?.newToday ?: 0,
+                            reviewedToday = state.stats?.reviewedToday ?: 0,
+                            goal = state.goal,
+                            celebrationToken = if (state.goalCelebrationVisible) {
+                                state.goalCelebrationToken
+                            } else {
+                                0
+                            },
+                            onCelebrationFinished = viewModel::clearGoalCelebration,
                             onStartReview = onStartReview,
                             onRowClick = { row ->
                                 viewModel.openWordDetail(row.word, row.fullMeaning)
                             },
                         )
-                    }
-                }
-                if (state.cardCount > 0) {
-                    state.stats?.let { stats ->
-                        item(key = "daily-goal") {
-                            DailyGoalCard(
-                                reviewedToday = stats.reviewedToday,
-                                goal = state.goal,
-                                celebrationToken = if (state.goalCelebrationVisible) {
-                                    state.goalCelebrationToken
-                                } else {
-                                    0
-                                },
-                                onCelebrationFinished = viewModel::clearGoalCelebration,
-                            )
-                        }
                     }
                 }
                 if (state.recentRows.isNotEmpty()) {

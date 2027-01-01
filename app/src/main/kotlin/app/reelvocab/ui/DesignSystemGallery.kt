@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.reelvocab.R
 import app.reelvocab.core.designsystem.component.AudioBarState
+import app.reelvocab.core.designsystem.component.AuroraBackground
 import app.reelvocab.core.designsystem.component.AudioPlayerBar
 import app.reelvocab.core.designsystem.component.BubbleOrb
 import app.reelvocab.core.designsystem.component.ConfirmDestructive
@@ -243,6 +244,27 @@ fun DesignSystemGallery(
                             brush = ReelBrushes.aura,
                             shape = RoundedCornerShape(ReelTheme.radius.card),
                         ),
+                    )
+                }
+            }
+
+            GallerySection(title = stringResource(R.string.gallery_section_aurora)) {
+                val reduceMotion = ReelTheme.motion.standardMs == 0
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.m),
+                ) {
+                    AuroraPreview(
+                        dark = true,
+                        label = stringResource(R.string.gallery_orb_dark),
+                        animate = !reduceMotion,
+                        modifier = Modifier.weight(1f),
+                    )
+                    AuroraPreview(
+                        dark = false,
+                        label = stringResource(R.string.gallery_orb_light),
+                        animate = !reduceMotion,
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
@@ -1056,6 +1078,58 @@ private fun ReeliThemeRow(label: String) {
         ) {
             ReeliMood.entries.forEach { mood ->
                 ReeliThemePreview(mood = mood)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AuroraPreview(
+    dark: Boolean,
+    label: String,
+    animate: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    ReelTheme(darkTheme = dark) {
+        val colors = ReelTheme.colors
+        val spacing = ReelTheme.spacing
+        Box(
+            modifier = modifier
+                .height(180.dp)
+                .clip(RoundedCornerShape(ReelTheme.radius.card)),
+        ) {
+            AuroraBackground(
+                dark = dark,
+                modifier = Modifier.fillMaxSize(),
+                animate = animate,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(spacing.m),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = label,
+                        style = ReelTheme.type.label,
+                        color = colors.textSecondary,
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .reelSurface(
+                                level = 1,
+                                shape = RoundedCornerShape(ReelTheme.radius.cardSmall),
+                            )
+                            .padding(spacing.m),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.gallery_aurora_card),
+                            style = ReelTheme.type.titleM,
+                            color = colors.textPrimary,
+                        )
+                    }
+                }
             }
         }
     }

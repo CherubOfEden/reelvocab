@@ -1,7 +1,6 @@
 package app.reelvocab.feature.notes
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -285,8 +284,7 @@ private fun NoteRow(
             modifier = Modifier
                 .size(spacing.tile)
                 .clip(shape)
-                .background(colors.elevated)
-                .border(spacing.hairline, colors.strokeSubtle, shape),
+                .background(colors.elevated),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

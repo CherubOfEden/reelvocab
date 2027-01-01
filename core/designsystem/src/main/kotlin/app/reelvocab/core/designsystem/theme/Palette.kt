@@ -3,64 +3,92 @@ package app.reelvocab.core.designsystem.theme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
+val DeepDarkSurface = Color(0xFF222B32)
+val DeepLightSurface = Color(0xFFFFFFFF)
+
 val ReeliAccent = Color(0xFF28C2DA)
 val ReeliBody = Color(0xFF2C3A44)
 val ReeliInk = Color(0xFF0F1A1D)
 val ReeliEye = Color(0xFFF2F7F9)
 
 internal object ReelArgb {
-    const val DarkBase: Long = 0xFF0E0D0B
-    const val DarkSurface: Long = 0xFF151310
-    const val DarkElevated: Long = 0xFF1D1A16
-    const val DarkStroke: Long = 0xFF302A23
-    const val DarkTextPrimary: Long = 0xFFF3EDE3
-    const val DarkTextSecondary: Long = 0xFFB8AD9E
-    const val DarkTextTertiary: Long = 0xFF8C8173
-    const val DarkGold: Long = 0xFFB08A5A
-    const val DarkGoldDim: Long = 0xFF7E6344
-    const val DarkTeal: Long = 0xFF7C8870
-    const val DarkRose: Long = 0xFFC87173
-    const val DarkGreen: Long = 0xFF7F9B78
-    const val DarkOnAccent: Long = 0xFF16120C
-    const val DarkCancelPill: Long = 0xFF404040
-    const val DarkSurfaceHigh: Long = 0xFF25211B
+    const val DarkBase: Long = 0xFF192127
+    const val DarkSurface: Long = 0xFF222B32
+    const val DarkElevated: Long = 0xFF222B32
+    const val DarkStroke: Long = 0xFF2E3941
+    const val DarkTextPrimary: Long = 0xFFE9EEF1
+    const val DarkTextSecondary: Long = 0xFF9AA8B1
+    const val DarkTextTertiary: Long = 0xFF8A94AE
+    const val DarkLumen: Long = 0xFF5FBFB3
+    const val DarkLumenDim: Long = 0xFF2FA89B
+    const val DarkPulse: Long = 0xFF9DB4C6
+    const val DarkEmber: Long = 0xFFD9A76A
+    const val DarkRose: Long = 0xFFFF7A8A
+    const val DarkGreen: Long = 0xFF7FD6A8
+    const val DarkGold: Long = DarkLumen
+    const val DarkGoldDim: Long = DarkLumenDim
+    const val DarkTeal: Long = DarkPulse
+    const val DarkOnAccent: Long = 0xFF0F1A1D
+    const val DarkCancelPill: Long = 0xFF3A4465
+    const val DarkSurfaceHigh: Long = 0xFF2E3860
     const val DarkHighlight: Long = 0x14FFFFFF
 
-    const val LightBase: Long = 0xFFF5F0E7
-    const val LightSurface: Long = 0xFFFBF7F0
-    const val LightElevated: Long = 0xFFFFFCF6
-    const val LightStroke: Long = 0xFFDED3C3
-    const val LightTextPrimary: Long = 0xFF211E1A
-    const val LightTextSecondary: Long = 0xFF625B51
-    const val LightTextTertiary: Long = 0xFF6E655A
-    const val LightGold: Long = 0xFF7E5F3A
-    const val LightGoldDim: Long = 0xFF9A7B52
-    const val LightTeal: Long = 0xFF5F6D57
-    const val LightRose: Long = 0xFFA34B50
-    const val LightGreen: Long = 0xFF4E7455
-    const val LightOnAccent: Long = 0xFFFFFDF8
-    const val LightCancelPill: Long = 0xFFE0E0E0
+    const val LightBase: Long = 0xFFEEF1F3
+    const val LightSurface: Long = 0xFFFFFFFF
+    const val LightElevated: Long = 0xFFFFFFFF
+    const val LightStroke: Long = 0xFFDCE2E6
+    const val LightTextPrimary: Long = 0xFF17232B
+    const val LightTextSecondary: Long = 0xFF55646E
+    const val LightTextTertiary: Long = 0xFF626E87
+    const val LightLumen: Long = 0xFF256A64
+    const val LightLumenDim: Long = 0xFF0B97A8
+    const val LightPulse: Long = 0xFF4A6478
+    const val LightEmber: Long = 0xFF855A22
+    const val LightRose: Long = 0xFFC2384A
+    const val LightGreen: Long = 0xFF2D7B54
+    const val LightGold: Long = LightLumen
+    const val LightGoldDim: Long = LightLumenDim
+    const val LightTeal: Long = LightPulse
+    const val LightOnAccent: Long = 0xFFFFFFFF
+    const val LightCancelPill: Long = 0xFFDDE5F4
     const val LightSurfaceHigh: Long = 0xFFFFFFFF
     const val LightHighlight: Long = 0xB3FFFFFF
 
     const val DarkScrim: Long = 0x99000000
     const val LightScrim: Long = 0x99000000
     const val CropScrim: Long = 0xE6000000
-    const val Bronze: Long = 0xFFCD7F32
-    const val AuraGold: Long = 0xFFB08A5A
-    const val AuraRose: Long = 0xFFC87173
-    const val AuraViolet: Long = 0xFF8C7BB5
-    const val AuraTeal: Long = 0xFF6FA8A0
+    const val AuraGold: Long = DarkEmber
+    const val AuraRose: Long = DarkRose
+    const val AuraViolet: Long = DarkPulse
+    const val AuraTeal: Long = DarkLumenDim
     const val OrbTeal: Long = 0xFF3FD0C4
-    const val OrbViolet: Long = 0xFF8B7BFF
-    const val OrbBlue: Long = 0xFF4A90FF
     const val OrbRose: Long = 0xFFFF8FB4
     const val OrbGold: Long = 0xFFF2C48D
     const val OrbInk: Long = 0xFF080C18
-    const val DarkAccentGradientStart: Long = 0xFFC49A66
-    const val DarkAccentGradientEnd: Long = 0xFFA17A4D
-    const val LightAccentGradientStart: Long = 0xFF8A6842
-    const val LightAccentGradientEnd: Long = 0xFF6F5331
+    const val DarkAccentGradientStart: Long = DarkLumen
+    const val DarkAccentGradientEnd: Long = 0xFF3FB6E6
+    const val LightAccentGradientStart: Long = LightLumen
+    const val LightAccentGradientEnd: Long = 0xFF098292
+    const val DarkAuroraTop: Long = 0xFF121A2B
+    const val DarkAuroraMid: Long = 0xFF1B2340
+    const val DarkAuroraBottom: Long = 0xFF2B2347
+    const val LightAuroraTop: Long = 0xFFE9F2FC
+    const val LightAuroraMid: Long = 0xFFF4F1FF
+    const val LightAuroraBottom: Long = 0xFFFDF3EC
+    const val GlassWhite: Long = 0xFFFFFFFF
+    const val GlassBlack: Long = 0xFF000000
+    const val GlassTintLight: Long = 0xFF6A58E6
+    const val GlassGlowDark: Long = 0xFF4FE3D2
+    const val DarkSecondaryFill: Long = 0x1FFFFFFF
+    const val LightSecondaryFill: Long = 0x1414213A
+    const val DarkGlassBar: Long = 0x0FFFFFFF
+    const val LightGlassBar: Long = 0x99FFFFFF
+
+    const val ActionFillDark: Long = 0xFF28C2DA
+    const val ActionFillLight: Long = 0xFF2E5A66
+    const val OrbAqua: Long = 0xFF4FE3D2
+    const val OrbBlue: Long = 0xFF4AA8FF
+    const val OrbViolet: Long = 0xFF8C7BFF
 }
 
 @Immutable
@@ -72,9 +100,10 @@ data class ReelColors(
     val textPrimary: Color,
     val textSecondary: Color,
     val textTertiary: Color,
-    val gold: Color,
-    val goldDim: Color,
-    val teal: Color,
+    val lumen: Color,
+    val lumenDim: Color,
+    val pulse: Color,
+    val ember: Color,
     val rose: Color,
     val green: Color,
     val scrim: Color,
@@ -89,15 +118,25 @@ data class ReelColors(
     val auraTeal: Color,
     val accentGradientStart: Color,
     val accentGradientEnd: Color,
+    val actionFill: Color,
+    val onActionFill: Color,
+    val navIndicator: Color,
     val isDark: Boolean,
 ) {
-    val accent: Color get() = gold
-    val accentMuted: Color get() = goldDim
-    val secondary: Color get() = teal
+    val gold: Color get() = lumen
+    val goldDim: Color get() = lumenDim
+    val teal: Color get() = pulse
+    val accent: Color get() = lumen
+    val accentMuted: Color get() = lumenDim
+    val secondary: Color get() = pulse
     val divider: Color get() = strokeSubtle
     val error: Color get() = rose
     val success: Color get() = green
 }
+
+val OrbAqua = Color(ReelArgb.OrbAqua)
+val OrbBlue = Color(ReelArgb.OrbBlue)
+val OrbViolet = Color(ReelArgb.OrbViolet)
 
 val ReelDarkColors = ReelColors(
     base = Color(ReelArgb.DarkBase),
@@ -107,9 +146,10 @@ val ReelDarkColors = ReelColors(
     textPrimary = Color(ReelArgb.DarkTextPrimary),
     textSecondary = Color(ReelArgb.DarkTextSecondary),
     textTertiary = Color(ReelArgb.DarkTextTertiary),
-    gold = Color(ReelArgb.DarkGold),
-    goldDim = Color(ReelArgb.DarkGoldDim),
-    teal = Color(ReelArgb.DarkTeal),
+    lumen = Color(ReelArgb.DarkLumen),
+    lumenDim = Color(ReelArgb.DarkLumenDim),
+    pulse = Color(ReelArgb.DarkPulse),
+    ember = Color(ReelArgb.DarkEmber),
     rose = Color(ReelArgb.DarkRose),
     green = Color(ReelArgb.DarkGreen),
     scrim = Color(ReelArgb.DarkScrim),
@@ -124,6 +164,9 @@ val ReelDarkColors = ReelColors(
     auraTeal = Color(ReelArgb.AuraTeal),
     accentGradientStart = Color(ReelArgb.DarkAccentGradientStart),
     accentGradientEnd = Color(ReelArgb.DarkAccentGradientEnd),
+    actionFill = Color(ReelArgb.ActionFillDark),
+    onActionFill = Color(ReelArgb.DarkOnAccent),
+    navIndicator = Color(0x14FFFFFF),
     isDark = true,
 )
 
@@ -135,9 +178,10 @@ val ReelLightColors = ReelColors(
     textPrimary = Color(ReelArgb.LightTextPrimary),
     textSecondary = Color(ReelArgb.LightTextSecondary),
     textTertiary = Color(ReelArgb.LightTextTertiary),
-    gold = Color(ReelArgb.LightGold),
-    goldDim = Color(ReelArgb.LightGoldDim),
-    teal = Color(ReelArgb.LightTeal),
+    lumen = Color(ReelArgb.LightLumen),
+    lumenDim = Color(ReelArgb.LightLumenDim),
+    pulse = Color(ReelArgb.LightPulse),
+    ember = Color(ReelArgb.LightEmber),
     rose = Color(ReelArgb.LightRose),
     green = Color(ReelArgb.LightGreen),
     scrim = Color(ReelArgb.LightScrim),
@@ -152,5 +196,8 @@ val ReelLightColors = ReelColors(
     auraTeal = Color(ReelArgb.AuraTeal),
     accentGradientStart = Color(ReelArgb.LightAccentGradientStart),
     accentGradientEnd = Color(ReelArgb.LightAccentGradientEnd),
+    actionFill = Color(ReelArgb.ActionFillLight),
+    onActionFill = Color(0xFFFFFFFF),
+    navIndicator = Color(0x1414213A),
     isDark = false,
 )

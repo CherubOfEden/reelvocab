@@ -12,7 +12,6 @@ sealed class HomeCard {
     object RestoreCard : HomeCard()
     data class StreakAtRisk(val streak: Int) : HomeCard()
     data class DueWords(val dueCount: Int, val next24Hours: Int) : HomeCard()
-    data class DailyGoal(val reviewedToday: Int, val goal: Int) : HomeCard()
     data class AllCaughtUp(val nextDueAtMs: Long?, val newToday: Int) : HomeCard()
     object WordOfTheDay : HomeCard()
     object CinemaCard : HomeCard()

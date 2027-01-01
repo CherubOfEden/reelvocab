@@ -102,11 +102,7 @@ fun DictionaryDetailSheet(
                 ) {
                     Text(
                         text = entry.headword,
-                        style = if (entry.headword.contains(' ')) {
-                            ReelTheme.type.titleL
-                        } else {
-                            ReelTheme.type.displayM
-                        },
+                        style = ReelTheme.type.displayM,
                         color = colors.textPrimary,
                         modifier = Modifier.weight(1f),
                     )

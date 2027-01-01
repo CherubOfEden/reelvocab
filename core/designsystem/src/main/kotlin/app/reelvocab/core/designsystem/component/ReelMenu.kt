@@ -62,7 +62,7 @@ fun ReelMenu(
                 modifier = modifier
                     .widthIn(min = 180.dp, max = 280.dp)
                     .heightIn(max = 320.dp)
-                    .reelSurface(level = 2, shape = shape, fill = colors.surfaceHigh)
+                    .reelSurface(level = 3, shape = shape, fill = colors.elevated)
                     .verticalScroll(rememberScrollState()),
                 content = content,
             )
