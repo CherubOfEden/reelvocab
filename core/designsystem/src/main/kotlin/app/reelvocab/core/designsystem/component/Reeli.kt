@@ -28,6 +28,7 @@ fun Reeli(mood: ReeliMood, animate: Boolean, modifier: Modifier = Modifier) {
                 clapper(mood, t)
                 face(mood, t)
             }
+            if (mood == ReeliMood.Sleep) zzz(t)
         }
     }
 }
@@ -97,5 +98,18 @@ private fun DrawScope.face(mood: ReeliMood, t: Float) {
         drawCircle(ReeliEye, 3f, Offset(50f, 77f))
     } else {
         drawArc(ReeliEye, 25f, 130f, false, Offset(42f, 68f), Size(16f, 12f), style = line)
+    }
+}
+
+private fun DrawScope.zzz(t: Float) {
+    for (i in 0..2) {
+        val p = (t * 0.4f + i / 3f) % 1f
+        val s = 5f + 6f * p
+        val x = 66f + 22f * p
+        val y = 22f - 20f * p
+        val color = ReeliAccent.copy(alpha = sin(p * PI.toFloat()))
+        drawLine(color, Offset(x, y), Offset(x + s, y), 2.2f, StrokeCap.Round)
+        drawLine(color, Offset(x + s, y), Offset(x, y + s), 2.2f, StrokeCap.Round)
+        drawLine(color, Offset(x, y + s), Offset(x + s, y + s), 2.2f, StrokeCap.Round)
     }
 }
