@@ -105,7 +105,7 @@ fun NoteEditorScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .navigationBarsPadding(),
+                .imePadding(),
         ) {
             // Top Bar
             Row(
