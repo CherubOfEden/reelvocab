@@ -13,9 +13,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
@@ -25,7 +29,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.reelvocab.core.designsystem.component.LiveOrb
+import app.reelvocab.core.designsystem.component.Reeli
+import app.reelvocab.core.designsystem.component.ReeliMood
 import app.reelvocab.core.designsystem.component.rememberCountUpValue
 import app.reelvocab.core.designsystem.guide.GuideTargetId
 import app.reelvocab.core.designsystem.guide.GuideTargetShape
@@ -34,6 +39,7 @@ import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.designsystem.theme.glassBar
 import app.reelvocab.feature.today.R
+import kotlinx.coroutines.delay
 
 @Composable
 fun HomeHeader(
@@ -50,6 +56,21 @@ fun HomeHeader(
 ) {
     val colors = ReelTheme.colors
     val reduceMotion = ReelTheme.motion.standardMs == 0
+    var justTurnedOn by remember { mutableStateOf(false) }
+    LaunchedEffect(pipActive) {
+        if (pipActive) {
+            justTurnedOn = true
+            delay(1200)
+            justTurnedOn = false
+        } else {
+            justTurnedOn = false
+        }
+    }
+    val mood = when {
+        !pipActive -> ReeliMood.Sleep
+        justTurnedOn -> ReeliMood.Happy
+        else -> ReeliMood.Idle
+    }
     val bubbleDescription = stringResource(
         if (pipActive) R.string.today_pip_on else R.string.today_pip_off,
     )
@@ -149,10 +170,10 @@ fun HomeHeader(
                         .guideTarget(GuideTargetId.BUBBLE, GuideTargetShape.Circle)
                         .semantics { contentDescription = bubbleDescription },
                 ) {
-                    LiveOrb(
-                        on = pipActive,
+                    Reeli(
+                        mood = mood,
                         animate = !reduceMotion,
-                        modifier = Modifier.size(40.dp),
+                        modifier = Modifier.size(44.dp),
                     )
                 }
             }
