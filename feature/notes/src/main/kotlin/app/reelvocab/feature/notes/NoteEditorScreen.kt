@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -21,6 +22,7 @@ import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.domain.model.Note
 import app.reelvocab.feature.notes.editor.*
+import app.reelvocab.feature.notes.R
 import kotlinx.coroutines.delay
 
 @Composable
@@ -223,22 +225,9 @@ fun NoteEditorScreen(
                 )
             }
 
-            // Toolbar
-            LazyRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(colors.elevated)
-                    .height(48.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                contentPadding = PaddingValues(horizontal = spacing.s),
-            ) {
-import androidx.compose.ui.res.painterResource
-import app.reelvocab.feature.notes.R as NotesR
-
-// Inside NoteEditorScreen ...
-                val actions = listOf(
-                    Pair(painterResource(NotesR.drawable.ic_editor_undo), { updateState(editorController.undo() ?: editorController.state) }),
-                    Pair(painterResource(NotesR.drawable.ic_editor_redo), { updateState(editorController.redo() ?: editorController.state) }),
+            val actions = listOf(
+                    Pair(painterResource(R.drawable.ic_editor_undo), { updateState(editorController.undo() ?: editorController.state) }),
+                    Pair(painterResource(R.drawable.ic_editor_redo), { updateState(editorController.redo() ?: editorController.state) }),
                     Pair(ReelIcons.Bold, { updateState(editorController.apply { EditCommands.toggleInline(it, EditCommands.BOLD) }) }),
                     Pair(ReelIcons.Italic, { updateState(editorController.apply { EditCommands.toggleInline(it, EditCommands.ITALIC) }) }),
                     Pair(ReelIcons.Heading1, { updateState(editorController.apply { EditCommands.setHeading(it, 1) }) }),
@@ -251,13 +240,12 @@ import app.reelvocab.feature.notes.R as NotesR
                         modifier = Modifier.size(40.dp, 44.dp),
                     ) {
                         if (icon is androidx.compose.ui.graphics.vector.ImageVector) {
-                             Icon(imageVector = icon, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                            Icon(imageVector = icon, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
                         } else {
-                             Icon(painter = icon as androidx.compose.ui.graphics.painter.Painter, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                            Icon(painter = icon, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
                         }
                     }
                 }
-            }
         }
 
         if (showDeleteConfirm) {
