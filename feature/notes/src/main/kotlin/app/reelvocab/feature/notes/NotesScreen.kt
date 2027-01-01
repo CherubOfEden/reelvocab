@@ -1,5 +1,6 @@
 package app.reelvocab.feature.notes
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -152,13 +153,13 @@ fun NotesScreen(
                         )
                     }
                     else -> items(sortedNotes, key = { it.id }) { note ->
+                        val msg = stringResource(R.string.notes_deleted)
+                        val action = stringResource(R.string.notes_undo)
                         val dismissState = rememberSwipeToDismissBoxState(
                             confirmValueChange = {
                                 if (it == SwipeToDismissBoxValue.EndToStart || it == SwipeToDismissBoxValue.StartToEnd) {
                                     viewModel.delete(note)
                                     scope.launch {
-                                        val msg = stringResource(R.string.notes_deleted)
-                                        val action = stringResource(R.string.notes_undo)
                                         val result = snackbarHostState.showSnackbar(
                                             message = msg,
                                             actionLabel = action,
