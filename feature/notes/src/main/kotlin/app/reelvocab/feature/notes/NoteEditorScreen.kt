@@ -225,24 +225,33 @@ fun NoteEditorScreen(
                 )
             }
 
-            val actions = listOf(
+            val actions = listOf<Pair<androidx.compose.ui.graphics.painter.Painter, () -> Unit>>(
                     Pair(painterResource(R.drawable.ic_editor_undo), { updateState(editorController.undo() ?: editorController.state) }),
                     Pair(painterResource(R.drawable.ic_editor_redo), { updateState(editorController.redo() ?: editorController.state) }),
-                    Pair(ReelIcons.Bold, { updateState(editorController.apply { EditCommands.toggleInline(it, EditCommands.BOLD) }) }),
-                    Pair(ReelIcons.Italic, { updateState(editorController.apply { EditCommands.toggleInline(it, EditCommands.ITALIC) }) }),
-                    Pair(ReelIcons.Heading1, { updateState(editorController.apply { EditCommands.setHeading(it, 1) }) }),
-                    Pair(ReelIcons.List, { updateState(editorController.apply { EditCommands.toggleBullet(it) }) }),
-                    Pair(ReelIcons.CheckSquare, { updateState(editorController.apply { EditCommands.toggleChecklist(it) }) }),
                 )
-                items(actions) { (icon, action) ->
-                    IconButton(
-                        onClick = action,
-                        modifier = Modifier.size(40.dp, 44.dp),
-                    ) {
-                        if (icon is androidx.compose.ui.graphics.vector.ImageVector) {
-                            Icon(imageVector = icon, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
-                        } else {
+                val vectorActions = listOf(
+                    ReelIcons.Bold to { updateState(editorController.apply { EditCommands.toggleInline(it, EditCommands.BOLD) }) },
+                    ReelIcons.Italic to { updateState(editorController.apply { EditCommands.toggleInline(it, EditCommands.ITALIC) }) },
+                    ReelIcons.Heading1 to { updateState(editorController.apply { EditCommands.setHeading(it, 1) }) },
+                    ReelIcons.List to { updateState(editorController.apply { EditCommands.toggleBullet(it) }) },
+                    ReelIcons.CheckSquare to { updateState(editorController.apply { EditCommands.toggleChecklist(it) }) },
+                )
+
+                LazyRow {
+                    items(actions) { (icon, action) ->
+                        IconButton(
+                            onClick = action,
+                            modifier = Modifier.size(40.dp, 44.dp),
+                        ) {
                             Icon(painter = icon, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                        }
+                    }
+                    for ((icon, action) in vectorActions) {
+                        IconButton(
+                            onClick = action,
+                            modifier = Modifier.size(40.dp, 44.dp),
+                        ) {
+                            Icon(imageVector = icon, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
                         }
                     }
                 }
