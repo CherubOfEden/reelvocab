@@ -117,8 +117,6 @@ class CaptureSessionService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var windowManager: WindowManager
     private var pill: View? = null
-    private var reeliBubble: ReeliBubbleView? = null
-    private var pendingReeliHappy = false
     private var projection: MediaProjection? = null
     private var ghosting = false
     @Volatile private var recordingActive = false
@@ -237,7 +235,7 @@ class CaptureSessionService : Service() {
         val opacity = if (enabled) settings.recordingOpacity else 1.0f
         view.alpha = opacity
         
-        val iconView = view.findViewById<View>(R.id.bubble_icon)
+        val iconView = view.findViewById<android.widget.ImageView>(R.id.bubble_icon)
         val textView = view.findViewById<android.widget.TextView>(R.id.bubble_text)
         val imageView = view.findViewById<android.widget.ImageView>(R.id.bubble_image)
         val density = resources.displayMetrics.density
@@ -576,16 +574,18 @@ class CaptureSessionService : Service() {
         }
         pillFrame.alpha = if (ghosting) CapturePreferences.ghostOpacity(this) else 1.0f
         val iconSize = (PILL_ICON_DP * density).roundToInt()
-        val reeliView = ReeliBubbleView(this).apply {
-            id = R.id.bubble_icon
-            layoutParams = FrameLayout.LayoutParams(
-                iconSize,
-                iconSize,
-                Gravity.CENTER,
-            )
-        }
-        reeliBubble = reeliView
-        pillFrame.addView(reeliView)
+        pillFrame.addView(
+            ImageView(this).apply {
+                id = R.id.bubble_icon
+                setImageResource(R.drawable.ic_reeli_bubble)
+                setColorFilter(ReelDarkColors.accent.toArgb(), android.graphics.PorterDuff.Mode.SRC_IN)
+                layoutParams = FrameLayout.LayoutParams(
+                    iconSize,
+                    iconSize,
+                    Gravity.CENTER,
+                )
+            },
+        )
         pillFrame.addView(
             TextView(this).apply {
                 id = R.id.bubble_text
@@ -1555,7 +1555,6 @@ class CaptureSessionService : Service() {
                 Log.e("CAPTURE_DEBUG", "Launching UI activity")
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                     captureRetries = 0
-                    pendingReeliHappy = true
                     val mode = pendingWordMode
                         ?: CapturePreferences.wordCaptureMode(this@CaptureSessionService).takeUnless { it == WordCaptureMode.Ask }
                         ?: WordCaptureMode.GuidedLines
@@ -1607,10 +1606,6 @@ class CaptureSessionService : Service() {
         val newPillVisibility = View.VISIBLE
         Log.e("BUBBLE_DEBUG", "bubble visibility -> $newPillVisibility", Throwable())
         pill?.visibility = View.VISIBLE
-        if (pendingReeliHappy && !ghosting && pill?.visibility == View.VISIBLE) {
-            pendingReeliHappy = false
-            reeliBubble?.showHappy()
-        }
         val newMenuVisibility = View.VISIBLE
         modeMenu?.visibility = View.VISIBLE
         // The capture flow has ended; resume the sleep countdown unless a
@@ -1664,8 +1659,6 @@ class CaptureSessionService : Service() {
         val current = pill ?: return
         Log.e("BUBBLE_DEBUG", "REMOVING bubble view", Throwable())
         pill = null
-        reeliBubble?.disposeComposition()
-        reeliBubble = null
         runCatching { windowManager.removeView(current) }
     }
 
