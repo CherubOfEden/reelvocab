@@ -34,8 +34,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.setViewTreeLifecycleOwner
-import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.reelvocab.core.designsystem.theme.ReelThemeRuntime
 import app.reelvocab.core.domain.model.MediaVaultRepository
 import app.reelvocab.core.domain.model.VaultItem
@@ -121,7 +119,9 @@ class CaptureSessionService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var windowManager: WindowManager
     private var pill: View? = null
-    private var pillOwner: OverlayOwner? = null
+    private var pillFrameOwner: OverlayOwner? = null
+    private var modeMenu: View? = null
+    private var pauseBar: View? = null
     private var reeliBubble: ReeliBubbleView? = null
     private var projection: MediaProjection? = null
     private var ghosting = false
@@ -584,8 +584,8 @@ class CaptureSessionService : Service() {
         }
         pillFrameOwner = OverlayOwner()
         pillFrameOwner?.let { owner ->
-            setViewTreeLifecycleOwner(pillFrame, owner)
-            setViewTreeSavedStateRegistryOwner(pillFrame, owner)
+            pillFrame.setViewTreeLifecycleOwner(owner)
+            pillFrame.setViewTreeSavedStateRegistryOwner(owner)
             owner.start()
         }
         pillFrame.alpha = if (ghosting) CapturePreferences.ghostOpacity(this) else 1.0f
