@@ -125,8 +125,13 @@ fun labReelColors(lab: LabColors, dark: Boolean): ReelColors {
     )
 }
 
-fun comboReelColors(combo: Combo, dark: Boolean, follow: Boolean = false): ReelColors {
+fun comboReelColors(combo: Combo, dark: Boolean, follow: Boolean = true): ReelColors {
     val lab = labColors(combo.colors.map { Color(it) }, dark)
     val reel = labReelColors(lab, dark)
-    return if (follow) reel else reel.copy(reeliAccent = Color(0xFF157F91), reeliBody = Color(0xFF2C3A44), reeliInk = Color(0xFF0F1A1D), reeliEye = Color(0xFFF2F7F9))
+    return if (follow) reel else reel.copy(
+        reeliAccent = Color(0xFF157F91),
+        reeliBody = Color(0xFF2C3A44),
+        reeliInk = Color(0xFF0F1A1D),
+        reeliEye = Color(0xFFF2F7F9),
+    )
 }
