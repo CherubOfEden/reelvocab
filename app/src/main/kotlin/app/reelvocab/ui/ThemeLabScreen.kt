@@ -47,13 +47,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.reelvocab.R
-import app.reelvocab.core.data.theme.CustomTheme
+import app.reelvocab.core.data.theme.ThemeLabState
+import app.reelvocab.core.data.theme.ThemeLabStore
+import app.reelvocab.core.domain.model.CustomTheme
 import app.reelvocab.core.designsystem.theme.Advanced
 import app.reelvocab.core.designsystem.theme.AdvancedThemes
 import app.reelvocab.core.designsystem.theme.RoleLabels
 import app.reelvocab.core.designsystem.theme.ReeliLabels
 import app.reelvocab.core.designsystem.theme.advancedToReelColors
-import app.reelvocab.core.data.theme.ThemeLabStore
 import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.component.ReelButtonStyle
 import app.reelvocab.core.designsystem.component.ReelSwitch
