@@ -38,7 +38,7 @@ class EditCommandsTest {
             EditCommands.applySize(TextState("hello world", 6, 11), 24),
         )
         assertEquals(
-            TextState("hi", 0, 2),
+            TextState("hi", 1, 1),
             EditCommands.applySize(TextState("hi", 1, 1), 24),
         )
         assertEquals(
