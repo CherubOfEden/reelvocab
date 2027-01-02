@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -18,8 +19,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.reelvocab.core.designsystem.component.reelPress
@@ -70,6 +74,9 @@ fun NoteEditorScreen(
 
     var menuExpanded by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var headingMenuExpanded by remember { mutableStateOf(false) }
+    var showSizeDialog by remember { mutableStateOf(false) }
+    var sizeInput by remember { mutableStateOf("24") }
 
     val imeInsets = WindowInsets.ime
     val density = LocalDensity.current
@@ -180,7 +187,7 @@ fun NoteEditorScreen(
                                 val sendIntent = android.content.Intent().apply {
                                     action = android.content.Intent.ACTION_SEND
                                     putExtra(android.content.Intent.EXTRA_SUBJECT, title)
-                                    putExtra(android.content.Intent.EXTRA_TEXT, textFieldValue.text)
+                                    putExtra(android.content.Intent.EXTRA_TEXT, stripSizeTags(textFieldValue.text))
                                     type = "text/plain"
                                 }
                                 val shareIntent = android.content.Intent.createChooser(sendIntent, null)
@@ -229,7 +236,10 @@ fun NoteEditorScreen(
                         .fillMaxWidth()
                         .weight(1f)
                         .bringIntoViewRequester(bringIntoViewRequester),
-                    textStyle = ReelTheme.type.bodyM.copy(color = colors.textPrimary),
+                    textStyle = ReelTheme.type.bodyM.copy(
+                        color = colors.textPrimary,
+                        lineHeight = TextUnit.Unspecified,
+                    ),
                     cursorBrush = SolidColor(colors.accent),
                     visualTransformation = transformation,
                     onTextLayout = { layoutResult = it },
@@ -293,11 +303,45 @@ fun NoteEditorScreen(
                         }
                     }
                     item {
+                        Box {
+                            IconButton(
+                                onClick = { headingMenuExpanded = true },
+                                modifier = Modifier.size(40.dp, 44.dp),
+                            ) {
+                                Icon(imageVector = ReelIcons.Heading1, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                            }
+                            DropdownMenu(
+                                expanded = headingMenuExpanded,
+                                onDismissRequest = { headingMenuExpanded = false },
+                                containerColor = colors.elevated,
+                            ) {
+                                val headings = listOf(
+                                    R.string.notes_heading_normal to 0,
+                                    R.string.notes_heading_1 to 1,
+                                    R.string.notes_heading_2 to 2,
+                                    R.string.notes_heading_3 to 3,
+                                    R.string.notes_heading_4 to 4,
+                                    R.string.notes_heading_5 to 5,
+                                    R.string.notes_heading_6 to 6,
+                                )
+                                headings.forEach { (labelRes, level) ->
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(labelRes), color = colors.textPrimary) },
+                                        onClick = {
+                                            headingMenuExpanded = false
+                                            updateState(editorController.apply { EditCommands.setHeading(it, level) })
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    item {
                         IconButton(
-                            onClick = { updateState(editorController.apply { EditCommands.setHeading(it, 1) }) },
+                            onClick = { showSizeDialog = true },
                             modifier = Modifier.size(40.dp, 44.dp),
                         ) {
-                            Icon(imageVector = ReelIcons.Heading1, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                            Text("Aa", color = colors.textPrimary, fontSize = 18.sp)
                         }
                     }
                     item {
@@ -338,6 +382,45 @@ fun NoteEditorScreen(
                     },
                     dismissButton = {
                         TextButton(onClick = { showDeleteConfirm = false }) {
+                            Text(stringResource(R.string.notes_cancel), color = colors.textSecondary)
+                        }
+                    },
+                    containerColor = colors.elevated,
+                )
+            }
+
+            if (showSizeDialog) {
+                val parsedSize = sizeInput.toIntOrNull()
+                val sizeValid = parsedSize != null && parsedSize in 10..48
+                AlertDialog(
+                    onDismissRequest = { showSizeDialog = false },
+                    title = { Text(stringResource(R.string.notes_size_title), color = colors.textPrimary) },
+                    text = {
+                        OutlinedTextField(
+                            value = sizeInput,
+                            onValueChange = { input ->
+                                sizeInput = input.filter { it.isDigit() }.take(2)
+                            },
+                            singleLine = true,
+                            label = { Text(stringResource(R.string.notes_size_hint)) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            enabled = sizeValid,
+                            onClick = {
+                                showSizeDialog = false
+                                if (parsedSize != null) {
+                                    updateState(editorController.apply { EditCommands.applySize(it, parsedSize) })
+                                }
+                            },
+                        ) {
+                            Text(stringResource(R.string.notes_apply), color = colors.accent)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showSizeDialog = false }) {
                             Text(stringResource(R.string.notes_cancel), color = colors.textSecondary)
                         }
                     },

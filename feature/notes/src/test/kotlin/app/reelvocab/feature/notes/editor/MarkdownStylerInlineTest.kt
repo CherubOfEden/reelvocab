@@ -30,6 +30,35 @@ class MarkdownStylerInlineTest {
         assertTrue(headerBold.any { it.kind == MdKind.BOLD })
     }
 
+    @Test
+    fun testSizeTags() {
+        assertSetEquals(
+            setOf(
+                MdSpan(0, 19, MdKind.SIZE, 24f),
+                MdSpan(0, 10, MdKind.MARKER),
+                MdSpan(12, 19, MdKind.MARKER),
+            ),
+            MarkdownStyler.style("{size:24}hi{/size}"),
+        )
+        assertSetEquals(
+            setOf(
+                MdSpan(0, 20, MdKind.SIZE, 10f),
+                MdSpan(0, 10, MdKind.MARKER),
+                MdSpan(13, 20, MdKind.MARKER),
+            ),
+            MarkdownStyler.style("{size:10}abc{/size}"),
+        )
+        assertSetEquals(
+            setOf(
+                MdSpan(0, 20, MdKind.SIZE, 48f),
+                MdSpan(0, 10, MdKind.MARKER),
+                MdSpan(13, 20, MdKind.MARKER),
+            ),
+            MarkdownStyler.style("{size:99}abc{/size}"),
+        )
+        assertTrue(MarkdownStyler.style("{size:24}open").none { it.kind == MdKind.SIZE })
+    }
+
     private fun assertSetEquals(expected: Set<MdSpan>, actual: List<MdSpan>) {
         assertEquals(expected, actual.toSet())
     }

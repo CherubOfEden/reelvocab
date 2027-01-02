@@ -25,6 +25,53 @@ class EditCommandsTest {
         assertEquals("# item", EditCommands.setHeading(TextState("- item", 0, 0), 1).text)
         assertEquals("x", EditCommands.setHeading(TextState("## x", 0, 0), 0).text)
         assertEquals("## a\n## b", EditCommands.setHeading(TextState("a\nb", 0, 3), 2).text)
+        assertEquals("###### deep", EditCommands.setHeading(TextState("deep", 0, 0), 6).text)
+        assertEquals("#### four", EditCommands.setHeading(TextState("###### four", 0, 0), 4).text)
+        assertEquals("### mid", EditCommands.setHeading(TextState("## mid", 0, 0), 3).text)
+        assertEquals("deep", EditCommands.setHeading(TextState("###### deep", 0, 0), 6).text)
+    }
+
+    @Test
+    fun testApplySizeWrapsSelection() {
+        assertEquals(
+            TextState("hello {size:24}world{/size}", 16, 21),
+            EditCommands.applySize(TextState("hello world", 6, 11), 24),
+        )
+        assertEquals(
+            TextState("hi", 0, 2),
+            EditCommands.applySize(TextState("hi", 1, 1), 24),
+        )
+        assertEquals(
+            TextState("{size:48}hi{/size}", 10, 12),
+            EditCommands.applySize(TextState("hi", 0, 2), 99),
+        )
+    }
+
+    @Test
+    fun testApplySizeReplacesExistingTag() {
+        assertEquals(
+            TextState("hello {size:30}world{/size}", 16, 21),
+            EditCommands.applySize(TextState("hello {size:20}world{/size}", 16, 21), 30),
+        )
+        assertEquals(
+            TextState("{size:12}hi{/size}", 0, 19),
+            EditCommands.applySize(TextState("{size:20}hi{/size}", 0, 19), 12),
+        )
+    }
+
+    @Test
+    fun testStripSizeTags() {
+        assertEquals("Hello world", stripSizeTags("{size:24}Hello{/size} {size:12}world{/size}"))
+        assertEquals("plain", stripSizeTags("plain"))
+    }
+
+    @Test
+    fun testApplySizeUndo() {
+        val controller = EditorController(TextState("hi", 0, 2))
+        val changed = controller.apply { EditCommands.applySize(it, 24) }
+        assertEquals("{size:24}hi{/size}", changed.text)
+        val undone = controller.undo()
+        assertEquals("hi", undone?.text)
     }
 
     @Test

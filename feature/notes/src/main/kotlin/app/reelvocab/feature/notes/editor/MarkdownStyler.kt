@@ -1,11 +1,11 @@
 package app.reelvocab.feature.notes.editor
 
 enum class MdKind {
-    H1, H2, H3, BOLD, ITALIC, STRIKE, HIGHLIGHT, CODE, QUOTE, BULLET, NUMBERED,
+    H1, H2, H3, H4, H5, H6, BOLD, ITALIC, STRIKE, HIGHLIGHT, CODE, SIZE, QUOTE, BULLET, NUMBERED,
     CHECK_OPEN, CHECK_DONE, DIVIDER, LINK, MARKER,
 }
 
-data class MdSpan(val start: Int, val end: Int, val kind: MdKind)
+data class MdSpan(val start: Int, val end: Int, val kind: MdKind, val sizeSp: Float? = null)
 
 object MarkdownStyler {
     const val BLOCK_ONLY_LIMIT = 60_000
@@ -41,6 +41,9 @@ object MarkdownStyler {
         var kindVar: MdKind? = null
         var prefix = 0
         when {
+            indent == 0 && rest.startsWith("###### ") -> { kindVar = MdKind.H6; prefix = 7 }
+            indent == 0 && rest.startsWith("##### ") -> { kindVar = MdKind.H5; prefix = 6 }
+            indent == 0 && rest.startsWith("#### ") -> { kindVar = MdKind.H4; prefix = 5 }
             indent == 0 && rest.startsWith("### ") -> { kindVar = MdKind.H3; prefix = 4 }
             indent == 0 && rest.startsWith("## ") -> { kindVar = MdKind.H2; prefix = 3 }
             indent == 0 && rest.startsWith("# ") -> { kindVar = MdKind.H1; prefix = 2 }
@@ -71,6 +74,7 @@ internal object Inline {
     private class Rule(val re: Regex, val kind: MdKind, val markLen: Int)
     private val codeRe = Regex("`([^`\\n]+)`")
     private val linkRe = Regex("\\[([^\\]\\n]+)]\\(([^)\\s]+)\\)")
+    private val sizeRe = Regex("\\{size:(\\d{1,2})\\}(.+?)\\{/size\\}")
     private val rules = listOf(
         Rule(Regex("\\*\\*(?!\\s)(.+?)(?<!\\s)\\*\\*"), MdKind.BOLD, 2),
         Rule(Regex("~~(?!\\s)(.+?)(?<!\\s)~~"), MdKind.STRIKE, 2),
@@ -97,6 +101,18 @@ internal object Inline {
             out += MdSpan(base + s, base + e, MdKind.LINK)
             out += MdSpan(base + s, base + s + 1, MdKind.MARKER)
             out += MdSpan(base + textEnd, base + e, MdKind.MARKER)
+        }
+        for (m in sizeRe.findAll(line, from)) {
+            val s = m.range.first
+            val e = m.range.last + 1
+            if (masked[s] || masked[e - 1]) continue
+            val size = m.groupValues[1].toIntOrNull()?.coerceIn(10, 48) ?: continue
+            val contentStart = m.groups[2]!!.range.first
+            out += MdSpan(base + s, base + e, MdKind.SIZE, sizeSp = size.toFloat())
+            out += MdSpan(base + s, base + contentStart, MdKind.MARKER)
+            out += MdSpan(base + e - 7, base + e, MdKind.MARKER)
+            for (i in s until contentStart) masked[i] = true
+            for (i in e - 7 until e) masked[i] = true
         }
         for (rule in rules) {
             for (m in rule.re.findAll(line, from)) {

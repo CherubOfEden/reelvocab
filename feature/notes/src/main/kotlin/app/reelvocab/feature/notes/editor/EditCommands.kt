@@ -45,14 +45,14 @@ object EditCommands {
     }
 
     fun setHeading(s: TextState, level: Int): TextState {
-        val kinds = listOf(MdKind.H1, MdKind.H2, MdKind.H3)
-        val target = if (level in 1..3) kinds[level - 1] else null
+        val kinds = listOf(MdKind.H1, MdKind.H2, MdKind.H3, MdKind.H4, MdKind.H5, MdKind.H6)
+        val target = if (level in 1..6) kinds[level - 1] else null
         val lines = linesOf(s)
         val nonBlank = lines.filter { it.isNotBlank() }
         val allTarget = target != null && nonBlank.isNotEmpty() && nonBlank.all { linePrefix(it).kind == target }
         return transformLines(s) { line, _ ->
             val p = linePrefix(line)
-            val isHeading = p.kind == MdKind.H1 || p.kind == MdKind.H2 || p.kind == MdKind.H3
+            val isHeading = p.kind in kinds
             when {
                 line.isBlank() && lines.size > 1 -> line
                 allTarget -> line.substring(p.markerLen)
@@ -63,6 +63,35 @@ object EditCommands {
                 }
             }
         }
+    }
+
+    fun applySize(s: TextState, size: Int): TextState {
+        val clamped = size.coerceIn(10, 48)
+        val t = s.text
+        var lo = s.lo
+        var hi = s.hi
+        while (lo < hi && t[lo] == ' ') lo++
+        while (hi > lo && t[hi - 1] == ' ') hi--
+        if (lo == hi) return s
+        val selected = t.substring(lo, hi)
+        val before = t.substring(0, lo)
+        val after = t.substring(hi)
+        val openTag = "{size:$clamped}"
+        val closeTag = "{/size}"
+        val wrapped = Regex("^\\{size:\\d{1,2}\\}(.*)\\{/size\\}$", RegexOption.DOT_MATCHES_ALL).matchEntire(selected)
+        if (wrapped != null) {
+            val replacement = openTag + wrapped.groupValues[1] + closeTag
+            return TextState(before + replacement + after, lo, lo + replacement.length)
+        }
+        val outsideOpen = Regex("\\{size:\\d{1,2}\\}$").find(before)
+        if (outsideOpen != null && after.startsWith(closeTag)) {
+            val start = outsideOpen.range.first
+            val shift = openTag.length - outsideOpen.value.length
+            val newText = t.substring(0, start) + openTag + t.substring(lo)
+            return TextState(newText, lo + shift, hi + shift)
+        }
+        val replacement = openTag + selected + closeTag
+        return TextState(before + replacement + after, lo + openTag.length, lo + openTag.length + selected.length)
     }
 
     private fun toggleBlock(s: TextState, isTarget: (MdKind?) -> Boolean, marker: (Int) -> String): TextState {

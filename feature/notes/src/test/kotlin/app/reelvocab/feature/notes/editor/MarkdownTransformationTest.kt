@@ -65,4 +65,53 @@ class MarkdownTransformationTest {
         }
         org.junit.Assert.assertTrue("Took $ms ms, expected < 1000ms", ms < 1000)
     }
+
+    @Test
+    fun testMixedSizesHiddenTags() {
+        val transformation = MarkdownTransformation(theme)
+        val transformed = transformation.filter(AnnotatedString("A {size:24}big{/size} {size:12}small{/size} Z"))
+        assertEquals("A big small Z", transformed.text.text)
+        val styles = transformed.text.spanStyles
+        val big = styles.find { it.item.fontSize == 24.sp }
+        val small = styles.find { it.item.fontSize == 12.sp }
+        assertEquals(2, big?.start)
+        assertEquals(5, big?.end)
+        assertEquals(6, small?.start)
+        assertEquals(11, small?.end)
+    }
+
+    @Test
+    fun testSizeTagOffsetMapping() {
+        val transformation = MarkdownTransformation(theme)
+        val input = "{size:24}hi{/size}"
+        val filtered = transformation.filter(AnnotatedString(input))
+        assertEquals("hi", filtered.text.text)
+        val mapping = filtered.offsetMapping
+        assertEquals(0, mapping.originalToTransformed(0))
+        assertEquals(0, mapping.originalToTransformed(10))
+        assertEquals(1, mapping.originalToTransformed(11))
+        assertEquals(2, mapping.originalToTransformed(12))
+        assertEquals(2, mapping.originalToTransformed(19))
+        assertEquals(0, mapping.transformedToOriginal(0))
+        assertEquals(11, mapping.transformedToOriginal(1))
+        assertEquals(12, mapping.transformedToOriginal(2))
+    }
+
+    @Test
+    fun testDeletingAroundHiddenSizeTags() {
+        val transformation = MarkdownTransformation(theme)
+        val before = "{size:24}hi{/size}"
+        val mapping = transformation.filter(AnnotatedString(before)).offsetMapping
+        val deleteSecond = before.removeRange(mapping.transformedToOriginal(2) - 1, mapping.transformedToOriginal(2))
+        assertEquals("{size:24}h{/size}", deleteSecond)
+        val afterSecond = transformation.filter(AnnotatedString(deleteSecond))
+        assertEquals("h", afterSecond.text.text)
+        assertEquals(24.sp, afterSecond.text.spanStyles.first { it.item.fontSize != null }.item.fontSize)
+
+        val deleteFirst = before.removeRange(mapping.transformedToOriginal(1) - 1, mapping.transformedToOriginal(1))
+        assertEquals("{size:24}i{/size}", deleteFirst)
+        val afterFirst = transformation.filter(AnnotatedString(deleteFirst))
+        assertEquals("i", afterFirst.text.text)
+        assertEquals(24.sp, afterFirst.text.spanStyles.first { it.item.fontSize != null }.item.fontSize)
+    }
 }

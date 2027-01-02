@@ -13,6 +13,9 @@ fun linePrefix(line: String): LinePrefix {
     val indent = line.length - line.trimStart(' ').length
     val rest = line.substring(indent)
     return when {
+        indent == 0 && rest.startsWith("###### ") -> LinePrefix(indent, MdKind.H6, 7)
+        indent == 0 && rest.startsWith("##### ") -> LinePrefix(indent, MdKind.H5, 6)
+        indent == 0 && rest.startsWith("#### ") -> LinePrefix(indent, MdKind.H4, 5)
         indent == 0 && rest.startsWith("### ") -> LinePrefix(indent, MdKind.H3, 4)
         indent == 0 && rest.startsWith("## ") -> LinePrefix(indent, MdKind.H2, 3)
         indent == 0 && rest.startsWith("# ") -> LinePrefix(indent, MdKind.H1, 2)

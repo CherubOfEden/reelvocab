@@ -19,4 +19,14 @@
     <string name="notes_unpin">Unpin</string>
     <string name="notes_deleted">Note deleted</string>
     <string name="notes_undo">Undo</string>
+    <string name="notes_heading_normal">Normal</string>
+    <string name="notes_heading_1">H1</string>
+    <string name="notes_heading_2">H2</string>
+    <string name="notes_heading_3">H3</string>
+    <string name="notes_heading_4">H4</string>
+    <string name="notes_heading_5">H5</string>
+    <string name="notes_heading_6">H6</string>
+    <string name="notes_size_title">Text size</string>
+    <string name="notes_size_hint">10 to 48</string>
+    <string name="notes_apply">Apply</string>
 </resources>

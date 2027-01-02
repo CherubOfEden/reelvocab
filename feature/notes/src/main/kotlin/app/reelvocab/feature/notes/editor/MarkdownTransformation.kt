@@ -23,9 +23,12 @@ class MarkdownTheme(
     val highlightBackground: Color,
 ) {
     fun styleFor(kind: MdKind): SpanStyle? = when (kind) {
-        MdKind.H1 -> SpanStyle(fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        MdKind.H2 -> SpanStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        MdKind.H3 -> SpanStyle(fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        MdKind.H1 -> SpanStyle(fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+        MdKind.H2 -> SpanStyle(fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+        MdKind.H3 -> SpanStyle(fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+        MdKind.H4 -> SpanStyle(fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+        MdKind.H5 -> SpanStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        MdKind.H6 -> SpanStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         MdKind.BOLD -> SpanStyle(fontWeight = FontWeight.Bold)
         MdKind.ITALIC -> SpanStyle(fontStyle = FontStyle.Italic)
         MdKind.STRIKE -> SpanStyle(textDecoration = TextDecoration.LineThrough)
@@ -35,7 +38,7 @@ class MarkdownTheme(
         MdKind.CHECK_DONE -> SpanStyle(color = secondary, textDecoration = TextDecoration.LineThrough)
         MdKind.LINK -> SpanStyle(color = accent, textDecoration = TextDecoration.Underline)
         MdKind.DIVIDER, MdKind.MARKER -> SpanStyle(color = marker)
-        MdKind.BULLET, MdKind.NUMBERED, MdKind.CHECK_OPEN -> null
+        MdKind.BULLET, MdKind.NUMBERED, MdKind.CHECK_OPEN, MdKind.SIZE -> null
     }
 }
 
@@ -95,7 +98,11 @@ class MarkdownTransformation(private val theme: MarkdownTheme) : VisualTransform
         val display = buildAnnotatedString {
             append(sb.toString())
             for (r in ranges) {
-                val style = theme.styleFor(r.kind) ?: continue
+                val style = if (r.kind == MdKind.SIZE) {
+                    r.sizeSp?.let { SpanStyle(fontSize = it.sp) }
+                } else {
+                    theme.styleFor(r.kind)
+                } ?: continue
                 val a = origToTrans[r.start.coerceIn(0, src.length)]
                 val b = origToTrans[r.end.coerceIn(0, src.length)]
                 if (b > a) addStyle(style, a, b)
