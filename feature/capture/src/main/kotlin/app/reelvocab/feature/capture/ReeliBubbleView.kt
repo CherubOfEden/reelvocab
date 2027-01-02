@@ -9,15 +9,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleRegistry
-import androidx.lifecycle.setViewTreeLifecycleOwner
 import app.reelvocab.core.designsystem.component.Reeli
 import app.reelvocab.core.designsystem.component.ReeliMood
 
-class ReeliBubbleView(context: Context) : FrameLayout(context), LifecycleOwner {
-    private val lifecycleRegistry = LifecycleRegistry(this)
+class ReeliBubbleView(context: Context) : FrameLayout(context) {
     private val handler = Handler(Looper.getMainLooper())
     private var mood by mutableStateOf(ReeliMood.Idle)
     private var animate by mutableStateOf(false)
@@ -28,9 +23,6 @@ class ReeliBubbleView(context: Context) : FrameLayout(context), LifecycleOwner {
     }
 
     init {
-        setViewTreeLifecycleOwner(this)
-        lifecycleRegistry.currentState = Lifecycle.State.RESUMED
-
         val composeView = ComposeView(context)
         composeView.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
         composeView.setContent {
@@ -42,8 +34,6 @@ class ReeliBubbleView(context: Context) : FrameLayout(context), LifecycleOwner {
         }
         addView(composeView)
     }
-
-    override val lifecycle: Lifecycle get() = lifecycleRegistry
 
     fun showIdle() {
         handler.removeCallbacks(resetToIdle)
@@ -74,10 +64,5 @@ class ReeliBubbleView(context: Context) : FrameLayout(context), LifecycleOwner {
         handler.removeCallbacks(resetToIdle)
         mood = ReeliMood.Sleep
         animate = false
-    }
-
-    fun dispose() {
-        handler.removeCallbacks(resetToIdle)
-        lifecycleRegistry.currentState = Lifecycle.State.DESTROYED
     }
 }

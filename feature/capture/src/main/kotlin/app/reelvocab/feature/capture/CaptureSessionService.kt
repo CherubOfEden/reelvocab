@@ -57,6 +57,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
+import app.reelvocab.feature.capture.OverlayOwner
+import app.reelvocab.feature.capture.ReeliBubbleView
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
@@ -117,6 +119,7 @@ class CaptureSessionService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var windowManager: WindowManager
     private var pill: View? = null
+    private var pillOwner: OverlayOwner? = null
     private var reeliBubble: ReeliBubbleView? = null
     private var projection: MediaProjection? = null
     private var ghosting = false
@@ -564,6 +567,7 @@ class CaptureSessionService : Service() {
         val margin = (PILL_MARGIN_DP * density).roundToInt()
 
         val settings = CapturePreferences.bubbleSettings(this)
+        private var pillFrameOwner: OverlayOwner? = null
         val pillFrame = FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
@@ -576,6 +580,12 @@ class CaptureSessionService : Service() {
             }
             elevation = 10f * density
             contentDescription = getString(R.string.capture_pill_description)
+        }
+        pillFrameOwner = OverlayOwner()
+        pillFrameOwner?.let { owner ->
+            androidx.lifecycle.setViewTreeLifecycleOwner(pillFrame, owner)
+            androidx.savedstate.setViewTreeSavedStateRegistryOwner(pillFrame, owner)
+            owner.start()
         }
         pillFrame.alpha = if (ghosting) CapturePreferences.ghostOpacity(this) else 1.0f
         val iconSize = (PILL_ICON_DP * density).roundToInt()
@@ -1663,6 +1673,8 @@ class CaptureSessionService : Service() {
         val current = pill ?: return
         Log.e("BUBBLE_DEBUG", "REMOVING bubble view", Throwable())
         pill = null
+        pillFrameOwner?.stop()
+        pillFrameOwner = null
         runCatching { windowManager.removeView(current) }
     }
 
