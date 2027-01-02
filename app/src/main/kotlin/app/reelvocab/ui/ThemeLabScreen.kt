@@ -445,7 +445,7 @@ private fun SwatchEditor(
         wasEdited = edited
     }
 
-    fun updateColor(argb: Long, updateHex: Boolean) {
+    fun setDraftColor(argb: Long, updateHex: Boolean) {
         draftArgb = argb
         if (updateHex) hexText = formatHexColor(argb)
         onColorChange(argb)
@@ -456,7 +456,7 @@ private fun SwatchEditor(
             (red.coerceIn(0, 255).toLong() shl 16) or
             (green.coerceIn(0, 255).toLong() shl 8) or
             blue.coerceIn(0, 255).toLong()
-        updateColor(argb, updateHex = true)
+        setDraftColor(argb, updateHex = true)
     }
 
     Column(
@@ -482,7 +482,7 @@ private fun SwatchEditor(
                 val digits = filtered.removePrefix("#")
                 if (digits.length == 6) {
                     val rgb = digits.toLongOrNull(16)
-                    if (rgb != null) updateColor(0xFF000000L or rgb, updateHex = false)
+                    if (rgb != null) setDraftColor(0xFF000000L or rgb, updateHex = false)
                 }
             },
             modifier = Modifier.fillMaxWidth(),
