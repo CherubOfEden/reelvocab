@@ -6,8 +6,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import app.reelvocab.core.designsystem.theme.ReelDarkColors
-import app.reelvocab.core.designsystem.theme.ReelLightColors
+import app.reelvocab.core.designsystem.theme.ReelTheme
 
 @Composable
 fun AuroraBackground(
@@ -19,7 +18,7 @@ fun AuroraBackground(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(if (dark) ReelDarkColors.base else ReelLightColors.base),
+            .background(ReelTheme.colors.base),
         content = content,
     )
 }

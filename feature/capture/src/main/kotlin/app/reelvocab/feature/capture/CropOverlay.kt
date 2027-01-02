@@ -51,6 +51,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.component.ReelButtonStyle
 import app.reelvocab.core.designsystem.theme.ReelTheme
+import app.reelvocab.core.designsystem.theme.ReelThemeRuntime
 import kotlin.math.roundToInt
 
 @Composable
@@ -86,6 +87,7 @@ private fun SwipeCropModeOverlay(
     modifier: Modifier,
 ) {
     Log.d("CROP", "style=SWIPE")
+    val colors = ReelTheme.colors
     val context = LocalContext.current
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
@@ -381,13 +383,13 @@ private fun DragCropModeOverlay(
         Text(
             text = stringResource(R.string.capture_crop_hint),
             style = ReelTheme.type.label,
-            color = Color.White,
+            color = colors.overlayLight,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .statusBarsPadding()
                 .padding(top = 18.dp)
                 .background(
-                    color = Color.Black.copy(alpha = 0.52f),
+                    color = colors.overlayDark.copy(alpha = 0.52f),
                     shape = RoundedCornerShape(50),
                 )
                 .padding(horizontal = 14.dp, vertical = 8.dp),
@@ -480,7 +482,7 @@ private fun DrawScope.drawCropMask(rect: Rect, mask: Color) {
 }
 
 private fun DrawScope.drawCropGrid(rect: Rect) {
-    val grid = Color.White.copy(alpha = 0.22f)
+    val grid = ReelThemeRuntime.colors.overlayLight.copy(alpha = 0.22f)
     val line = 1.dp.toPx()
     drawRect(
         color = grid,
@@ -512,7 +514,7 @@ private fun DrawScope.drawCropHandles(
     val cornerRadius = 7.dp.toPx()
     val edgeRadius = 4.5.dp.toPx()
     val activeBoost = 2.dp.toPx()
-    val outline = Color.Black.copy(alpha = 0.55f)
+    val outline = ReelThemeRuntime.colors.overlayDark.copy(alpha = 0.55f)
     val centerX = rect.center.x
     val centerY = rect.center.y
 

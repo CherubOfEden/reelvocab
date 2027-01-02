@@ -20,7 +20,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -29,6 +28,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.reelvocab.core.data.theme.ThemeLabStore
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.domain.model.Enrichment
 import dagger.hilt.android.AndroidEntryPoint
@@ -46,6 +46,7 @@ import app.reelvocab.core.common.DiagLog
 class SmartCaptureActivity : ComponentActivity() {
 
     @Inject lateinit var ocrEngine: OcrEngine
+    @Inject lateinit var themeLabStore: ThemeLabStore
 
     companion object {
         const val EXTRA_IMAGE_PATH = "extra_image_path"
@@ -119,7 +120,9 @@ class SmartCaptureActivity : ComponentActivity() {
             window.attributes.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
 
             setContent {
-                ReelTheme {
+                val comboId by themeLabStore.comboId.collectAsState(initial = null)
+                ReelTheme(comboId = comboId) {
+                    val colors = ReelTheme.colors
                     var ocrResult by remember { mutableStateOf<OcrResult?>(null) }
                     var loading by remember { mutableStateOf(true) }
                     val context = LocalContext.current
@@ -165,15 +168,15 @@ class SmartCaptureActivity : ComponentActivity() {
                             modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center
                         ) {
-                            CircularProgressIndicator(color = ReelTheme.colors.accent)
+                            CircularProgressIndicator(color = colors.accent)
                         }
                     } else if (ocrResult != null) {
                         Box(modifier = Modifier.fillMaxSize()) {
                             // Debug strip
                             Text(
                                 text = msg,
-                                modifier = Modifier.align(Alignment.TopCenter).background(Color.Yellow),
-                                color = Color.Black
+                                modifier = Modifier.align(Alignment.TopCenter).background(colors.overlayWarm),
+                                color = colors.overlayDark
                             )
 
                             // Draw the image as the background

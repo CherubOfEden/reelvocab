@@ -126,6 +126,7 @@ fun PlayerScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = ReelTheme.colors
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     val window = activity?.window
@@ -625,7 +626,7 @@ fun PlayerScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(colors.overlayDark)
             .onSizeChanged { surfaceWidth = it.width.toFloat() },
     ) {
         // Media content (slides in when moving to the next/previous item).
@@ -818,7 +819,7 @@ fun PlayerScreen(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .background(Color.Black.copy(alpha = 0.45f))
+                    .background(colors.overlayDark.copy(alpha = 0.45f))
                     .statusBarsPadding()
                     .padding(horizontal = ReelTheme.spacing.xs, vertical = ReelTheme.spacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
@@ -827,13 +828,13 @@ fun PlayerScreen(
                     Icon(
                         imageVector = ReelIcons.ArrowLeft,
                         contentDescription = stringResource(R.string.media_back),
-                        tint = Color.White,
+                        tint = colors.overlayLight,
                     )
                 }
                 Text(
                     text = currentTitle,
                     style = ReelTheme.type.bodyL,
-                    color = Color.White,
+                    color = colors.overlayLight,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -871,7 +872,7 @@ fun PlayerScreen(
                         Icon(
                             imageVector = ReelIcons.ScanText,
                             contentDescription = stringResource(R.string.media_capture),
-                            tint = Color.White,
+                            tint = colors.overlayLight,
                         )
                     }
                 }
@@ -883,7 +884,7 @@ fun PlayerScreen(
                                 Icon(
                                     imageVector = ReelIcons.EllipsisVertical,
                                     contentDescription = stringResource(R.string.media_menu_more),
-                                    tint = Color.White,
+                                    tint = colors.overlayLight,
                                 )
                             }
                             PlayerMenu(
@@ -960,7 +961,7 @@ fun PlayerScreen(
                         Icon(
                             imageVector = ReelIcons.Lock,
                             contentDescription = stringResource(R.string.media_controls_lock),
-                            tint = Color.White,
+                            tint = colors.overlayLight,
                         )
                     }
                 }
@@ -1021,12 +1022,12 @@ fun PlayerScreen(
                     .align(Alignment.TopEnd)
                     .statusBarsPadding()
                     .padding(ReelTheme.spacing.s)
-                    .background(Color.Black.copy(alpha = 0.45f), CircleShape),
+                    .background(colors.overlayDark.copy(alpha = 0.45f), CircleShape),
             ) {
                 Icon(
                     imageVector = ReelIcons.Unlock,
                     contentDescription = stringResource(R.string.media_unlock),
-                    tint = Color.White,
+                    tint = colors.overlayLight,
                 )
             }
         }
@@ -1041,7 +1042,7 @@ fun PlayerScreen(
                 modifier = Modifier
                     .align(if (isVolume) Alignment.CenterEnd else Alignment.CenterStart)
                     .padding(horizontal = 24.dp)
-                    .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
+                    .background(colors.overlayDark.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
                     .padding(horizontal = ReelTheme.spacing.s, vertical = ReelTheme.spacing.m),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(ReelTheme.spacing.s),
@@ -1049,20 +1050,20 @@ fun PlayerScreen(
                 Icon(
                     imageVector = if (isVolume) ReelIcons.Volume2 else ReelIcons.Sun,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = colors.overlayLight,
                 )
                 Box(
                     modifier = Modifier
                         .width(6.dp)
                         .height(120.dp)
-                        .background(Color.White.copy(alpha = 0.3f), RoundedCornerShape(3.dp)),
+                        .background(colors.overlayLight.copy(alpha = 0.3f), RoundedCornerShape(3.dp)),
                     contentAlignment = Alignment.BottomCenter,
                 ) {
                     Box(
                         modifier = Modifier
                             .width(6.dp)
                             .fillMaxHeight((percent / 100f).coerceIn(0f, 1f))
-                            .background(Color.White, RoundedCornerShape(3.dp)),
+                            .background(colors.overlayLight, RoundedCornerShape(3.dp)),
                     )
                 }
                 Text(
@@ -1073,7 +1074,7 @@ fun PlayerScreen(
                             stringResource(R.string.media_brightness, feedback.percent)
                     },
                     style = ReelTheme.type.bodyM,
-                    color = Color.White,
+                    color = colors.overlayLight,
                 )
             }
         }
@@ -1089,13 +1090,13 @@ fun PlayerScreen(
                     .padding(horizontal = 56.dp)
                     .size(132.dp)
                     .alpha(skipAlpha.value)
-                    .background(Color.White.copy(alpha = 0.14f), CircleShape),
+                    .background(colors.overlayLight.copy(alpha = 0.14f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = "$sign${feedback.totalSeconds} s",
                     style = ReelTheme.type.titleM,
-                    color = Color.White,
+                    color = colors.overlayLight,
                 )
             }
         }
@@ -1169,6 +1170,7 @@ private fun PlayerControls(
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = ReelTheme.colors
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -1197,7 +1199,7 @@ private fun PlayerControls(
                 contentDescription = stringResource(
                     if (isPlaying) R.string.media_controls_pause else R.string.media_controls_play,
                 ),
-                tint = Color.White,
+                tint = colors.overlayLight,
                 modifier = Modifier.size(36.dp),
             )
         }
@@ -1226,6 +1228,7 @@ private fun PlayerTimeline(
     onScrubFinished: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = ReelTheme.colors
     val duration = durationMs.coerceAtLeast(0L)
     val fraction = if (duration > 0L) {
         (positionMs.toFloat() / duration).coerceIn(0f, 1f)
@@ -1286,14 +1289,14 @@ private fun PlayerTimeline(
                         val left = index * gap + (gap - barWidth) / 2f
                         val played = (index + 0.5f) / levels.size <= fraction
                         drawRoundRect(
-                            color = if (played) Color.White else Color.White.copy(alpha = 0.3f),
+                            color = if (played) colors.overlayLight else colors.overlayLight.copy(alpha = 0.3f),
                             topLeft = Offset(left, (size.height - barHeight) / 2f),
                             size = androidx.compose.ui.geometry.Size(barWidth, barHeight),
                             cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius, radius),
                         )
                     }
                     drawLine(
-                        color = Color.White,
+                        color = colors.overlayLight,
                         start = Offset(size.width * fraction, 0f),
                         end = Offset(size.width * fraction, size.height),
                         strokeWidth = 2.dp.toPx(),
@@ -1303,21 +1306,21 @@ private fun PlayerTimeline(
                     val centerY = size.height / 2f
                     val activeWidth = size.width * fraction
                     drawLine(
-                        color = Color.White.copy(alpha = 0.35f),
+                        color = colors.overlayLight.copy(alpha = 0.35f),
                         start = Offset(0f, centerY),
                         end = Offset(size.width, centerY),
                         strokeWidth = size.height,
                         cap = StrokeCap.Round,
                     )
                     drawLine(
-                        color = Color.White,
+                        color = colors.overlayLight,
                         start = Offset(0f, centerY),
                         end = Offset(activeWidth, centerY),
                         strokeWidth = size.height,
                         cap = StrokeCap.Round,
                     )
                     drawCircle(
-                        color = Color.White,
+                        color = colors.overlayLight,
                         radius = 4.dp.toPx(),
                         center = Offset(activeWidth.coerceIn(0f, size.width), centerY),
                     )
@@ -1331,12 +1334,12 @@ private fun PlayerTimeline(
             Text(
                 text = formatTimestamp(positionMs),
                 style = ReelTheme.type.mono,
-                color = Color.White,
+                color = colors.overlayLight,
             )
             Text(
                 text = formatTimestamp(duration),
                 style = ReelTheme.type.mono,
-                color = Color.White,
+                color = colors.overlayLight,
             )
         }
     }
@@ -1461,6 +1464,7 @@ private fun ControlButton(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
+    val colors = ReelTheme.colors
     IconButton(
         onClick = onClick,
         enabled = enabled,
@@ -1469,7 +1473,7 @@ private fun ControlButton(
         Icon(
             imageVector = icon,
             contentDescription = description,
-            tint = if (enabled) Color.White else Color.White.copy(alpha = 0.35f),
+            tint = if (enabled) colors.overlayLight else colors.overlayLight.copy(alpha = 0.35f),
             modifier = Modifier.size(28.dp),
         )
     }

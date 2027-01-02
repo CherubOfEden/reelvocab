@@ -9,9 +9,9 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 
@@ -44,7 +44,7 @@ private fun ReelColors.toMaterialScheme(dark: Boolean) = if (dark) {
         onError = onAccent,
         inverseSurface = textPrimary,
         inverseOnSurface = base,
-        scrim = Color.Black,
+        scrim = this.scrim.copy(alpha = 1f),
     )
 } else {
     lightColorScheme(
@@ -75,8 +75,13 @@ private fun ReelColors.toMaterialScheme(dark: Boolean) = if (dark) {
         onError = onAccent,
         inverseSurface = textPrimary,
         inverseOnSurface = surface,
-        scrim = Color.Black,
+        scrim = this.scrim.copy(alpha = 1f),
     )
+}
+
+object ReelThemeRuntime {
+    @Volatile
+    var colors: ReelColors = ReelDarkColors
 }
 
 val LocalReelColors = staticCompositionLocalOf { ReelDarkColors }
@@ -88,12 +93,20 @@ fun ReelTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     hapticsEnabled: Boolean = true,
     reduceMotion: Boolean = false,
+    comboId: String? = null,
     content: @Composable () -> Unit,
 ) {
-    val reelColors = if (darkTheme) ReelDarkColors else ReelLightColors
-    val scheme = remember(darkTheme) { reelColors.toMaterialScheme(darkTheme) }
+    val combo = remember(comboId) { comboId?.let { id -> Combos.firstOrNull { it.id == id } } }
+    val reelColors = remember(combo, darkTheme) {
+        if (combo != null) comboReelColors(combo, darkTheme)
+        else if (darkTheme) ReelDarkColors else ReelLightColors
+    }
+    val scheme = remember(reelColors, darkTheme) { reelColors.toMaterialScheme(darkTheme) }
     val motion = rememberReelMotion(reduceMotion)
     val haptics = rememberReelHaptics(hapticsEnabled)
+    SideEffect {
+        ReelThemeRuntime.colors = if (combo != null) reelColors else ReelDarkColors
+    }
 
     CompositionLocalProvider(
         LocalReelColors provides reelColors,

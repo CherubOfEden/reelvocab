@@ -31,7 +31,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.reelvocab.core.designsystem.theme.ReelArgb
 import app.reelvocab.core.designsystem.theme.ReelBrushes
 import app.reelvocab.core.designsystem.theme.ReelTheme
 
@@ -65,11 +64,7 @@ fun ReelButton(
         disabledElevation = 0.dp,
     )
     val accentBrush = ReelBrushes.accent
-    val secondaryFill = if (colors.isDark) {
-        Color(ReelArgb.DarkSecondaryFill)
-    } else {
-        Color(ReelArgb.LightSecondaryFill)
-    }
+    val secondaryFill = colors.secondaryFill
 
     val content: @Composable RowScope.() -> Unit = {
         if (loading) {

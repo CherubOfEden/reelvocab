@@ -19,11 +19,7 @@ fun Modifier.reelSurface(level: Int, shape: Shape, fill: Color? = null): Modifie
         0 -> this
         1, 2 -> glass(shape = shape, dark = colors.isDark, level = resolved)
         else -> {
-            val tint = if (colors.isDark) {
-                Color(ReelArgb.GlassBlack).copy(alpha = 0.45f)
-            } else {
-                Color(ReelArgb.GlassTintLight).copy(alpha = 0.20f)
-            }
+            val tint = colors.shadowTint.copy(alpha = if (colors.isDark) 0.45f else 0.20f)
             this
                 .shadow(
                     elevation = 24.dp,
@@ -38,11 +34,13 @@ fun Modifier.reelSurface(level: Int, shape: Shape, fill: Color? = null): Modifie
     }
 }
 
+@Composable
 fun Modifier.glassBar(dark: Boolean): Modifier =
-    this.background(if (dark) Color(ReelArgb.DarkBase) else Color(ReelArgb.LightBase))
+    this.background(ReelTheme.colors.base)
 
+@Composable
 fun Modifier.glass(shape: Shape, dark: Boolean, level: Int = 1): Modifier =
-    this.clip(shape).background(if (dark) DeepDarkSurface else DeepLightSurface)
+    this.clip(shape).background(ReelTheme.colors.surface)
 
 object ReelBrushes {
     val accent: Brush

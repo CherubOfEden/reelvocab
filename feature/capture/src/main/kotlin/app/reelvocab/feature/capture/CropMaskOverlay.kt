@@ -1,7 +1,6 @@
 package app.reelvocab.feature.capture
 
 import android.content.Context
-import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.os.Build
@@ -9,6 +8,8 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.util.Log
+import androidx.compose.ui.graphics.toArgb
+import app.reelvocab.core.designsystem.theme.ReelThemeRuntime
 
 internal class CropMaskOverlay(private val context: Context) {
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -38,7 +39,7 @@ internal class CropMaskOverlay(private val context: Context) {
 
         for (strip in strips) {
             val view = View(context).apply {
-                setBackgroundColor(Color.parseColor("#CC000000"))
+                setBackgroundColor(ReelThemeRuntime.colors.overlayDark.copy(alpha = 0.8f).toArgb())
                 setOnTouchListener { _, _ -> true }
             }
             

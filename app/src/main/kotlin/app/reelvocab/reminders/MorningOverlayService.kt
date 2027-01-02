@@ -29,7 +29,7 @@ import app.reelvocab.core.domain.model.CardRepository
 import app.reelvocab.core.domain.model.DictionaryRepository
 import app.reelvocab.core.domain.model.displayThesaurus
 import app.reelvocab.core.domain.model.ReviewRepository
-import app.reelvocab.core.designsystem.theme.ReelDarkColors
+import app.reelvocab.core.designsystem.theme.ReelThemeRuntime
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -117,7 +117,7 @@ class MorningOverlayService : Service() {
         fun dp(value: Int) = (value * density).toInt()
 
         val root = FrameLayout(this).apply {
-            setBackgroundColor(ReelDarkColors.scrim.copy(alpha = 0.8f).toArgb())
+            setBackgroundColor(ReelThemeRuntime.colors.scrim.copy(alpha = 0.8f).toArgb())
             isClickable = true
             setOnClickListener { }
         }
@@ -125,7 +125,7 @@ class MorningOverlayService : Service() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(18), dp(20), dp(16))
             background = GradientDrawable().apply {
-                setColor(ReelDarkColors.elevated.toArgb())
+                setColor(ReelThemeRuntime.colors.elevated.toArgb())
                 cornerRadii = floatArrayOf(
                     dp(28).toFloat(),
                     dp(28).toFloat(),
@@ -142,17 +142,17 @@ class MorningOverlayService : Service() {
         }
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
-        content.addView(label(review.word, 30, ReelDarkColors.textPrimary.toArgb(), bold = true))
-        content.addView(label(review.definition, 15, ReelDarkColors.textSecondary.toArgb(), singleLine = true))
+        content.addView(label(review.word, 30, ReelThemeRuntime.colors.textPrimary.toArgb(), bold = true))
+        content.addView(label(review.definition, 15, ReelThemeRuntime.colors.textSecondary.toArgb(), singleLine = true))
         review.sentence?.let { sentence ->
-            content.addView(label("\u201C$sentence\u201D", 14, ReelDarkColors.textTertiary.toArgb(), singleLine = true))
+            content.addView(label("\u201C$sentence\u201D", 14, ReelThemeRuntime.colors.textTertiary.toArgb(), singleLine = true))
         }
         if (review.synonyms.isNotEmpty()) {
             content.addView(
                 label(
                     getString(R.string.reminder_overlay_synonyms, review.synonyms.take(4).joinToString(", ")),
                     12,
-                    ReelDarkColors.accent.toArgb(),
+                    ReelThemeRuntime.colors.accent.toArgb(),
                     singleLine = true,
                 ),
             )
@@ -236,18 +236,18 @@ class MorningOverlayService : Service() {
             setPadding(8, 16, 8, 16)
             setTextColor(
                 if (filled) {
-                    ReelDarkColors.onAccent.toArgb()
+                    ReelThemeRuntime.colors.onAccent.toArgb()
                 } else {
-                    ReelDarkColors.accent.toArgb()
+                    ReelThemeRuntime.colors.accent.toArgb()
                 },
             )
             background = GradientDrawable().apply {
                 cornerRadius = 20f * resources.displayMetrics.density
                 setColor(
                     if (filled) {
-                        ReelDarkColors.accent.toArgb()
+                        ReelThemeRuntime.colors.accent.toArgb()
                     } else {
-                        ReelDarkColors.surfaceHigh.toArgb()
+                        ReelThemeRuntime.colors.surfaceHigh.toArgb()
                     },
                 )
             }

@@ -30,7 +30,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.reelvocab.core.designsystem.theme.ReelArgb
+import app.reelvocab.core.designsystem.theme.ReelTheme
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -45,16 +45,22 @@ data class OrbPalette(
     val rose: Color,
     val gold: Color,
     val ink: Color,
+    val highlight: Color,
 )
 
-val DefaultOrbPalette = OrbPalette(
-    teal = Color(ReelArgb.OrbTeal),
-    violet = Color(ReelArgb.OrbViolet),
-    blue = Color(ReelArgb.OrbBlue),
-    rose = Color(ReelArgb.OrbRose),
-    gold = Color(ReelArgb.OrbGold),
-    ink = Color(ReelArgb.OrbInk),
-)
+val DefaultOrbPalette: OrbPalette
+    @Composable get() {
+        val colors = ReelTheme.colors
+        return OrbPalette(
+            teal = colors.orbTeal,
+            violet = colors.orbViolet,
+            blue = colors.orbBlue,
+            rose = colors.orbRose,
+            gold = colors.orbGold,
+            ink = colors.orbInk,
+            highlight = colors.orbHighlight,
+        )
+    }
 
 @Immutable
 data class OrbDynamics(
@@ -110,8 +116,9 @@ fun BubbleOrb(
     size: Dp = 96.dp,
     modifier: Modifier = Modifier,
     animate: Boolean = true,
-    palette: OrbPalette = DefaultOrbPalette,
+    palette: OrbPalette? = null,
 ) {
+    val resolvedPalette = palette ?: DefaultOrbPalette
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val dyn = orbDynamics(state, level)
     val speed = animateFloatAsState(dyn.speed, tween(700), label = "orbSpeed")
@@ -145,7 +152,7 @@ fun BubbleOrb(
                 .requiredSize(size * 1.6f)
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
         ) {
-            drawOrb(clock.floatValue, energy.value, dim.value, lvl.value, pulse.value, palette, dark)
+            drawOrb(clock.floatValue, energy.value, dim.value, lvl.value, pulse.value, resolvedPalette, dark)
         }
     }
 }
@@ -181,7 +188,7 @@ private fun DrawScope.drawRim(
     c: Offset, r: Float, t: Float, e: Float, dim: Float, level: Float, pulse: Float, pal: OrbPalette, dark: Boolean,
 ) {
     val gain = if (dark) 1f else 1.3f
-    val colors = arrayOf(pal.teal, pal.violet, pal.blue, lerp(Color.White, pal.gold, 0.35f), pal.rose, pal.teal)
+    val colors = arrayOf(pal.teal, pal.violet, pal.blue, lerp(pal.highlight, pal.gold, 0.35f), pal.rose, pal.teal)
     // Light patches slide along the rim at unrelated speeds (no rotation).
     for (b in Blobs) {
         val drift = b.driftDeg * (0.6f + 0.8f * e)
@@ -229,7 +236,7 @@ private fun DrawScope.drawBackdrop(
     } else {
         drawCircle(
             brush = Brush.radialGradient(
-                0f to Color.White.copy(alpha = 0.55f * dim), 1f to pal.violet.copy(alpha = 0.10f * dim),
+                0f to pal.highlight.copy(alpha = 0.55f * dim), 1f to pal.violet.copy(alpha = 0.10f * dim),
                 center = c + Offset(-0.25f * r, -0.3f * r), radius = r * 1.3f,
             ),
             radius = r, center = c, blendMode = BlendMode.DstOver,

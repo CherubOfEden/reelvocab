@@ -9,9 +9,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
-import app.reelvocab.core.designsystem.theme.OrbAqua
-import app.reelvocab.core.designsystem.theme.OrbBlue
-import app.reelvocab.core.designsystem.theme.OrbViolet
+import app.reelvocab.core.designsystem.theme.ReelTheme
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -29,6 +27,7 @@ fun LiveOrb(on: Boolean, animate: Boolean, modifier: Modifier = Modifier) {
             }
         }
     }
+    val colors = ReelTheme.colors
     Canvas(modifier) {
         val c = center
         val r = size.minDimension / 2f
@@ -36,7 +35,7 @@ fun LiveOrb(on: Boolean, animate: Boolean, modifier: Modifier = Modifier) {
         val breathe = 1f + 0.06f * sin(t * 2.2f)
         drawCircle(
             Brush.radialGradient(
-                0.4f to OrbAqua.copy(alpha = 0.55f * a), 1f to Color.Transparent,
+                0.4f to colors.orbAqua.copy(alpha = 0.55f * a), 1f to Color.Transparent,
                 center = c, radius = r * breathe,
             ),
             r * breathe, c,
@@ -54,20 +53,23 @@ fun LiveOrb(on: Boolean, animate: Boolean, modifier: Modifier = Modifier) {
         drawPath(
             path,
             Brush.radialGradient(
-                0f to OrbViolet.copy(alpha = 0.25f * a),
-                0.65f to OrbBlue.copy(alpha = 0.55f * a),
-                1f to OrbAqua.copy(alpha = a),
+                0f to colors.orbViolet.copy(alpha = 0.25f * a),
+                0.65f to colors.orbBlue.copy(alpha = 0.55f * a),
+                1f to colors.orbAqua.copy(alpha = a),
                 center = c, radius = base * 1.1f,
             ),
         )
         rotate(t * 75f, c) {
             drawPath(
                 path,
-                Brush.sweepGradient(listOf(OrbAqua, OrbBlue, OrbViolet, OrbAqua), c),
+                Brush.sweepGradient(
+                    listOf(colors.orbAqua, colors.orbBlue, colors.orbViolet, colors.orbAqua),
+                    c,
+                ),
                 alpha = a,
                 style = Stroke(width = r * 0.11f),
             )
         }
-        drawCircle(Color.White.copy(alpha = 0.8f * a), r * 0.1f, Offset(c.x - base * 0.38f, c.y - base * 0.42f))
+        drawCircle(colors.orbHighlight.copy(alpha = 0.8f * a), r * 0.1f, Offset(c.x - base * 0.38f, c.y - base * 0.42f))
     }
 }

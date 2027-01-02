@@ -27,3 +27,91 @@ fun labColors(colors: List<Color>, dark: Boolean): LabColors {
         text, lerp(text, bg, 0.25f), accent, onAccent, mids.getOrNull(1) ?: accent,
     )
 }
+
+private fun ensureContrast(base: Color, background: Color, fallback: Color): Color {
+    if (labContrast(base, background) >= 4.5f) return base
+    for (step in 1..10) {
+        val candidate = lerp(base, fallback, step / 10f)
+        if (labContrast(candidate, background) >= 4.5f) return candidate
+    }
+    return fallback
+}
+
+fun labReelColors(lab: LabColors, dark: Boolean): ReelColors {
+    val bg = lab.background
+    val text = lab.text
+    val overlayLight = if (dark) text else bg
+    val overlayDark = if (dark) bg else text
+    val error = ensureContrast(if (dark) Color(0xFFFF7A8A) else Color(0xFFC2384A), lab.surface, text)
+    val reward = ensureContrast(if (dark) Color(0xFF7FD6A8) else Color(0xFF2D7B54), lab.surface, text)
+    val overlayWarm = ensureContrast(Color(0xFFE0B84C), lab.surface, text)
+    val accentDim = lerp(lab.accent, bg, 0.32f)
+    val secondary = lab.accent2
+    val highlight = if (dark) text.copy(alpha = 0.12f) else bg.copy(alpha = 0.72f)
+    return ReelColors(
+        base = bg,
+        surface = lab.surface,
+        elevated = lab.raised,
+        strokeSubtle = lab.divider,
+        textPrimary = text,
+        textSecondary = lab.muted,
+        textTertiary = lerp(text, bg, 0.45f),
+        lumen = lab.accent,
+        lumenDim = accentDim,
+        pulse = secondary,
+        ember = secondary,
+        rose = error,
+        green = reward,
+        scrim = lerp(bg, Color.Black, 0.85f).copy(alpha = 0.6f),
+        cropScrim = lerp(bg, Color.Black, 0.9f).copy(alpha = 0.9f),
+        onAccent = lab.onAccent,
+        cancelPill = lerp(lab.raised, lab.accent, 0.22f),
+        surfaceHigh = lerp(lab.raised, lab.accent, 0.12f),
+        highlight = highlight,
+        auraGold = secondary,
+        auraRose = error,
+        auraViolet = lab.accent,
+        auraTeal = lerp(lab.accent, secondary, 0.5f),
+        accentGradientStart = lab.accent,
+        accentGradientEnd = secondary,
+        actionFill = lab.accent,
+        onActionFill = lab.onAccent,
+        navIndicator = text.copy(alpha = 0.08f),
+        secondaryFill = text.copy(alpha = 0.12f),
+        shadowTint = if (dark) Color.Black else lerp(lab.accent, bg, 0.4f),
+        reeliAccent = lab.accent,
+        reeliBody = lerp(lab.surface, lab.accent, 0.22f),
+        reeliInk = overlayDark,
+        reeliEye = overlayLight,
+        orbTeal = lerp(lab.accent, bg, 0.15f),
+        orbBlue = secondary,
+        orbViolet = lerp(lab.accent, secondary, 0.5f),
+        orbRose = error,
+        orbGold = secondary,
+        orbInk = overlayDark,
+        orbAqua = lab.accent,
+        orbHighlight = overlayLight,
+        overlayLight = overlayLight,
+        overlayDark = overlayDark,
+        overlayMuted = lab.muted,
+        overlayWarm = overlayWarm,
+        overlayError = error,
+        overlaySuccess = reward,
+        noteSwatches = listOf(
+            error,
+            reward,
+            lab.accent,
+            secondary,
+            lerp(lab.accent, text, 0.3f),
+            lerp(secondary, text, 0.3f),
+            lerp(error, text, 0.25f),
+            lerp(reward, bg, 0.2f),
+            lerp(lab.accent, bg, 0.2f),
+            lab.muted,
+        ),
+        isDark = dark,
+    )
+}
+
+fun comboReelColors(combo: Combo, dark: Boolean): ReelColors =
+    labReelColors(labColors(combo.colors.map { Color(it) }, dark), dark)

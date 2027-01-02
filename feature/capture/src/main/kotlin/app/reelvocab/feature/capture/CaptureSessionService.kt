@@ -34,7 +34,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import app.reelvocab.core.designsystem.theme.ReelDarkColors
+import app.reelvocab.core.designsystem.theme.ReelThemeRuntime
 import app.reelvocab.core.domain.model.MediaVaultRepository
 import app.reelvocab.core.domain.model.VaultItem
 import app.reelvocab.core.domain.model.VaultKind
@@ -282,7 +282,7 @@ class CaptureSessionService : Service() {
                 (view.background as? GradientDrawable)?.apply {
                     shape = GradientDrawable.OVAL
                     if (settings.bubbleBorderSize > 0f) {
-                        setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), android.graphics.Color.parseColor("#157F91"))
+                        setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), ReelThemeRuntime.colors.actionFill.toArgb())
                     } else {
                         setStroke(0, android.graphics.Color.TRANSPARENT)
                     }
@@ -299,7 +299,7 @@ class CaptureSessionService : Service() {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = rectHeight / 2f
                     if (settings.bubbleBorderSize > 0f) {
-                        setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), android.graphics.Color.parseColor("#157F91"))
+                        setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), ReelThemeRuntime.colors.actionFill.toArgb())
                     } else {
                         setStroke(0, android.graphics.Color.TRANSPARENT)
                     }
@@ -332,7 +332,7 @@ class CaptureSessionService : Service() {
             (view.background as? GradientDrawable)?.apply {
                 shape = GradientDrawable.OVAL
                 if (settings.bubbleBorderSize > 0f) {
-                    setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), android.graphics.Color.parseColor("#157F91"))
+                    setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), ReelThemeRuntime.colors.actionFill.toArgb())
                 } else {
                     setStroke(0, android.graphics.Color.TRANSPARENT)
                 }
@@ -349,7 +349,7 @@ class CaptureSessionService : Service() {
             (view.background as? GradientDrawable)?.apply {
                 shape = GradientDrawable.OVAL
                 if (settings.bubbleBorderSize > 0f) {
-                    setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), android.graphics.Color.parseColor("#157F91"))
+                    setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), ReelThemeRuntime.colors.actionFill.toArgb())
                 } else {
                     setStroke(0, android.graphics.Color.TRANSPARENT)
                 }
@@ -562,9 +562,9 @@ class CaptureSessionService : Service() {
         val pillFrame = FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(ReelDarkColors.base.toArgb())
+                setColor(ReelThemeRuntime.colors.base.toArgb())
                 if (settings.bubbleBorderSize > 0f) {
-                    setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), android.graphics.Color.parseColor("#157F91"))
+                    setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), ReelThemeRuntime.colors.actionFill.toArgb())
                 } else {
                     setStroke(0, android.graphics.Color.TRANSPARENT)
                 }
@@ -590,9 +590,9 @@ class CaptureSessionService : Service() {
                 id = R.id.bubble_text
                 visibility = View.GONE
                 textSize = 12f
-                setTextColor(ReelDarkColors.textPrimary.toArgb())
+                setTextColor(ReelThemeRuntime.colors.textPrimary.toArgb())
                 typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-                setShadowLayer(4f, 0f, 1f, android.graphics.Color.BLACK)
+                setShadowLayer(4f, 0f, 1f, ReelThemeRuntime.colors.overlayDark.toArgb())
                 layoutParams = FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.WRAP_CONTENT,
                     FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -911,8 +911,8 @@ class CaptureSessionService : Service() {
             orientation = LinearLayout.HORIZONTAL
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                setColor(ReelDarkColors.base.toArgb())
-                setStroke((1f * density).roundToInt().coerceAtLeast(1), ReelDarkColors.accent.toArgb())
+                setColor(ReelThemeRuntime.colors.base.toArgb())
+                setStroke((1f * density).roundToInt().coerceAtLeast(1), ReelThemeRuntime.colors.accent.toArgb())
             }
             setPadding((12 * density).toInt(), (6 * density).toInt(), (12 * density).toInt(), (6 * density).toInt())
             elevation = 12f * density
@@ -921,7 +921,7 @@ class CaptureSessionService : Service() {
 
         // Duration display
         val durationText = TextView(this).apply {
-            setTextColor(ReelDarkColors.textPrimary.toArgb())
+            setTextColor(ReelThemeRuntime.colors.textPrimary.toArgb())
             textSize = 14f
             text = formatDuration(RecordingService.getElapsedMs(this@CaptureSessionService))
             setPadding(0, 0, (8 * density).toInt(), 0)
@@ -953,12 +953,12 @@ class CaptureSessionService : Service() {
             }
             btn.addView(ImageView(this).apply {
                 setImageResource(iconRes)
-                setColorFilter(ReelDarkColors.accent.toArgb())
+                setColorFilter(ReelThemeRuntime.colors.accent.toArgb())
                 layoutParams = LinearLayout.LayoutParams((18 * density).toInt(), (18 * density).toInt())
             })
             btn.addView(TextView(this).apply {
                 this.text = text
-                setTextColor(ReelDarkColors.textPrimary.toArgb())
+                setTextColor(ReelThemeRuntime.colors.textPrimary.toArgb())
                 textSize = 14f
                 setPadding((8 * density).toInt(), 0, 0, 0)
             })
@@ -1168,8 +1168,8 @@ class CaptureSessionService : Service() {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 14f * density
-                setColor(ReelDarkColors.base.toArgb())
-                setStroke((1f * density).roundToInt().coerceAtLeast(1), ReelDarkColors.accentMuted.toArgb())
+                setColor(ReelThemeRuntime.colors.base.toArgb())
+                setStroke((1f * density).roundToInt().coerceAtLeast(1), ReelThemeRuntime.colors.accentMuted.toArgb())
             }
             setPadding(
                 (8 * density).toInt(),
@@ -1188,7 +1188,7 @@ class CaptureSessionService : Service() {
                     text = title
                     textSize = 10f
                     typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-                    setTextColor(ReelDarkColors.textTertiary.toArgb())
+                    setTextColor(ReelThemeRuntime.colors.textTertiary.toArgb())
                     letterSpacing = 0.12f
                     setPadding(
                         (18 * density).toInt(),
@@ -1218,7 +1218,7 @@ class CaptureSessionService : Service() {
                         text = label
                         textSize = 15f
                         typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-                        setTextColor(ReelDarkColors.textPrimary.toArgb())
+                        setTextColor(ReelThemeRuntime.colors.textPrimary.toArgb())
                         layoutParams = LinearLayout.LayoutParams(
                             0,
                             LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -1231,7 +1231,7 @@ class CaptureSessionService : Service() {
                         View(context).apply {
                             background = GradientDrawable().apply {
                                 shape = GradientDrawable.OVAL
-                                setColor(ReelDarkColors.gold.toArgb())
+                                setColor(ReelThemeRuntime.colors.gold.toArgb())
                             }
                             layoutParams = LinearLayout.LayoutParams(
                                 (6 * density).toInt(),
@@ -1670,8 +1670,8 @@ class CaptureSessionService : Service() {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 // Quiet-luxury palette: dark charcoal fill, muted bronze ring.
-                setColor(ReelDarkColors.elevated.toArgb())
-                setStroke((2f * density).roundToInt().coerceAtLeast(1), ReelDarkColors.gold.toArgb())
+                setColor(ReelThemeRuntime.colors.elevated.toArgb())
+                setStroke((2f * density).roundToInt().coerceAtLeast(1), ReelThemeRuntime.colors.gold.toArgb())
             }
             elevation = 12f * density
             // Purely visual until Cancel Mode is entered.
@@ -1682,7 +1682,7 @@ class CaptureSessionService : Service() {
             ImageView(this).apply {
                 setImageResource(android.R.drawable.ic_menu_close_clear_cancel)
                 // Muted bronze "X" to match the accent.
-                setColorFilter(ReelDarkColors.gold.toArgb())
+                setColorFilter(ReelThemeRuntime.colors.gold.toArgb())
                 val icon = (size * 0.45f).roundToInt()
                 layoutParams = FrameLayout.LayoutParams(icon, icon, Gravity.CENTER)
             },
