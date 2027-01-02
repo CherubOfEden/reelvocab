@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -31,7 +32,7 @@ class ReeliBubbleView(context: Context) : FrameLayout(context), LifecycleOwner {
         lifecycleRegistry.currentState = Lifecycle.State.RESUMED
 
         val composeView = ComposeView(context)
-        composeView.setViewCompositionStrategy(ComposeView.ViewCompositionStrategy.DisposeOnDetachedFromWindow)
+        composeView.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
         composeView.setContent {
             Reeli(
                 mood = mood,
