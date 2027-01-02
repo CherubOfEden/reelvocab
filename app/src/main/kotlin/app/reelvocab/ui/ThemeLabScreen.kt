@@ -94,7 +94,8 @@ fun ThemeLabScreen(
 ) {
     BackHandler(onBack = onBack)
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var previewDark by remember { mutableStateOf(ReelTheme.colors.isDark) }
+    val initialDark = ReelTheme.colors.isDark
+    var previewDark by remember { mutableStateOf(initialDark) }
     var selectedCount by remember { mutableIntStateOf(2) }
     var editingComboId by remember { mutableStateOf<String?>(null) }
     var editingIndex by remember { mutableIntStateOf(-1) }
