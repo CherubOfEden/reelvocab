@@ -86,13 +86,14 @@ object EditCommands {
         val t = s.text
         val c = s.lo.coerceIn(0, t.length)
         val before = t.substring(0, c)
-        val open = Regex("\\{size:\\d{1,2}\\}$").find(before) ?: return s
+        val open = Regex("\\{size:\\d{1,2}\\}").findAll(before).lastOrNull() ?: return s
+        val openEnd = open.range.last + 1
         val closeIdx = t.indexOf("{/size}", c)
         if (closeIdx < 0) return s
-        if (t.substring(open.range.last + 1, c).contains("{/size}")) return s
+        if (t.substring(openEnd, c).contains("{/size}")) return s
         val newTag = "{size:$size}"
         val shift = newTag.length - open.value.length
-        val newText = t.substring(0, open.range.first) + newTag + t.substring(open.range.last + 1)
+        val newText = t.substring(0, open.range.first) + newTag + t.substring(openEnd)
         return TextState(newText, c + shift, c + shift)
     }
 
@@ -122,7 +123,7 @@ object EditCommands {
         return TextState(before + replacement + after, lo + openTag.length, lo + openTag.length + selected.length)
     }
 
-    private val formatTagRe = Regex("\\{/?(?:size:\\d{1,2}|color:#[0-9A-Fa-f]{6}|bg:#[0-9A-Fa-f]{6})\\}")
+    private val formatTagRe = Regex("\\{(?:size:\\d{1,2}|color:#[0-9A-Fa-f]{6}|bg:#[0-9A-Fa-f]{6}|/size|/color|/bg)\\}")
     private val wordRe = Regex("\\p{L}+")
 
     fun transformCase(s: TextState, mode: CaseMode): TextState {
