@@ -28,18 +28,25 @@ fun labColors(colors: List<Color>, dark: Boolean): LabColors {
     )
 }
 
-private fun ensureContrast(base: Color, background: Color): Color {
-    if (labContrast(base, background) >= 4.5f) return base
+private fun ensureContrast(base: Color, background: Color, avoid: Color? = null): Color {
     val target = if (labContrast(Color.White, background) >= labContrast(Color.Black, background)) {
         Color.White
     } else {
         Color.Black
     }
-    for (step in 1..10) {
-        val candidate = lerp(base, target, step / 10f)
-        if (labContrast(candidate, background) >= 4.5f) return candidate
+    val resolved = if (labContrast(base, background) >= 4.5f) {
+        base
+    } else {
+        (1..10).firstNotNullOfOrNull { step ->
+            lerp(base, target, step / 10f).takeIf { labContrast(it, background) >= 4.5f }
+        } ?: target
     }
-    return target
+    if (avoid == null || resolved != avoid) return resolved
+    for (mix in listOf(0.25f, 0.18f, 0.12f, 0.08f, 0.04f, 0.02f)) {
+        val candidate = lerp(target, base, mix)
+        if (labContrast(candidate, background) >= 4.5f && candidate != avoid) return candidate
+    }
+    return target.copy(alpha = 0.99f)
 }
 
 fun labReelColors(lab: LabColors, dark: Boolean): ReelColors {
@@ -48,7 +55,7 @@ fun labReelColors(lab: LabColors, dark: Boolean): ReelColors {
     val overlayLight = if (dark) text else bg
     val overlayDark = if (dark) bg else text
     val error = ensureContrast(if (dark) Color(0xFFFF7A8A) else Color(0xFFC2384A), lab.surface)
-    val reward = ensureContrast(if (dark) Color(0xFF7FD6A8) else Color(0xFF2D7B54), lab.surface)
+    val reward = ensureContrast(if (dark) Color(0xFF7FD6A8) else Color(0xFF2D7B54), lab.surface, avoid = error)
     val overlayWarm = ensureContrast(Color(0xFFE0B84C), lab.surface)
     val accentDim = lerp(lab.accent, bg, 0.32f)
     val secondary = lab.accent2
