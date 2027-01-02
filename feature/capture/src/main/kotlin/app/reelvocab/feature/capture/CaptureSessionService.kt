@@ -34,6 +34,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.reelvocab.core.designsystem.theme.ReelThemeRuntime
 import app.reelvocab.core.domain.model.MediaVaultRepository
 import app.reelvocab.core.domain.model.VaultItem
@@ -57,8 +59,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
-import app.reelvocab.feature.capture.OverlayOwner
-import app.reelvocab.feature.capture.ReeliBubbleView
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
@@ -128,7 +128,6 @@ class CaptureSessionService : Service() {
     @Volatile private var recordingActive = false
     private var pillPosition = Pair(0, 0)
     private var session: app.reelvocab.feature.capture.session.CaptureSession? = null
-    private var pauseBar: View? = null
     private var wakeLock: android.os.PowerManager.WakeLock? = null
     private var cancelTarget: View? = null
     private var cancelTargetParams: WindowManager.LayoutParams? = null
