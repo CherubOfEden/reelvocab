@@ -1,5 +1,6 @@
 package app.reelvocab.feature.notes
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -29,6 +30,7 @@ import app.reelvocab.feature.notes.editor.*
 import app.reelvocab.feature.notes.R
 import kotlinx.coroutines.delay
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NoteEditorScreen(
     noteId: String?,
