@@ -435,6 +435,11 @@ object ReelIcons {
             "M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11",
         )
     }
+    val XCircle: ImageVector by lazy {
+        lucide("XCircle", autoMirror = false,
+            "M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z",
+            "M15 9l-6 6M9 9l6 6")
+    }
 }
 
 @Composable

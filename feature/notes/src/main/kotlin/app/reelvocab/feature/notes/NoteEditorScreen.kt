@@ -10,12 +10,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInsets
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.reelvocab.core.designsystem.component.reelPress
 import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
@@ -64,6 +66,22 @@ fun NoteEditorScreen(
     var menuExpanded by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
+    val imeInsets = LocalWindowInsets.current.ime
+    val density = LocalDensity.current
+
+    var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+
+    val imeBottom = with(density) { imeInsets.getBottom() }
+
+    LaunchedEffect(textFieldValue.selection, imeBottom, layoutResult) {
+        layoutResult?.let { layout ->
+            val cursorOffset = textFieldValue.selection.end
+            val rect = layout.getCursorRect(cursorOffset)
+            bringIntoViewRequester.bringIntoView(rect)
+        }
+    }
+
     val isNew = existingNote == null
     val hasContent = title.isNotBlank() || textFieldValue.text.isNotBlank()
 
@@ -105,6 +123,7 @@ fun NoteEditorScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
+                .navigationBarsPadding()
                 .imePadding(),
         ) {
             // Top Bar
@@ -204,10 +223,12 @@ fun NoteEditorScreen(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f),
+                        .weight(1f)
+                        .bringIntoViewRequester(bringIntoViewRequester),
                     textStyle = ReelTheme.type.bodyM.copy(color = colors.textPrimary),
                     cursorBrush = SolidColor(colors.accent),
                     visualTransformation = transformation,
+                    onTextLayout = { layoutResult = it },
                     decorationBox = { innerTextField ->
                         Box(modifier = Modifier.fillMaxSize()) {
                             if (textFieldValue.text.isEmpty()) {
@@ -217,24 +238,24 @@ fun NoteEditorScreen(
                                     color = colors.textTertiary,
                                 )
                             }
-                            innerTextField()
+innerTextField()
                         }
                     },
                 )
-            }
 
-                        val undoPainter = painterResource(R.drawable.ic_editor_undo)
-            val redoPainter = painterResource(R.drawable.ic_editor_redo)
+                val undoPainter = painterResource(R.drawable.ic_editor_undo)
+                val redoPainter = painterResource(R.drawable.ic_editor_redo)
 
-            LazyRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(colors.elevated)
-                    .height(44.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                contentPadding = PaddingValues(horizontal = spacing.s),
-            ) {
+                LazyRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(colors.elevated)
+                        .height(44.dp)
+                        .padding(bottom = imeBottom),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    contentPadding = PaddingValues(horizontal = spacing.s),
+                ) {
                 item {
                     IconButton(
                         onClick = { updateState(editorController.undo() ?: editorController.state) },
