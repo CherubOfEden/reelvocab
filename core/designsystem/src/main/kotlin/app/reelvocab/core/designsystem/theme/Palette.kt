@@ -201,3 +201,28 @@ val ReelLightColors = ReelColors(
     navIndicator = Color(0x1414213A),
     isDark = false,
 )
+
+data class Combo(val id: String, val name: String, val colors: List<Long>)
+
+val Combos = listOf(
+    Combo("2a", "Aubergine, Mauve", listOf(0xFF4A1F35, 0xFF9E6B7C)),
+    Combo("2b", "Greige, Charcoal", listOf(0xFFA89788, 0xFF22252A)),
+    Combo("2c", "Navy, Ivory", listOf(0xFF0F2147, 0xFFF6F0E1)),
+    Combo("2d", "Forest, Obsidian", listOf(0xFF14472A, 0xFF121212)),
+    Combo("2e", "Champagne, Black", listOf(0xFFE3C39D, 0xFF141414)),
+    Combo("2f", "Steel Blue, Ivory", listOf(0xFF3E6784, 0xFFF4EFE3)),
+    Combo("2g", "Sage, Pearl", listOf(0xFF8FA872, 0xFFF5F2EA)),
+    Combo("2h", "Midnight, Alabaster", listOf(0xFF17304F, 0xFFF3EFE6)),
+    Combo("2i", "Charcoal, Cream", listOf(0xFF3A3A3A, 0xFFF5E6C8)),
+    Combo("2j", "Plum, Ivory", listOf(0xFF5A1F45, 0xFFF5EEDF)),
+    Combo("3a", "Slate, Ice, Cyan", listOf(0xFF192127, 0xFFE9EEF1, 0xFF157F91)),
+    Combo("3b", "Navy, Ivory, Cyan", listOf(0xFF0F2147, 0xFFF6F0E1, 0xFF157F91)),
+    Combo("3c", "Forest, Ivory, Gold", listOf(0xFF12301F, 0xFFF4EFE3, 0xFFC9A45C)),
+    Combo("3d", "Plum, Ivory, Mauve", listOf(0xFF3B152C, 0xFFF5EEDF, 0xFFB97D92)),
+    Combo("3e", "Black, Champagne, Bronze", listOf(0xFF141414, 0xFFF0DCC0, 0xFFA47E4F)),
+    Combo("4a", "Navy, Ivory, Cyan, Gold", listOf(0xFF0F2147, 0xFFF6F0E1, 0xFF2BA3B5, 0xFFC9A45C)),
+    Combo("4b", "Charcoal, Cream, Sage, Steel", listOf(0xFF22252A, 0xFFF5E6C8, 0xFF8FA872, 0xFF5B86A5)),
+    Combo("4c", "Plum, Pearl, Mauve, Champagne", listOf(0xFF2E1024, 0xFFF5F2EA, 0xFFB97D92, 0xFFE3C39D)),
+    Combo("4d", "Forest, Ivory, Sage, Gold", listOf(0xFF102A1C, 0xFFF4EFE3, 0xFF8FA872, 0xFFD2AE66)),
+    Combo("4e", "Obsidian, Ice, Cyan, Coral", listOf(0xFF121212, 0xFFE9EEF1, 0xFF28A9BF, 0xFFE07A5F)),
+)
