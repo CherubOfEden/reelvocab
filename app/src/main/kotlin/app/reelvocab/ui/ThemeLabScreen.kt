@@ -47,7 +47,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.reelvocab.R
-import app.reelvocab.core.data.theme.ThemeLabState
+import app.reelvocab.core.data.theme.CustomTheme
+import app.reelvocab.core.designsystem.theme.Advanced
+import app.reelvocab.core.designsystem.theme.AdvancedThemes
+import app.reelvocab.core.designsystem.theme.RoleLabels
+import app.reelvocab.core.designsystem.theme.ReeliLabels
+import app.reelvocab.core.designsystem.theme.advancedToReelColors
 import app.reelvocab.core.data.theme.ThemeLabStore
 import app.reelvocab.core.designsystem.component.ReelButton
 import app.reelvocab.core.designsystem.component.ReelButtonStyle
@@ -84,6 +89,14 @@ class ThemeLabViewModel @Inject constructor(
     fun resetColors(comboId: String) {
         viewModelScope.launch { store.resetColors(comboId) }
     }
+
+    fun saveCustomThemes(themes: List<CustomTheme>) {
+        viewModelScope.launch { store.saveCustomThemes(themes) }
+    }
+
+    fun setReeliFollowTheme(themeId: String, follow: Boolean) {
+        viewModelScope.launch { store.setReeliFollowTheme(themeId, follow) }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -96,12 +109,18 @@ fun ThemeLabScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val initialDark = ReelTheme.colors.isDark
     var previewDark by remember { mutableStateOf(initialDark) }
-    var selectedCount by remember { mutableIntStateOf(2) }
+    var selectedTab by remember { mutableStateOf(0) }
     var editingComboId by remember { mutableStateOf<String?>(null) }
     var editingIndex by remember { mutableIntStateOf(-1) }
     var editorSession by remember { mutableIntStateOf(0) }
 
-    ReelTheme(darkTheme = previewDark, comboId = null) {
+    ReelTheme(
+        darkTheme = previewDark,
+        comboId = state.activeComboId,
+        comboEdits = state.editedColors,
+        customThemes = state.customThemes,
+        reeliFollowTheme = state.reeliFollowTheme
+    ) {
         val colors = ReelTheme.colors
         val spacing = ReelTheme.spacing
         Column(
@@ -186,66 +205,86 @@ fun ThemeLabScreen(
                 }
 
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    listOf(2, 3, 4).forEachIndexed { index, count ->
+                    val tabs = listOf(
+                        stringResource(R.string.theme_lab_tab_default_themes),
+                        "Combos"
+                    )
+                    tabs.forEachIndexed { index, label ->
                         SegmentedButton(
-                            selected = selectedCount == count,
-                            onClick = { selectedCount = count },
-                            shape = SegmentedButtonDefaults.itemShape(index = index, count = 3),
+                            selected = selectedTab == index,
+                            onClick = { selectedTab = index },
+                            shape = SegmentedButtonDefaults.itemShape(index = index, count = 2),
                         ) {
-                            Text(
-                                text = stringResource(
-                                    when (count) {
-                                        2 -> R.string.theme_lab_tab_two
-                                        3 -> R.string.theme_lab_tab_three
-                                        else -> R.string.theme_lab_tab_four
-                                    },
-                                ),
-                                style = ReelTheme.type.label,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            Text(text = label, style = ReelTheme.type.label)
                         }
                     }
                 }
 
-                Combos.filter { it.colors.size == selectedCount }.forEach { combo ->
-                    val palette = state.editedColors[combo.id] ?: combo.colors
-                    val editing = editingComboId == combo.id &&
-                        editingIndex in palette.indices
-                    ComboLabRow(
-                        combo = combo,
-                        palette = palette,
-                        previewDark = previewDark,
-                        active = state.activeComboId == combo.id,
-                        edited = state.editedColors.containsKey(combo.id),
-                        editingIndex = if (editing) editingIndex else null,
-                        editorSession = editorSession,
-                        onApply = { checked ->
-                            viewModel.applyCombo(if (checked) combo.id else null)
-                        },
-                        onReset = { viewModel.resetColors(combo.id) },
-                        onSwatchClick = { index ->
-                            if (editingComboId == combo.id && editingIndex == index) {
-                                editingComboId = null
-                                editingIndex = -1
-                            } else {
+                if (selectedTab == 0) {
+                    AdvancedThemes.forEachIndexed { index, advanced ->
+                        val id = "adv_$index"
+                        val palette = state.editedColors[id] ?: if (previewDark) advanced.dark else advanced.light
+                        ComboLabRow(
+                            combo = Combo(id, advanced.name, palette),
+                            palette = palette,
+                            previewDark = previewDark,
+                            active = state.activeComboId == id,
+                            edited = state.editedColors.containsKey(id),
+                            editingIndex = if (editingComboId == id) editingIndex else null,
+                            editorSession = editorSession,
+                            reeliFollow = state.reeliFollowTheme[id] ?: false,
+                            onApply = { checked -> viewModel.applyCombo(if (checked) id else null) },
+                            onReset = { viewModel.resetColors(id) },
+                            onSwatchClick = { i ->
+                                editingComboId = id
+                                editingIndex = i
+                                editorSession++
+                            },
+                            onColorChange = { i, argb ->
+                                val updated = palette.toMutableList()
+                                updated[i] = argb
+                                viewModel.saveColors(id, updated)
+                            },
+                            onSaveEditor = { editingComboId = null },
+                            onToggleFollow = { viewModel.setReeliFollowTheme(id, it) },
+                            isCustom = false
+                        )
+                    }
+                    ReelButton(text = stringResource(R.string.theme_lab_new_custom), onClick = {
+                        val base = AdvancedThemes.first()
+                        val newCustom = CustomTheme("cust_${System.currentTimeMillis()}", "New Theme", base.dark)
+                        viewModel.saveCustomThemes(state.customThemes + newCustom)
+                    })
+                } else {
+                    val selectedCount by remember { mutableIntStateOf(2) }
+                    Combos.filter { it.colors.size == selectedCount }.forEach { combo ->
+                        val palette = state.editedColors[combo.id] ?: combo.colors
+                        ComboLabRow(
+                            combo = combo,
+                            palette = palette,
+                            previewDark = previewDark,
+                            active = state.activeComboId == combo.id,
+                            edited = state.editedColors.containsKey(combo.id),
+                            editingIndex = if (editingComboId == combo.id) editingIndex else null,
+                            editorSession = editorSession,
+                            reeliFollow = state.reeliFollowTheme[combo.id] ?: false,
+                            onApply = { checked -> viewModel.applyCombo(if (checked) combo.id else null) },
+                            onReset = { viewModel.resetColors(combo.id) },
+                            onSwatchClick = { i ->
                                 editingComboId = combo.id
-                                editingIndex = index
-                                editorSession += 1
-                            }
-                        },
-                        onColorChange = { index, argb ->
-                            val updated = palette.toMutableList()
-                            if (index in updated.indices) {
-                                updated[index] = argb
+                                editingIndex = i
+                                editorSession++
+                            },
+                            onColorChange = { i, argb ->
+                                val updated = palette.toMutableList()
+                                updated[i] = argb
                                 viewModel.saveColors(combo.id, updated)
-                            }
-                        },
-                        onSaveEditor = {
-                            editingComboId = null
-                            editingIndex = -1
-                        },
-                    )
+                            },
+                            onSaveEditor = { editingComboId = null },
+                            onToggleFollow = { viewModel.setReeliFollowTheme(combo.id, it) },
+                            isCustom = false
+                        )
+                    }
                 }
             }
         }
@@ -319,11 +358,16 @@ private fun ComboLabRow(
     edited: Boolean,
     editingIndex: Int?,
     editorSession: Int,
+    reeliFollow: Boolean,
     onApply: (Boolean) -> Unit,
     onReset: () -> Unit,
     onSwatchClick: (Int) -> Unit,
     onColorChange: (Int, Long) -> Unit,
     onSaveEditor: () -> Unit,
+    onToggleFollow: (Boolean) -> Unit,
+    isCustom: Boolean,
+    onDelete: (() -> Unit)? = null,
+    onNameChange: ((String) -> Unit)? = null,
 ) {
     val colors = ReelTheme.colors
     val spacing = ReelTheme.spacing
@@ -345,13 +389,23 @@ private fun ComboLabRow(
             horizontalArrangement = Arrangement.spacedBy(spacing.s),
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "${combo.id.uppercase()} · ${combo.name}",
-                    style = ReelTheme.type.bodyL,
-                    color = colors.textPrimary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (isCustom && onNameChange != null) {
+                    OutlinedTextField(
+                        value = combo.name,
+                        onValueChange = onNameChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.theme_lab_theme_name)) }
+                    )
+                } else {
+                    Text(
+                        text = "${combo.id.uppercase()} · ${combo.name}",
+                        style = ReelTheme.type.bodyL,
+                        color = colors.textPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 if (hardToRead) {
                     Text(
                         text = stringResource(R.string.theme_lab_hard_to_read),
@@ -368,32 +422,62 @@ private fun ComboLabRow(
             ReelSwitch(checked = active, onCheckedChange = onApply)
         }
 
+        // Dark and Light sections
+        Text(stringResource(R.string.theme_lab_dark_section), style = ReelTheme.type.label, color = colors.textSecondary)
+        palette.take(14).forEachIndexed { index, argb ->
+            val label = RoleLabels.getOrElse(index) { "Role $index" }
+            val contrast = labContrast(Color(argb), lab.background)
+            val badContrast = contrast < 4.5f
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.s)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(Color(argb))
+                        .border(spacing.hairline, colors.strokeSubtle, CircleShape)
+                        .clickable { onSwatchClick(index) }
+                )
+                Text(
+                    text = "$label: ${formatHexColor(argb)}",
+                    style = ReelTheme.type.label,
+                    color = colors.textPrimary,
+                    modifier = Modifier.weight(1f)
+                )
+                if (badContrast) {
+                    Text(
+                        text = stringResource(R.string.theme_lab_hard_to_read),
+                        style = ReelTheme.type.label,
+                        color = colors.error
+                    )
+                }
+            }
+        }
+
+        // Reeli section
+        Text(stringResource(R.string.theme_lab_reeli_section), style = ReelTheme.type.label, color = colors.textSecondary)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing.s)
+        ) {
+            Text(
+                text = if (reeliFollowThemeLabel(reeliFollow)) stringResource(R.string.theme_lab_reeli_follow) else stringResource(R.string.theme_lab_reeli_custom),
+                style = ReelTheme.type.label,
+                color = colors.textPrimary,
+                modifier = Modifier.weight(1f)
+            )
+            ReelSwitch(checked = reeliFollow, onCheckedChange = onToggleFollow)
+        }
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(spacing.s),
         ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(spacing.s),
-            ) {
-                palette.forEachIndexed { index, argb ->
-                    val selected = editingIndex == index
-                    val swatchShape = CircleShape
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(swatchShape)
-                            .background(Color(argb))
-                            .border(
-                                width = if (selected) 2.dp else spacing.hairline,
-                                color = if (selected) colors.accent else colors.strokeSubtle,
-                                shape = swatchShape,
-                            )
-                            .clickable { onSwatchClick(index) },
-                    )
-                }
-            }
             ReelButton(
                 text = stringResource(R.string.theme_lab_reset),
                 onClick = onReset,
@@ -401,6 +485,15 @@ private fun ComboLabRow(
                 style = if (edited) ReelButtonStyle.Secondary else ReelButtonStyle.Ghost,
                 fillWidth = false,
             )
+            if (isCustom && onDelete != null) {
+                ReelButton(
+                    text = stringResource(R.string.theme_lab_delete),
+                    onClick = onDelete,
+                    modifier = Modifier.width(96.dp),
+                    style = ReelButtonStyle.Destructive,
+                    fillWidth = false,
+                )
+            }
         }
 
         if (editingIndex != null && editingIndex in palette.indices) {
@@ -408,7 +501,7 @@ private fun ComboLabRow(
                 comboId = combo.id,
                 index = editingIndex,
                 currentArgb = palette[editingIndex],
-                originalArgb = combo.colors.getOrElse(editingIndex) { palette[editingIndex] },
+                originalArgb = palette[editingIndex],
                 edited = edited,
                 session = editorSession,
                 onColorChange = { argb -> onColorChange(editingIndex, argb) },
@@ -418,6 +511,9 @@ private fun ComboLabRow(
         }
     }
 }
+
+private fun reeliFollowThemeLabel(follow: Boolean): Boolean = follow
+
 
 @Composable
 private fun SwatchEditor(

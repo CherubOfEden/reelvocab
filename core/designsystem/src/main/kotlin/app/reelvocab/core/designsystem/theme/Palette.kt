@@ -1,6 +1,6 @@
 package app.reelvocab.core.designsystem.theme
 
-import androidx.compose.runtime.Immutable
+import app.reelvocab.core.data.theme.CustomTheme
 import androidx.compose.ui.graphics.Color
 
 val DeepDarkSurface = Color(0xFF222B32)

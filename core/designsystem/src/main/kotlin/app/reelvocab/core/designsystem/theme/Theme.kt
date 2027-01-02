@@ -95,18 +95,24 @@ fun ReelTheme(
     reduceMotion: Boolean = false,
     comboId: String? = null,
     comboEdits: Map<String, List<Long>> = emptyMap(),
+    customThemes: List<CustomTheme> = emptyList(),
+    reeliFollowTheme: Map<String, Boolean> = emptyMap(),
     content: @Composable () -> Unit,
 ) {
-    val combo = remember(comboId, comboEdits) {
+    val combo = remember(comboId, comboEdits, customThemes) {
         comboId?.let { id ->
-            Combos.firstOrNull { it.id == id }?.let { base ->
+            val base = Combos.firstOrNull { it.id == id } ?: customThemes.firstOrNull { it.id == id }
+            base?.let { b ->
                 val edited = comboEdits[id]
-                if (edited.isNullOrEmpty()) base else base.copy(colors = edited)
+                if (edited.isNullOrEmpty()) b.copy(colors = b.colors) else b.copy(colors = edited)
             }
         }
     }
-    val reelColors = remember(combo, darkTheme) {
-        if (combo != null) comboReelColors(combo, darkTheme)
+    val reelColors = remember(combo, darkTheme, reeliFollowTheme) {
+        if (combo != null) {
+            val follow = reeliFollowTheme[combo.id] ?: false
+            comboReelColors(Combo(combo.id, combo.name, combo.colors), darkTheme, follow)
+        }
         else if (darkTheme) ReelDarkColors else ReelLightColors
     }
     val scheme = remember(reelColors, darkTheme) { reelColors.toMaterialScheme(darkTheme) }
