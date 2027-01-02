@@ -28,6 +28,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.reelvocab.core.data.theme.ThemeLabState
 import app.reelvocab.core.data.theme.ThemeLabStore
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.domain.model.Enrichment
@@ -120,8 +121,11 @@ class SmartCaptureActivity : ComponentActivity() {
             window.attributes.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
 
             setContent {
-                val comboId by themeLabStore.comboId.collectAsState(initial = null)
-                ReelTheme(comboId = comboId) {
+                val labState by themeLabStore.state.collectAsState(initial = ThemeLabState())
+                ReelTheme(
+                    comboId = labState.activeComboId,
+                    comboEdits = labState.editedColors,
+                ) {
                     val colors = ReelTheme.colors
                     var ocrResult by remember { mutableStateOf<OcrResult?>(null) }
                     var loading by remember { mutableStateOf(true) }

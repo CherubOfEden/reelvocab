@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.reelvocab.core.common.DiagLog
 import app.reelvocab.core.data.db.ReminderHistoryDao
 import app.reelvocab.core.data.reminders.ReminderReviewTarget
+import app.reelvocab.core.data.theme.ThemeLabState
 import app.reelvocab.core.data.theme.ThemeLabStore
 import app.reelvocab.core.designsystem.component.AuroraBackground
 import app.reelvocab.core.designsystem.component.LoadingState
@@ -73,7 +74,7 @@ class MainActivity : ComponentActivity() {
             var themeMode by remember { mutableStateOf(AppearancePrefs.themeMode(this)) }
             var hapticsEnabled by remember { mutableStateOf(FeelPrefs.hapticsEnabled(this)) }
             var reduceMotion by remember { mutableStateOf(FeelPrefs.reduceMotion(this)) }
-            val comboId by themeLabStore.comboId.collectAsStateWithLifecycle(initialValue = null)
+            val labState by themeLabStore.state.collectAsStateWithLifecycle(initialValue = ThemeLabState())
             val darkTheme = when (themeMode) {
                 ThemeMode.System -> isSystemInDarkTheme()
                 ThemeMode.Dark -> true
@@ -83,7 +84,8 @@ class MainActivity : ComponentActivity() {
                 darkTheme = darkTheme,
                 hapticsEnabled = hapticsEnabled,
                 reduceMotion = reduceMotion,
-                comboId = comboId,
+                comboId = labState.activeComboId,
+                comboEdits = labState.editedColors,
             ) {
                 SideEffect {
                     WindowCompat.getInsetsController(window, window.decorView).apply {

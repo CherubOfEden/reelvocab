@@ -32,6 +32,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import app.reelvocab.core.data.theme.ThemeLabState
 import app.reelvocab.core.data.theme.ThemeLabStore
 import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
@@ -49,8 +50,12 @@ class QuickDictionaryActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         
         setContent {
-            val comboId by themeLabStore.comboId.collectAsState(initial = null)
-            ReelTheme(darkTheme = true, comboId = comboId) {
+            val labState by themeLabStore.state.collectAsState(initial = ThemeLabState())
+            ReelTheme(
+                darkTheme = true,
+                comboId = labState.activeComboId,
+                comboEdits = labState.editedColors,
+            ) {
                 QuickDictionaryContent(
                     onDismiss = {
                         finish()

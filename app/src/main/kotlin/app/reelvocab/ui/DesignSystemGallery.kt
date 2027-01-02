@@ -128,6 +128,12 @@ fun DesignSystemGallery(
     var goalFireToken by remember { mutableIntStateOf(0) }
     var orbState by remember { mutableStateOf(OrbState.Idle) }
     var orbLevel by remember { mutableFloatStateOf(0.5f) }
+    var showThemeLab by remember { mutableStateOf(false) }
+
+    if (showThemeLab) {
+        ThemeLabScreen(onBack = { showThemeLab = false })
+        return
+    }
 
     Column(
         modifier = modifier
@@ -163,6 +169,22 @@ fun DesignSystemGallery(
                 .padding(bottom = spacing.huge),
             verticalArrangement = Arrangement.spacedBy(spacing.xxl),
         ) {
+            GallerySection(title = stringResource(R.string.gallery_section_theme_lab)) {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
+                    Text(
+                        text = stringResource(R.string.gallery_theme_lab_body),
+                        style = ReelTheme.type.bodyM,
+                        color = colors.textSecondary,
+                    )
+                    ReelButton(
+                        text = stringResource(R.string.gallery_open_theme_lab),
+                        onClick = { showThemeLab = true },
+                        fillWidth = false,
+                        style = ReelButtonStyle.Secondary,
+                    )
+                }
+            }
+
             GallerySection(title = stringResource(R.string.gallery_section_color)) {
                 val swatches = listOf(
                     stringResource(R.string.gallery_color_base) to colors.base,

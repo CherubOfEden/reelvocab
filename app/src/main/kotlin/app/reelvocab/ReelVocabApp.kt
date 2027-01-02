@@ -49,8 +49,14 @@ class ReelVocabApp : Application(), Configuration.Provider {
         ReminderScheduler.scheduleIfEnabled(this)
         FeedScheduler.schedulePeriodic(this)
         appScope.launch {
-            themeLabStore.comboId.collect { id ->
-                val combo = id?.let { comboId -> Combos.firstOrNull { it.id == comboId } }
+            themeLabStore.state.collect { state ->
+                val id = state.activeComboId
+                val combo = id?.let { comboId ->
+                    Combos.firstOrNull { it.id == comboId }?.let { base ->
+                        val edited = state.editedColors[id]
+                        if (edited.isNullOrEmpty()) base else base.copy(colors = edited)
+                    }
+                }
                 ReelThemeRuntime.colors = if (combo != null) {
                     comboReelColors(combo, dark = true)
                 } else {
