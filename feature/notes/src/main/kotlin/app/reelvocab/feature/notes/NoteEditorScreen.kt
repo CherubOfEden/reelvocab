@@ -438,7 +438,7 @@ fun NoteEditorScreen(
                                                 .background(swatch)
                                                 .clickable {
                                                     colorMenuExpanded = false
-                                                    updateState(editorController.apply { EditCommands.applyColor(it, swatch.toArgb(), colorBackground) })
+                                                    updateState(editorController.apply { EditCommands.applyColor(it, swatch.toArgb().toLong() and 0xFFFFFFFFL, colorBackground) })
                                                 },
                                         )
                                     }
