@@ -375,7 +375,6 @@ class CaptureSessionService : Service() {
         }
     }
     private var capturing = false
-    private var modeMenu: View? = null
     private var captureGeneration = 0L
     private var captureRetries = 0
     private var wordConsentInFlight = false
