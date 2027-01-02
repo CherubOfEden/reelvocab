@@ -34,25 +34,25 @@ class MarkdownStylerInlineTest {
     fun testSizeTags() {
         assertSetEquals(
             setOf(
-                MdSpan(0, 19, MdKind.SIZE, 24f),
-                MdSpan(0, 10, MdKind.MARKER),
-                MdSpan(12, 19, MdKind.MARKER),
+                MdSpan(0, 18, MdKind.SIZE, 24f),
+                MdSpan(0, 9, MdKind.MARKER),
+                MdSpan(11, 18, MdKind.MARKER),
             ),
             MarkdownStyler.style("{size:24}hi{/size}"),
         )
         assertSetEquals(
             setOf(
-                MdSpan(0, 20, MdKind.SIZE, 10f),
-                MdSpan(0, 10, MdKind.MARKER),
-                MdSpan(13, 20, MdKind.MARKER),
+                MdSpan(0, 19, MdKind.SIZE, 10f),
+                MdSpan(0, 9, MdKind.MARKER),
+                MdSpan(12, 19, MdKind.MARKER),
             ),
             MarkdownStyler.style("{size:10}abc{/size}"),
         )
         assertSetEquals(
             setOf(
-                MdSpan(0, 20, MdKind.SIZE, 48f),
-                MdSpan(0, 10, MdKind.MARKER),
-                MdSpan(13, 20, MdKind.MARKER),
+                MdSpan(0, 19, MdKind.SIZE, 48f),
+                MdSpan(0, 9, MdKind.MARKER),
+                MdSpan(12, 19, MdKind.MARKER),
             ),
             MarkdownStyler.style("{size:99}abc{/size}"),
         )

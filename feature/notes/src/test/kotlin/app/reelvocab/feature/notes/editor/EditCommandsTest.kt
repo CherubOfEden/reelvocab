@@ -34,7 +34,7 @@ class EditCommandsTest {
     @Test
     fun testApplySizeWrapsSelection() {
         assertEquals(
-            TextState("hello {size:24}world{/size}", 16, 21),
+            TextState("hello {size:24}world{/size}", 15, 20),
             EditCommands.applySize(TextState("hello world", 6, 11), 24),
         )
         assertEquals(
@@ -42,7 +42,7 @@ class EditCommandsTest {
             EditCommands.applySize(TextState("hi", 1, 1), 24),
         )
         assertEquals(
-            TextState("{size:48}hi{/size}", 10, 12),
+            TextState("{size:48}hi{/size}", 9, 11),
             EditCommands.applySize(TextState("hi", 0, 2), 99),
         )
     }
@@ -50,12 +50,12 @@ class EditCommandsTest {
     @Test
     fun testApplySizeReplacesExistingTag() {
         assertEquals(
-            TextState("hello {size:30}world{/size}", 16, 21),
-            EditCommands.applySize(TextState("hello {size:20}world{/size}", 16, 21), 30),
+            TextState("hello {size:30}world{/size}", 15, 20),
+            EditCommands.applySize(TextState("hello {size:20}world{/size}", 15, 20), 30),
         )
         assertEquals(
-            TextState("{size:12}hi{/size}", 0, 19),
-            EditCommands.applySize(TextState("{size:20}hi{/size}", 0, 19), 12),
+            TextState("{size:12}hi{/size}", 0, 18),
+            EditCommands.applySize(TextState("{size:20}hi{/size}", 0, 18), 12),
         )
     }
 

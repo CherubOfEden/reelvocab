@@ -88,13 +88,13 @@ class MarkdownTransformationTest {
         assertEquals("hi", filtered.text.text)
         val mapping = filtered.offsetMapping
         assertEquals(0, mapping.originalToTransformed(0))
-        assertEquals(0, mapping.originalToTransformed(10))
-        assertEquals(1, mapping.originalToTransformed(11))
-        assertEquals(2, mapping.originalToTransformed(12))
-        assertEquals(2, mapping.originalToTransformed(19))
+        assertEquals(0, mapping.originalToTransformed(9))
+        assertEquals(1, mapping.originalToTransformed(10))
+        assertEquals(2, mapping.originalToTransformed(11))
+        assertEquals(2, mapping.originalToTransformed(18))
         assertEquals(0, mapping.transformedToOriginal(0))
-        assertEquals(11, mapping.transformedToOriginal(1))
-        assertEquals(12, mapping.transformedToOriginal(2))
+        assertEquals(10, mapping.transformedToOriginal(1))
+        assertEquals(11, mapping.transformedToOriginal(2))
     }
 
     @Test
