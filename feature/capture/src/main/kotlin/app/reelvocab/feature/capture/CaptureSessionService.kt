@@ -117,6 +117,7 @@ class CaptureSessionService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var windowManager: WindowManager
     private var pill: View? = null
+    private var reeliBubble: ReeliBubbleView? = null
     private var projection: MediaProjection? = null
     private var ghosting = false
     @Volatile private var recordingActive = false
@@ -169,6 +170,7 @@ class CaptureSessionService : Service() {
         if (isActiveUse || recordingActive) return
         if (stateManager.state == BubbleState.Awake) {
             stateManager.transitionToSleeping()
+            reeliBubble?.showSleep()
             val settings = CapturePreferences.bubbleSettings(this)
             // ViewPropertyAnimator must run on the main looper.
             handler.post {
@@ -181,6 +183,7 @@ class CaptureSessionService : Service() {
     private fun transitionToAwake() {
         if (stateManager.state == BubbleState.Sleeping) {
             stateManager.transitionToAwake()
+            reeliBubble?.showIdle()
             // ViewPropertyAnimator must run on the main looper.
             handler.post {
                 pill?.animate()?.alpha(1.0f)?.setDuration(200)?.start()
@@ -463,6 +466,7 @@ class CaptureSessionService : Service() {
                 setGhostMode(true)
                 // Recording is now in progress; pause the sleep countdown.
                 setActiveUse(true)
+                reeliBubble?.showListening()
             }
 
             ACTION_RECORDING_STOPPED -> {
@@ -474,6 +478,7 @@ class CaptureSessionService : Service() {
                 if (isRunning && pill == null) ensurePill()
                 // Bubble is awake again after recording; resume the idle timer.
                 setActiveUse(false)
+                reeliBubble?.showIdle()
             }
 
             ACTION_RELEASE_CAPTURE -> releaseCaptureSession()
@@ -574,17 +579,15 @@ class CaptureSessionService : Service() {
         }
         pillFrame.alpha = if (ghosting) CapturePreferences.ghostOpacity(this) else 1.0f
         val iconSize = (PILL_ICON_DP * density).roundToInt()
-        pillFrame.addView(
-            ImageView(this).apply {
-                id = R.id.bubble_icon
-                setImageResource(R.drawable.ic_reeli_bubble)
-                layoutParams = FrameLayout.LayoutParams(
-                    iconSize,
-                    iconSize,
-                    Gravity.CENTER,
-                )
-            },
-        )
+        reeliBubble = ReeliBubbleView(this).apply {
+            id = R.id.bubble_icon
+            layoutParams = FrameLayout.LayoutParams(
+                iconSize,
+                iconSize,
+                Gravity.CENTER,
+            )
+        }
+        pillFrame.addView(reeliBubble)
         pillFrame.addView(
             TextView(this).apply {
                 id = R.id.bubble_text
@@ -1041,6 +1044,7 @@ class CaptureSessionService : Service() {
     }
 
     private fun requestWordCapture(mode: WordCaptureMode? = null) {
+        reeliBubble?.showThinking()
         val now = System.currentTimeMillis()
         DiagLog.log("REQUEST_WORD_CAPTURE ENTER mode=$mode time=$now session=${session?.hashCode()}, valid=${session?.isProjectionValid()}, capturing=$capturing")
         Log.e("CAPTURE_DEBUG", "REQUEST_WORD_CAPTURE ENTER mode=$mode, capturing=$capturing, session=$session")
@@ -1552,6 +1556,7 @@ class CaptureSessionService : Service() {
                 }
 
                 Log.e("CAPTURE_DEBUG", "Launching UI activity")
+                reeliBubble?.showHappy()
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                     captureRetries = 0
                     val mode = pendingWordMode
