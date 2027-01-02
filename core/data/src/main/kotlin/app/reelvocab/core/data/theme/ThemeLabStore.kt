@@ -25,11 +25,7 @@ import kotlinx.coroutines.flow.map
 
 private const val COLORS_PREFIX = "colors_"
 
-data class CustomTheme(
-    val id: String,
-    val name: String,
-    val colors: List<Long>,
-)
+import app.reelvocab.core.designsystem.theme.CustomTheme
 
 data class ThemeLabState(
     val activeComboId: String? = null,
