@@ -112,6 +112,8 @@ import app.reelvocab.feature.media.PlayerRoute
 import app.reelvocab.feature.media.PlayerScreen
 import app.reelvocab.feature.media.PlayerTrack
 import app.reelvocab.feature.media.rememberPlaybackController
+import app.reelvocab.feature.notes.NoteEditorRoute
+import app.reelvocab.feature.notes.NoteEditorScreen
 import app.reelvocab.feature.notes.NotesRoute
 import app.reelvocab.feature.notes.NotesScreen
 import app.reelvocab.feature.settings.CloudSettingsUi
@@ -335,6 +337,7 @@ fun MainScaffold(
 
     val isPlayerRoute = currentRoute?.contains(PlayerRoute::class.qualifiedName ?: "") == true
     val isEditorRoute = currentRoute?.contains(EditorRoute::class.qualifiedName ?: "") == true
+    val isNoteEditorRoute = currentRoute?.contains(NoteEditorRoute::class.qualifiedName ?: "") == true
     val showMiniPlayer = currentRoute?.contains(PlayerRoute::class.qualifiedName ?: "") != true
     val pipActive by CaptureSessionService.runningFlow.collectAsStateWithLifecycle()
     LaunchedEffect(guideState.active, guideState.step, pipActive) {
@@ -376,8 +379,8 @@ fun MainScaffold(
             keepPlayerChromeHidden = false
         }
     }
-    val showBottomBar = !isPlayerRoute && !isEditorRoute && !keepPlayerChromeHidden
-    val immersivePlayer = isPlayerRoute || keepPlayerChromeHidden
+    val showBottomBar = !isPlayerRoute && !isEditorRoute && !isNoteEditorRoute && !keepPlayerChromeHidden
+    val immersivePlayer = isPlayerRoute || keepPlayerChromeHidden || isNoteEditorRoute
     fun isTabRoute(route: String?): Boolean =
         tabRoutes.any { name -> route?.contains(name) == true }
 
@@ -787,7 +790,17 @@ fun MainScaffold(
                 */
 
                 composable<NotesRoute> {
-                    NotesScreen()
+                    NotesScreen(
+                        onEdit = { id -> navController.navigate(NoteEditorRoute(id)) }
+                    )
+                }
+
+                composable<NoteEditorRoute> { entry ->
+                    val route = entry.toRoute<NoteEditorRoute>()
+                    NoteEditorScreen(
+                        noteId = route.noteId,
+                        onBack = { navController.popBackStack() },
+                    )
                 }
 
                 composable<MediaRoute> {

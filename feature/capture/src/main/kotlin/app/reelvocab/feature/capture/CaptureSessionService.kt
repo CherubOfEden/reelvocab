@@ -282,7 +282,7 @@ class CaptureSessionService : Service() {
                 (view.background as? GradientDrawable)?.apply {
                     shape = GradientDrawable.OVAL
                     if (settings.bubbleBorderSize > 0f) {
-                        setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), android.graphics.Color.parseColor("#C5613F"))
+                        setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), android.graphics.Color.parseColor("#157F91"))
                     } else {
                         setStroke(0, android.graphics.Color.TRANSPARENT)
                     }
@@ -299,7 +299,7 @@ class CaptureSessionService : Service() {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = rectHeight / 2f
                     if (settings.bubbleBorderSize > 0f) {
-                        setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), android.graphics.Color.parseColor("#C5613F"))
+                        setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), android.graphics.Color.parseColor("#157F91"))
                     } else {
                         setStroke(0, android.graphics.Color.TRANSPARENT)
                     }
@@ -332,7 +332,7 @@ class CaptureSessionService : Service() {
             (view.background as? GradientDrawable)?.apply {
                 shape = GradientDrawable.OVAL
                 if (settings.bubbleBorderSize > 0f) {
-                    setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), android.graphics.Color.parseColor("#C5613F"))
+                    setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), android.graphics.Color.parseColor("#157F91"))
                 } else {
                     setStroke(0, android.graphics.Color.TRANSPARENT)
                 }
@@ -349,7 +349,7 @@ class CaptureSessionService : Service() {
             (view.background as? GradientDrawable)?.apply {
                 shape = GradientDrawable.OVAL
                 if (settings.bubbleBorderSize > 0f) {
-                    setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), android.graphics.Color.parseColor("#C5613F"))
+                    setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), android.graphics.Color.parseColor("#157F91"))
                 } else {
                     setStroke(0, android.graphics.Color.TRANSPARENT)
                 }
@@ -564,7 +564,7 @@ class CaptureSessionService : Service() {
                 shape = GradientDrawable.OVAL
                 setColor(ReelDarkColors.base.toArgb())
                 if (settings.bubbleBorderSize > 0f) {
-                    setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), android.graphics.Color.parseColor("#C5613F"))
+                    setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), android.graphics.Color.parseColor("#157F91"))
                 } else {
                     setStroke(0, android.graphics.Color.TRANSPARENT)
                 }

@@ -4,6 +4,8 @@
     <string name="notes_new">New note</string>
     <string name="notes_edit">Edit note</string>
     <string name="notes_delete">Delete</string>
+    <string name="notes_delete_confirm">Delete this note?</string>
+    <string name="notes_share">Share</string>
     <string name="notes_save">Save</string>
     <string name="notes_cancel">Cancel</string>
     <string name="notes_field_title">Title</string>
@@ -13,4 +15,24 @@
     <string name="notes_search_no_matches">No notes match.</string>
     <string name="notes_empty_title">No notes yet</string>
     <string name="notes_empty_body">Write down a phrase, a thought, or something you want to remember.</string>
+    <string name="notes_pin">Pin</string>
+    <string name="notes_unpin">Unpin</string>
+    <string name="notes_deleted">Note deleted</string>
+    <string name="notes_undo">Undo</string>
+    <string name="notes_heading_normal">Normal</string>
+    <string name="notes_heading_1">H1</string>
+    <string name="notes_heading_2">H2</string>
+    <string name="notes_heading_3">H3</string>
+    <string name="notes_heading_4">H4</string>
+    <string name="notes_heading_5">H5</string>
+    <string name="notes_heading_6">H6</string>
+    <string name="notes_size_title">Text size</string>
+    <string name="notes_size_hint">10 to 48</string>
+    <string name="notes_apply">Apply</string>
+    <string name="notes_case_normal">Normal</string>
+    <string name="notes_case_upper">AA</string>
+    <string name="notes_case_title">Aa</string>
+    <string name="notes_case_lower">aa</string>
+    <string name="notes_color_text">Text</string>
+    <string name="notes_color_background">Background</string>
 </resources>

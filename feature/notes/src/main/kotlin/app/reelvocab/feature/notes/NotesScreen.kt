@@ -14,22 +14,27 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -45,6 +50,7 @@ import app.reelvocab.core.designsystem.component.reelPress
 import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.domain.model.Note
+import app.reelvocab.feature.notes.editor.stripFormatTags
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -52,10 +58,14 @@ import java.util.Locale
 import kotlinx.serialization.Serializable
 
 @Serializable
+data class NoteEditorRoute(val noteId: String? = null)
+
+@Serializable
 data object NotesRoute
 
 @Composable
 fun NotesScreen(
+    onEdit: (String?) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: NotesViewModel = hiltViewModel(),
 ) {
@@ -65,208 +75,158 @@ fun NotesScreen(
     val query = state.query
     val colors = ReelTheme.colors
     val spacing = ReelTheme.spacing
-    var editing by remember { mutableStateOf<Note?>(null) }
-    var editorOpen by remember { mutableStateOf(false) }
-    var draftTitle by remember { mutableStateOf("") }
-    var draftBody by remember { mutableStateOf("") }
+    val snackbarHostState = remember { SnackbarHostState() }
+    var pendingDeleteNote by remember { mutableStateOf<Note?>(null) }
+    val deletedMsg = stringResource(R.string.notes_deleted)
+    val undoMsg = stringResource(R.string.notes_undo)
 
-    fun openEditor(note: Note?) {
-        editing = note
-        draftTitle = note?.title.orEmpty()
-        draftBody = note?.bodyMd.orEmpty()
-        editorOpen = true
+    LaunchedEffect(pendingDeleteNote) {
+        val note = pendingDeleteNote ?: return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(
+            message = deletedMsg,
+            actionLabel = undoMsg,
+            duration = SnackbarDuration.Short,
+        )
+        if (result == SnackbarResult.ActionPerformed) {
+            viewModel.save(null, note.title, note.bodyMd)
+        }
+        pendingDeleteNote = null
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        containerColor = colors.base,
+    ) { padding ->
+        Column(modifier = modifier.fillMaxSize().padding(padding)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = spacing.screenH,
+                        end = spacing.screenH,
+                        top = spacing.m,
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.s),
+            ) {
+                Text(
+                    text = stringResource(R.string.notes_title),
+                    style = ReelTheme.type.titleM,
+                    color = colors.textPrimary,
+                    modifier = Modifier.weight(1f),
+                )
+                ReelButton(
+                    text = stringResource(R.string.notes_new),
+                    onClick = {
+                        if (!loading) onEdit(null)
+                    },
+                    style = ReelButtonStyle.Secondary,
+                    fillWidth = false,
+                    singleLine = true,
+                )
+            }
+            ReelInlineSearchField(
+                value = query,
+                onValueChange = viewModel::onQueryChange,
+                placeholder = stringResource(R.string.notes_search_placeholder),
+                goDescription = stringResource(R.string.notes_search_go),
+                modifier = Modifier.padding(
                     start = spacing.screenH,
                     end = spacing.screenH,
-                    top = spacing.m,
+                    top = spacing.xs,
                 ),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(spacing.s),
-        ) {
-            Text(
-                text = stringResource(R.string.notes_title),
-                style = ReelTheme.type.titleM,
-                color = colors.textPrimary,
+            )
+            val sortedNotes = remember(notes) {
+                notes.sortedWith(compareByDescending<Note> { it.pinned }.thenByDescending { it.updatedAt })
+            }
+            LazyColumn(
                 modifier = Modifier.weight(1f),
-            )
-            ReelButton(
-                text = stringResource(R.string.notes_new),
-                onClick = {
-                    if (!loading) openEditor(null)
-                },
-                style = ReelButtonStyle.Secondary,
-                fillWidth = false,
-                singleLine = true,
-            )
-        }
-        ReelInlineSearchField(
-            value = query,
-            onValueChange = viewModel::onQueryChange,
-            placeholder = stringResource(R.string.notes_search_placeholder),
-            goDescription = stringResource(R.string.notes_search_go),
-            modifier = Modifier.padding(
-                start = spacing.screenH,
-                end = spacing.screenH,
-                top = spacing.xs,
-            ),
-        )
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(
-                start = spacing.screenH,
-                end = spacing.screenH,
-                top = spacing.s,
-                bottom = spacing.xl,
-            ),
-            verticalArrangement = Arrangement.spacedBy(spacing.s),
-        ) {
-            when {
-                loading -> items(4, key = { "notes-skeleton-$it" }) {
-                    NotesSkeletonRow()
-                }
-                notes.isEmpty() && query.isBlank() -> item {
-                    EmptyState(
-                        title = stringResource(R.string.notes_empty_title),
-                        body = stringResource(R.string.notes_empty_body),
-                        ctaLabel = stringResource(R.string.notes_new),
-                        onCta = { openEditor(null) },
-                        orbState = OrbState.Idle,
-                    )
-                }
-                notes.isEmpty() -> item {
-                    Text(
-                        text = stringResource(R.string.notes_search_no_matches),
-                        style = ReelTheme.type.bodyM,
-                        color = colors.textSecondary,
-                    )
-                }
-                else -> items(notes, key = { it.id }) { note ->
-                    NoteRow(
-                        note = note,
-                        onClick = { openEditor(note) },
-                    )
+                contentPadding = PaddingValues(
+                    start = spacing.screenH,
+                    end = spacing.screenH,
+                    top = spacing.s,
+                    bottom = spacing.xl,
+                ),
+                verticalArrangement = Arrangement.spacedBy(spacing.s),
+            ) {
+                when {
+                    loading -> items(4, key = { "notes-skeleton-$it" }) {
+                        NotesSkeletonRow()
+                    }
+                    notes.isEmpty() && query.isBlank() -> item {
+                        EmptyState(
+                            title = stringResource(R.string.notes_empty_title),
+                            body = stringResource(R.string.notes_empty_body),
+                            ctaLabel = stringResource(R.string.notes_new),
+                            onCta = { onEdit(null) },
+                            orbState = OrbState.Idle,
+                        )
+                    }
+                    notes.isEmpty() -> item {
+                        Text(
+                            text = stringResource(R.string.notes_search_no_matches),
+                            style = ReelTheme.type.bodyM,
+                            color = colors.textSecondary,
+                        )
+                    }
+                    else -> items(sortedNotes, key = { it.id }) { note ->
+                        NoteSwipeToDismiss(
+                            note = note,
+                            onDelete = { viewModel.delete(note); pendingDeleteNote = note },
+                            onClick = { onEdit(note.id) },
+                            onPin = { viewModel.togglePin(note) },
+                        )
+                    }
                 }
             }
         }
     }
+}
 
-    if (editorOpen) {
-        AlertDialog(
-            onDismissRequest = { editorOpen = false },
-            title = {
-                Text(
-                    text = stringResource(
-                        if (editing == null) R.string.notes_new else R.string.notes_edit,
-                    ),
-                    style = ReelTheme.type.titleM,
-                    color = colors.textPrimary,
-                )
-            },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(spacing.s),
-                ) {
-                    OutlinedTextField(
-                        value = draftTitle,
-                        onValueChange = { draftTitle = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        textStyle = ReelTheme.type.bodyM,
-                        label = {
-                            Text(
-                                text = stringResource(R.string.notes_field_title),
-                                style = ReelTheme.type.caption,
-                            )
-                        },
-                    )
-                    OutlinedTextField(
-                        value = draftBody,
-                        onValueChange = { draftBody = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        minLines = 4,
-                        maxLines = 10,
-                        textStyle = ReelTheme.type.bodyM,
-                        label = {
-                            Text(
-                                text = stringResource(R.string.notes_field_body),
-                                style = ReelTheme.type.caption,
-                            )
-                        },
-                    )
-                    if (editing != null) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End,
-                        ) {
-                            TextButton(
-                                onClick = {
-                                    val current = editing
-                                    if (current != null) {
-                                        viewModel.delete(current)
-                                    }
-                                    editorOpen = false
-                                },
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.notes_delete),
-                                    color = colors.error,
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val current = editing
-                        val title = draftTitle.trim().ifEmpty {
-                            draftBody.lineSequence().firstOrNull()?.trim()?.take(60)
-                                .orEmpty()
-                                .ifEmpty { "Untitled" }
-                        }
-                        val body = draftBody.trim()
-                        viewModel.save(current, title, body)
-                        editorOpen = false
-                    },
-                    enabled = draftTitle.isNotBlank() || draftBody.isNotBlank(),
-                ) {
-                    Text(
-                        text = stringResource(R.string.notes_save),
-                        color = if (draftTitle.isNotBlank() || draftBody.isNotBlank()) {
-                            colors.accent
-                        } else {
-                            colors.textTertiary
-                        },
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { editorOpen = false }) {
-                    Text(
-                        text = stringResource(R.string.notes_cancel),
-                        color = colors.textSecondary,
-                    )
-                }
-            },
-            containerColor = colors.elevated,
-        )
-    }
+@Composable
+private fun NoteSwipeToDismiss(
+    note: Note,
+    onDelete: () -> Unit,
+    onClick: () -> Unit,
+    onPin: () -> Unit,
+) {
+    val colors = ReelTheme.colors
+    val dismissState = rememberSwipeToDismissBoxState(
+        confirmValueChange = {
+            if (it == SwipeToDismissBoxValue.EndToStart || it == SwipeToDismissBoxValue.StartToEnd) {
+                onDelete()
+                true
+            } else false
+        },
+    )
+    SwipeToDismissBox(
+        state = dismissState,
+        backgroundContent = {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(colors.error.copy(alpha = 0.5f))
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Icon(imageVector = ReelIcons.Trash2, contentDescription = null, tint = colors.textPrimary)
+            }
+        },
+        content = {
+            NoteRow(
+                note = note,
+                onClick = onClick,
+                onPin = onPin,
+            )
+        },
+    )
 }
 
 @Composable
 private fun NoteRow(
     note: Note,
     onClick: () -> Unit,
+    onPin: () -> Unit,
 ) {
     val colors = ReelTheme.colors
     val spacing = ReelTheme.spacing
@@ -276,24 +236,11 @@ private fun NoteRow(
             .fillMaxWidth()
             .reelPress()
             .clickable(onClick = onClick)
-            .padding(vertical = spacing.s),
+            .background(colors.elevated, shape)
+            .padding(spacing.m),
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(spacing.m),
     ) {
-        Box(
-            modifier = Modifier
-                .size(spacing.tile)
-                .clip(shape)
-                .background(colors.elevated),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = ReelIcons.NotebookPen,
-                contentDescription = null,
-                tint = colors.accent,
-                modifier = Modifier.size(spacing.iconS),
-            )
-        }
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(spacing.xxs),
@@ -306,11 +253,18 @@ private fun NoteRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = note.bodyMd.replace('\n', ' '),
+                text = cleanMarkdown(note.bodyMd),
                 style = ReelTheme.type.bodyM,
                 color = colors.textSecondary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
+            )
+        }
+        IconButton(onClick = onPin, modifier = Modifier.size(24.dp)) {
+            Icon(
+                imageVector = if (note.pinned) ReelIcons.PinFilled else ReelIcons.PinOutline,
+                contentDescription = stringResource(if (note.pinned) R.string.notes_unpin else R.string.notes_pin),
+                tint = if (note.pinned) colors.accent else colors.textTertiary,
             )
         }
         Text(
@@ -321,6 +275,16 @@ private fun NoteRow(
             modifier = Modifier.padding(top = 2.dp),
         )
     }
+}
+
+private fun cleanMarkdown(markdown: String): String {
+    return stripFormatTags(markdown)
+        .replace(Regex("^#+\\s*", RegexOption.MULTILINE), "")
+        .replace(Regex("(\\*{1,2}|_{1,2}|~~|==|`)"), "")
+        .replace(Regex("^- \\[([ x])\\]\\s*", RegexOption.MULTILINE), "")
+        .replace(Regex("^[-*+>]\\s*", RegexOption.MULTILINE), "")
+        .replace('\n', ' ')
+        .trim()
 }
 
 @Composable

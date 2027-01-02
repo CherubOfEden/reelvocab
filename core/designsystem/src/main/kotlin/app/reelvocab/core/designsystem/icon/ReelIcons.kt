@@ -98,6 +98,12 @@ object ReelIcons {
             "M7 16h6",
         )
     }
+    val PinOutline: ImageVector by lazy {
+        lucide("Pin", false, "M12 17v5", "M2 12h20", "M12 2v15")
+    }
+    val PinFilled: ImageVector by lazy {
+        lucideFilled("PinFilled", "M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7z")
+    }
     val BookOpenText: ImageVector by lazy {
         lucide("BookOpenText", autoMirror = true,
             "M12 5v16",
@@ -401,6 +407,47 @@ object ReelIcons {
             "M17 21v-8a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v8",
             "M12 3v4a1 1 0 0 0 1 1h4",
         )
+    }
+    val Bold: ImageVector by lazy {
+        lucide("Bold", autoMirror = false,
+            "M6 4h8a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z",
+            "M6 12h9a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z",
+        )
+    }
+    val Italic: ImageVector by lazy {
+        lucide("Italic", autoMirror = false,
+            "M19 4h-9M14 20H5M15 4L9 20",
+        )
+    }
+    val Heading1: ImageVector by lazy {
+        lucide("Heading1", autoMirror = false,
+            "M4 12h8M4 18V6M12 18V6M17 12l3-2v8",
+        )
+    }
+    val List: ImageVector by lazy {
+        lucide("List", autoMirror = false,
+            "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
+        )
+    }
+    val CheckSquare: ImageVector by lazy {
+        lucide("CheckSquare", autoMirror = false,
+            "m9 11 3 3L22 4",
+            "M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11",
+        )
+    }
+    val Palette: ImageVector by lazy {
+        lucide("Palette", autoMirror = false,
+            "M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z",
+            "M13.5 6.5a.5.5 0 1 0 0-1 0.5 0.5 0 0 0 0 1z",
+            "M17.5 10.5a.5.5 0 1 0 0-1 0.5 0.5 0 0 0 0 1z",
+            "M8.5 7.5a.5.5 0 1 0 0-1 0.5 0.5 0 0 0 0 1z",
+            "M6.5 12.5a.5.5 0 1 0 0-1 0.5 0.5 0 0 0 0 1z",
+        )
+    }
+    val XCircle: ImageVector by lazy {
+        lucide("XCircle", autoMirror = false,
+            "M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z",
+            "M15 9l-6 6M9 9l6 6")
     }
 }
 
