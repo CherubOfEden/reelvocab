@@ -99,16 +99,18 @@ class MarkdownTransformationTest {
 
     @Test
     fun testColorTagsHiddenAndStyled() {
+        val fgArgb = 0xFFE53935L
+        val bgArgb = 0xFF1E88E5L
         val transformation = MarkdownTransformation(theme)
         val foreground = transformation.filter(AnnotatedString("A {color:#E53935}hi{/color} B"))
         assertEquals("A hi B", foreground.text.text)
-        val fgStyle = foreground.text.spanStyles.find { it.item.color == Color(0xFFE53935) }
+        val fgStyle = foreground.text.spanStyles.find { it.item.color == Color(fgArgb) }
         assertEquals(2, fgStyle?.start)
         assertEquals(4, fgStyle?.end)
 
         val background = transformation.filter(AnnotatedString("A {bg:#1E88E5}hi{/bg} B"))
         assertEquals("A hi B", background.text.text)
-        val bgStyle = background.text.spanStyles.find { it.item.background == Color(0xFF1E88E5) }
+        val bgStyle = background.text.spanStyles.find { it.item.background == Color(bgArgb) }
         assertEquals(2, bgStyle?.start)
         assertEquals(4, bgStyle?.end)
 
