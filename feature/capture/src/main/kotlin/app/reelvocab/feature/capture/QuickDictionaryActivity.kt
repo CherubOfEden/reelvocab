@@ -21,32 +21,41 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import app.reelvocab.core.data.theme.ThemeLabState
+import app.reelvocab.core.data.theme.ThemeLabStore
 import app.reelvocab.core.designsystem.icon.ReelIcons
-import app.reelvocab.core.designsystem.theme.ReelDarkColors
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.feature.dictionary.DictionaryScreen
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import kotlin.math.roundToInt
 
 @AndroidEntryPoint
 class QuickDictionaryActivity : ComponentActivity() {
 
+    @Inject lateinit var themeLabStore: ThemeLabStore
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         
         setContent {
-            ReelTheme {
+            val labState by themeLabStore.state.collectAsState(initial = ThemeLabState())
+            ReelTheme(
+                darkTheme = true,
+                comboId = labState.activeComboId,
+                comboEdits = labState.editedColors,
+            ) {
                 QuickDictionaryContent(
                     onDismiss = {
                         finish()
@@ -62,6 +71,7 @@ class QuickDictionaryActivity : ComponentActivity() {
 private fun QuickDictionaryContent(
     onDismiss: () -> Unit
 ) {
+    val colors = ReelTheme.colors
     val configuration = LocalConfiguration.current
     val screenHeight = configuration.screenHeightDp.dp
     val sheetHeight = screenHeight * 0.9f
@@ -72,7 +82,7 @@ private fun QuickDictionaryContent(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.4f))
+            .background(colors.overlayDark.copy(alpha = 0.4f))
             .pointerInput(Unit) {
                 detectDragGestures(
                     onDrag = { change, dragAmount ->
@@ -96,7 +106,7 @@ private fun QuickDictionaryContent(
                 .height(sheetHeight)
                 .offset { IntOffset(0, offsetY.roundToInt()) },
             shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-            color = ReelDarkColors.elevated
+            color = colors.elevated
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 // Handle & Close
@@ -112,7 +122,7 @@ private fun QuickDictionaryContent(
                             .width(40.dp)
                             .height(4.dp)
                             .background(
-                                color = ReelDarkColors.textTertiary.copy(alpha = 0.4f),
+                                color = colors.textTertiary.copy(alpha = 0.4f),
                                 shape = RoundedCornerShape(2.dp)
                             )
                     )
@@ -125,7 +135,7 @@ private fun QuickDictionaryContent(
                         Icon(
                             imageVector = ReelIcons.X,
                             contentDescription = "Close",
-                            tint = ReelDarkColors.textSecondary,
+                            tint = colors.textSecondary,
                             modifier = Modifier.size(24.dp)
                         )
                     }

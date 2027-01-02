@@ -9,11 +9,12 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import app.reelvocab.core.domain.model.CustomTheme
 
 private fun ReelColors.toMaterialScheme(dark: Boolean) = if (dark) {
     darkColorScheme(
@@ -44,7 +45,7 @@ private fun ReelColors.toMaterialScheme(dark: Boolean) = if (dark) {
         onError = onAccent,
         inverseSurface = textPrimary,
         inverseOnSurface = base,
-        scrim = Color.Black,
+        scrim = this.scrim.copy(alpha = 1f),
     )
 } else {
     lightColorScheme(
@@ -75,8 +76,13 @@ private fun ReelColors.toMaterialScheme(dark: Boolean) = if (dark) {
         onError = onAccent,
         inverseSurface = textPrimary,
         inverseOnSurface = surface,
-        scrim = Color.Black,
+        scrim = this.scrim.copy(alpha = 1f),
     )
+}
+
+object ReelThemeRuntime {
+    @Volatile
+    var colors: ReelColors = ReelDarkColors
 }
 
 val LocalReelColors = staticCompositionLocalOf { ReelDarkColors }
@@ -88,12 +94,46 @@ fun ReelTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     hapticsEnabled: Boolean = true,
     reduceMotion: Boolean = false,
+    comboId: String? = null,
+    comboEdits: Map<String, List<Long>> = emptyMap(),
+    customThemes: List<CustomTheme> = emptyList(),
+    reeliFollowTheme: Map<String, Boolean> = emptyMap(),
     content: @Composable () -> Unit,
 ) {
-    val reelColors = if (darkTheme) ReelDarkColors else ReelLightColors
-    val scheme = remember(darkTheme) { reelColors.toMaterialScheme(darkTheme) }
+    val advancedIndex = comboId?.takeIf { it.startsWith("adv_") }?.removePrefix("adv_")?.toIntOrNull()
+    val advanced = advancedIndex?.let { AdvancedThemes.getOrNull(it) }
+    val combo = remember(comboId, comboEdits, customThemes, darkTheme) {
+        if (advanced != null) null
+        else comboId?.let { id ->
+            val base = Combos.firstOrNull { it.id == id }
+                ?: customThemes.firstOrNull { it.id == id }?.let { Combo(it.id, it.name, it.colors) }
+            base?.let { b ->
+                val edited = comboEdits[id]
+                if (edited.isNullOrEmpty()) b.copy(colors = b.colors) else b.copy(colors = edited)
+            }
+        }
+    }
+    val reelColors = remember(combo, advanced, darkTheme, reeliFollowTheme) {
+        when {
+            advanced != null -> {
+                val follow = comboId?.let { reeliFollowTheme[it] } ?: true
+                val edited = comboId?.let { comboEdits[it] }
+                val adv = if (edited != null) advanced.copy(dark = edited, light = edited) else advanced
+                advancedToReelColors(adv, darkTheme, follow)
+            }
+            combo != null -> {
+                val follow = reeliFollowTheme[combo.id] ?: false
+                comboReelColors(Combo(combo.id, combo.name, combo.colors), darkTheme, follow)
+            }
+            else -> if (darkTheme) ReelDarkColors else ReelLightColors
+        }
+    }
+    val scheme = remember(reelColors, darkTheme) { reelColors.toMaterialScheme(darkTheme) }
     val motion = rememberReelMotion(reduceMotion)
     val haptics = rememberReelHaptics(hapticsEnabled)
+    SideEffect {
+        ReelThemeRuntime.colors = if (combo != null) reelColors else ReelDarkColors
+    }
 
     CompositionLocalProvider(
         LocalReelColors provides reelColors,

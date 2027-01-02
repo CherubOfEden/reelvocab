@@ -19,7 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -34,6 +33,7 @@ fun FullScreenSmartCapture(
     onDismiss: () -> Unit,
     onConfirm: (Bitmap, android.graphics.Rect) -> Unit,
 ) {
+    val colors = ReelTheme.colors
     val imageBitmap = remember(bitmap) { bitmap.asImageBitmap() }
     var rectLeft by remember { mutableStateOf(bitmap.width * 0.1f) }
     var rectTop by remember { mutableStateOf(bitmap.height * 0.3f) }
@@ -43,7 +43,7 @@ fun FullScreenSmartCapture(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black),
+            .background(colors.overlayDark),
     ) {
         androidx.compose.foundation.Image(
             bitmap = imageBitmap,
@@ -75,7 +75,7 @@ fun FullScreenSmartCapture(
             val bottom = rectBottom * scaleY
 
             // Scrim
-            val scrimColor = Color.Black.copy(alpha = 0.5f)
+            val scrimColor = colors.overlayDark.copy(alpha = 0.5f)
             drawRect(scrimColor, topLeft = Offset.Zero, size = Size(size.width, top))
             drawRect(scrimColor, topLeft = Offset(0f, bottom), size = Size(size.width, size.height - bottom))
             drawRect(scrimColor, topLeft = Offset(0f, top), size = Size(left, bottom - top))
@@ -83,7 +83,7 @@ fun FullScreenSmartCapture(
 
             // Border
             drawRect(
-                color = Color.White,
+                color = colors.overlayLight,
                 topLeft = Offset(left, top),
                 size = Size(right - left, bottom - top),
                 style = Stroke(width = 3.dp.toPx()),
@@ -91,10 +91,10 @@ fun FullScreenSmartCapture(
 
             // Draggable handles at corners
             val handleRadius = 12.dp.toPx()
-            drawCircle(Color.White, radius = handleRadius, center = Offset(left, top))
-            drawCircle(Color.White, radius = handleRadius, center = Offset(right, top))
-            drawCircle(Color.White, radius = handleRadius, center = Offset(left, bottom))
-            drawCircle(Color.White, radius = handleRadius, center = Offset(right, bottom))
+            drawCircle(colors.overlayLight, radius = handleRadius, center = Offset(left, top))
+            drawCircle(colors.overlayLight, radius = handleRadius, center = Offset(right, top))
+            drawCircle(colors.overlayLight, radius = handleRadius, center = Offset(left, bottom))
+            drawCircle(colors.overlayLight, radius = handleRadius, center = Offset(right, bottom))
         }
 
         Row(

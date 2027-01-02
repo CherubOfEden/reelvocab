@@ -23,6 +23,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.reelvocab.core.common.DiagLog
 import app.reelvocab.core.data.db.ReminderHistoryDao
 import app.reelvocab.core.data.reminders.ReminderReviewTarget
+import app.reelvocab.core.data.theme.ThemeLabState
+import app.reelvocab.core.data.theme.ThemeLabStore
 import app.reelvocab.core.designsystem.component.AuroraBackground
 import app.reelvocab.core.designsystem.component.LoadingState
 import app.reelvocab.core.designsystem.theme.ReelTheme
@@ -52,6 +54,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var reviewTarget: ReminderReviewTarget
     @Inject lateinit var historyDao: ReminderHistoryDao
     @Inject lateinit var diagnosticsStore: ReminderDiagnosticsStore
+    @Inject lateinit var themeLabStore: ThemeLabStore
     @Inject lateinit var clock: Clock
 
     private val viewModel: MainViewModel by viewModels()
@@ -71,6 +74,7 @@ class MainActivity : ComponentActivity() {
             var themeMode by remember { mutableStateOf(AppearancePrefs.themeMode(this)) }
             var hapticsEnabled by remember { mutableStateOf(FeelPrefs.hapticsEnabled(this)) }
             var reduceMotion by remember { mutableStateOf(FeelPrefs.reduceMotion(this)) }
+            val labState by themeLabStore.state.collectAsStateWithLifecycle(initialValue = ThemeLabState())
             val darkTheme = when (themeMode) {
                 ThemeMode.System -> isSystemInDarkTheme()
                 ThemeMode.Dark -> true
@@ -80,6 +84,8 @@ class MainActivity : ComponentActivity() {
                 darkTheme = darkTheme,
                 hapticsEnabled = hapticsEnabled,
                 reduceMotion = reduceMotion,
+                comboId = labState.activeComboId,
+                comboEdits = labState.editedColors,
             ) {
                 SideEffect {
                     WindowCompat.getInsetsController(window, window.decorView).apply {

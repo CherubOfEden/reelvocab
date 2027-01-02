@@ -34,7 +34,9 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import app.reelvocab.core.designsystem.theme.ReelDarkColors
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import app.reelvocab.core.designsystem.theme.ReelThemeRuntime
 import app.reelvocab.core.domain.model.MediaVaultRepository
 import app.reelvocab.core.domain.model.VaultItem
 import app.reelvocab.core.domain.model.VaultKind
@@ -117,12 +119,15 @@ class CaptureSessionService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var windowManager: WindowManager
     private var pill: View? = null
+    private var pillFrameOwner: OverlayOwner? = null
+    private var modeMenu: View? = null
+    private var pauseBar: View? = null
+    private var reeliBubble: ReeliBubbleView? = null
     private var projection: MediaProjection? = null
     private var ghosting = false
     @Volatile private var recordingActive = false
     private var pillPosition = Pair(0, 0)
     private var session: app.reelvocab.feature.capture.session.CaptureSession? = null
-    private var pauseBar: View? = null
     private var wakeLock: android.os.PowerManager.WakeLock? = null
     private var cancelTarget: View? = null
     private var cancelTargetParams: WindowManager.LayoutParams? = null
@@ -169,6 +174,7 @@ class CaptureSessionService : Service() {
         if (isActiveUse || recordingActive) return
         if (stateManager.state == BubbleState.Awake) {
             stateManager.transitionToSleeping()
+            reeliBubble?.showSleep()
             val settings = CapturePreferences.bubbleSettings(this)
             // ViewPropertyAnimator must run on the main looper.
             handler.post {
@@ -181,6 +187,7 @@ class CaptureSessionService : Service() {
     private fun transitionToAwake() {
         if (stateManager.state == BubbleState.Sleeping) {
             stateManager.transitionToAwake()
+            reeliBubble?.showIdle()
             // ViewPropertyAnimator must run on the main looper.
             handler.post {
                 pill?.animate()?.alpha(1.0f)?.setDuration(200)?.start()
@@ -282,7 +289,7 @@ class CaptureSessionService : Service() {
                 (view.background as? GradientDrawable)?.apply {
                     shape = GradientDrawable.OVAL
                     if (settings.bubbleBorderSize > 0f) {
-                        setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), android.graphics.Color.parseColor("#157F91"))
+                        setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), ReelThemeRuntime.colors.actionFill.toArgb())
                     } else {
                         setStroke(0, android.graphics.Color.TRANSPARENT)
                     }
@@ -299,7 +306,7 @@ class CaptureSessionService : Service() {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = rectHeight / 2f
                     if (settings.bubbleBorderSize > 0f) {
-                        setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), android.graphics.Color.parseColor("#157F91"))
+                        setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), ReelThemeRuntime.colors.actionFill.toArgb())
                     } else {
                         setStroke(0, android.graphics.Color.TRANSPARENT)
                     }
@@ -332,7 +339,7 @@ class CaptureSessionService : Service() {
             (view.background as? GradientDrawable)?.apply {
                 shape = GradientDrawable.OVAL
                 if (settings.bubbleBorderSize > 0f) {
-                    setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), android.graphics.Color.parseColor("#157F91"))
+                    setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), ReelThemeRuntime.colors.actionFill.toArgb())
                 } else {
                     setStroke(0, android.graphics.Color.TRANSPARENT)
                 }
@@ -349,7 +356,7 @@ class CaptureSessionService : Service() {
             (view.background as? GradientDrawable)?.apply {
                 shape = GradientDrawable.OVAL
                 if (settings.bubbleBorderSize > 0f) {
-                    setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), android.graphics.Color.parseColor("#157F91"))
+                    setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), ReelThemeRuntime.colors.actionFill.toArgb())
                 } else {
                     setStroke(0, android.graphics.Color.TRANSPARENT)
                 }
@@ -368,7 +375,6 @@ class CaptureSessionService : Service() {
         }
     }
     private var capturing = false
-    private var modeMenu: View? = null
     private var captureGeneration = 0L
     private var captureRetries = 0
     private var wordConsentInFlight = false
@@ -463,6 +469,7 @@ class CaptureSessionService : Service() {
                 setGhostMode(true)
                 // Recording is now in progress; pause the sleep countdown.
                 setActiveUse(true)
+                reeliBubble?.showListening()
             }
 
             ACTION_RECORDING_STOPPED -> {
@@ -474,6 +481,7 @@ class CaptureSessionService : Service() {
                 if (isRunning && pill == null) ensurePill()
                 // Bubble is awake again after recording; resume the idle timer.
                 setActiveUse(false)
+                reeliBubble?.showIdle()
             }
 
             ACTION_RELEASE_CAPTURE -> releaseCaptureSession()
@@ -562,9 +570,9 @@ class CaptureSessionService : Service() {
         val pillFrame = FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(ReelDarkColors.base.toArgb())
+                setColor(ReelThemeRuntime.colors.base.toArgb())
                 if (settings.bubbleBorderSize > 0f) {
-                    setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), android.graphics.Color.parseColor("#157F91"))
+                    setStroke((settings.bubbleBorderSize * density).roundToInt().coerceAtLeast(1), ReelThemeRuntime.colors.actionFill.toArgb())
                 } else {
                     setStroke(0, android.graphics.Color.TRANSPARENT)
                 }
@@ -572,27 +580,31 @@ class CaptureSessionService : Service() {
             elevation = 10f * density
             contentDescription = getString(R.string.capture_pill_description)
         }
+        pillFrameOwner = OverlayOwner()
+        pillFrameOwner?.let { owner ->
+            pillFrame.setViewTreeLifecycleOwner(owner)
+            pillFrame.setViewTreeSavedStateRegistryOwner(owner)
+            owner.start()
+        }
         pillFrame.alpha = if (ghosting) CapturePreferences.ghostOpacity(this) else 1.0f
         val iconSize = (PILL_ICON_DP * density).roundToInt()
-        pillFrame.addView(
-            ImageView(this).apply {
-                id = R.id.bubble_icon
-                setImageResource(R.drawable.ic_reeli_bubble)
-                layoutParams = FrameLayout.LayoutParams(
-                    iconSize,
-                    iconSize,
-                    Gravity.CENTER,
-                )
-            },
-        )
+        reeliBubble = ReeliBubbleView(this).apply {
+            id = R.id.bubble_icon
+            layoutParams = FrameLayout.LayoutParams(
+                iconSize,
+                iconSize,
+                Gravity.CENTER,
+            )
+        }
+        pillFrame.addView(reeliBubble)
         pillFrame.addView(
             TextView(this).apply {
                 id = R.id.bubble_text
                 visibility = View.GONE
                 textSize = 12f
-                setTextColor(ReelDarkColors.textPrimary.toArgb())
+                setTextColor(ReelThemeRuntime.colors.textPrimary.toArgb())
                 typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-                setShadowLayer(4f, 0f, 1f, android.graphics.Color.BLACK)
+                setShadowLayer(4f, 0f, 1f, ReelThemeRuntime.colors.overlayDark.toArgb())
                 layoutParams = FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.WRAP_CONTENT,
                     FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -911,8 +923,8 @@ class CaptureSessionService : Service() {
             orientation = LinearLayout.HORIZONTAL
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                setColor(ReelDarkColors.base.toArgb())
-                setStroke((1f * density).roundToInt().coerceAtLeast(1), ReelDarkColors.accent.toArgb())
+                setColor(ReelThemeRuntime.colors.base.toArgb())
+                setStroke((1f * density).roundToInt().coerceAtLeast(1), ReelThemeRuntime.colors.accent.toArgb())
             }
             setPadding((12 * density).toInt(), (6 * density).toInt(), (12 * density).toInt(), (6 * density).toInt())
             elevation = 12f * density
@@ -921,7 +933,7 @@ class CaptureSessionService : Service() {
 
         // Duration display
         val durationText = TextView(this).apply {
-            setTextColor(ReelDarkColors.textPrimary.toArgb())
+            setTextColor(ReelThemeRuntime.colors.textPrimary.toArgb())
             textSize = 14f
             text = formatDuration(RecordingService.getElapsedMs(this@CaptureSessionService))
             setPadding(0, 0, (8 * density).toInt(), 0)
@@ -953,12 +965,12 @@ class CaptureSessionService : Service() {
             }
             btn.addView(ImageView(this).apply {
                 setImageResource(iconRes)
-                setColorFilter(ReelDarkColors.accent.toArgb())
+                setColorFilter(ReelThemeRuntime.colors.accent.toArgb())
                 layoutParams = LinearLayout.LayoutParams((18 * density).toInt(), (18 * density).toInt())
             })
             btn.addView(TextView(this).apply {
                 this.text = text
-                setTextColor(ReelDarkColors.textPrimary.toArgb())
+                setTextColor(ReelThemeRuntime.colors.textPrimary.toArgb())
                 textSize = 14f
                 setPadding((8 * density).toInt(), 0, 0, 0)
             })
@@ -1041,6 +1053,7 @@ class CaptureSessionService : Service() {
     }
 
     private fun requestWordCapture(mode: WordCaptureMode? = null) {
+        reeliBubble?.showThinking()
         val now = System.currentTimeMillis()
         DiagLog.log("REQUEST_WORD_CAPTURE ENTER mode=$mode time=$now session=${session?.hashCode()}, valid=${session?.isProjectionValid()}, capturing=$capturing")
         Log.e("CAPTURE_DEBUG", "REQUEST_WORD_CAPTURE ENTER mode=$mode, capturing=$capturing, session=$session")
@@ -1168,8 +1181,8 @@ class CaptureSessionService : Service() {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 14f * density
-                setColor(ReelDarkColors.base.toArgb())
-                setStroke((1f * density).roundToInt().coerceAtLeast(1), ReelDarkColors.accentMuted.toArgb())
+                setColor(ReelThemeRuntime.colors.base.toArgb())
+                setStroke((1f * density).roundToInt().coerceAtLeast(1), ReelThemeRuntime.colors.accentMuted.toArgb())
             }
             setPadding(
                 (8 * density).toInt(),
@@ -1188,7 +1201,7 @@ class CaptureSessionService : Service() {
                     text = title
                     textSize = 10f
                     typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-                    setTextColor(ReelDarkColors.textTertiary.toArgb())
+                    setTextColor(ReelThemeRuntime.colors.textTertiary.toArgb())
                     letterSpacing = 0.12f
                     setPadding(
                         (18 * density).toInt(),
@@ -1218,7 +1231,7 @@ class CaptureSessionService : Service() {
                         text = label
                         textSize = 15f
                         typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-                        setTextColor(ReelDarkColors.textPrimary.toArgb())
+                        setTextColor(ReelThemeRuntime.colors.textPrimary.toArgb())
                         layoutParams = LinearLayout.LayoutParams(
                             0,
                             LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -1231,7 +1244,7 @@ class CaptureSessionService : Service() {
                         View(context).apply {
                             background = GradientDrawable().apply {
                                 shape = GradientDrawable.OVAL
-                                setColor(ReelDarkColors.gold.toArgb())
+                                setColor(ReelThemeRuntime.colors.gold.toArgb())
                             }
                             layoutParams = LinearLayout.LayoutParams(
                                 (6 * density).toInt(),
@@ -1552,6 +1565,7 @@ class CaptureSessionService : Service() {
                 }
 
                 Log.e("CAPTURE_DEBUG", "Launching UI activity")
+                reeliBubble?.showHappy()
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                     captureRetries = 0
                     val mode = pendingWordMode
@@ -1658,6 +1672,8 @@ class CaptureSessionService : Service() {
         val current = pill ?: return
         Log.e("BUBBLE_DEBUG", "REMOVING bubble view", Throwable())
         pill = null
+        pillFrameOwner?.stop()
+        pillFrameOwner = null
         runCatching { windowManager.removeView(current) }
     }
 
@@ -1670,8 +1686,8 @@ class CaptureSessionService : Service() {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 // Quiet-luxury palette: dark charcoal fill, muted bronze ring.
-                setColor(ReelDarkColors.elevated.toArgb())
-                setStroke((2f * density).roundToInt().coerceAtLeast(1), ReelDarkColors.gold.toArgb())
+                setColor(ReelThemeRuntime.colors.elevated.toArgb())
+                setStroke((2f * density).roundToInt().coerceAtLeast(1), ReelThemeRuntime.colors.gold.toArgb())
             }
             elevation = 12f * density
             // Purely visual until Cancel Mode is entered.
@@ -1682,7 +1698,7 @@ class CaptureSessionService : Service() {
             ImageView(this).apply {
                 setImageResource(android.R.drawable.ic_menu_close_clear_cancel)
                 // Muted bronze "X" to match the accent.
-                setColorFilter(ReelDarkColors.gold.toArgb())
+                setColorFilter(ReelThemeRuntime.colors.gold.toArgb())
                 val icon = (size * 0.45f).roundToInt()
                 layoutParams = FrameLayout.LayoutParams(icon, icon, Gravity.CENTER)
             },

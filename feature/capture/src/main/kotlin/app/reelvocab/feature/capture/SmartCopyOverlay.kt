@@ -109,7 +109,7 @@ fun SmartCopyOverlay(
             Column(modifier = Modifier.padding(top = 40.dp, start = 16.dp).zIndex(2f)) {
                 Text(
                     text = "words=${words.size} view=${viewSize.width}x${viewSize.height} bitmap=${bitmap.width}x${bitmap.height} firstBox=$firstBoxStr",
-                    color = Color.Yellow,
+                    color = colors.overlayWarm,
                     fontSize = 11.sp
                 )
             }
@@ -151,7 +151,7 @@ fun SmartCopyOverlay(
                         word.bounds?.let { bounds ->
                             val rect = boundsToPx(bounds, size.width, size.height)
                             drawRect(
-                                color = Color.Red.copy(alpha = 0.6f),
+                                color = colors.overlayError.copy(alpha = 0.6f),
                                 topLeft = Offset(rect.left.toFloat(), rect.top.toFloat()),
                                 size = UiSize(rect.width().toFloat(), rect.height().toFloat()),
                                 style = Stroke(width = 1.dp.toPx())
@@ -175,7 +175,7 @@ fun SmartCopyOverlay(
                 // 3. Draw Green Dot at touch position (only if SMARTCAP_DEBUG is true)
                 if (SmartCapConfig.SMARTCAP_DEBUG) {
                     lastTouchPos?.let { pos ->
-                        drawCircle(color = Color.Green, radius = 6.dp.toPx(), center = pos)
+                        drawCircle(color = colors.overlaySuccess, radius = 6.dp.toPx(), center = pos)
                     }
                 }
             }
@@ -202,7 +202,7 @@ fun SmartCopyOverlay(
             ) {
                 Text(
                     text = "Cancel",
-                    color = Color.White,
+                    color = colors.overlayLight,
                     fontSize = 13.sp
                 )
             }

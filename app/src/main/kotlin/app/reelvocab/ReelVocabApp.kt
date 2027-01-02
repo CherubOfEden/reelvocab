@@ -9,10 +9,20 @@ import app.reelvocab.reminders.ReminderCoordinator
 import app.reelvocab.reminders.ReminderScheduler
 import app.reelvocab.core.common.DiagLog
 import app.reelvocab.core.data.feed.FeedScheduler
+import app.reelvocab.core.data.theme.ThemeLabStore
+import app.reelvocab.core.designsystem.theme.Combos
+import app.reelvocab.core.designsystem.theme.ReelDarkColors
+import app.reelvocab.core.designsystem.theme.ReelThemeRuntime
+import app.reelvocab.core.designsystem.theme.comboReelColors
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 
 import java.io.File
 import java.text.SimpleDateFormat
@@ -24,6 +34,8 @@ class ReelVocabApp : Application(), Configuration.Provider {
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
     @Inject lateinit var reminderCoordinator: ReminderCoordinator
+    @Inject lateinit var themeLabStore: ThemeLabStore
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
@@ -36,6 +48,22 @@ class ReelVocabApp : Application(), Configuration.Provider {
         reminderCoordinator.start()
         ReminderScheduler.scheduleIfEnabled(this)
         FeedScheduler.schedulePeriodic(this)
+        appScope.launch {
+            themeLabStore.state.collect { state ->
+                val id = state.activeComboId
+                val combo = id?.let { comboId ->
+                    Combos.firstOrNull { it.id == comboId }?.let { base ->
+                        val edited = state.editedColors[id]
+                        if (edited.isNullOrEmpty()) base else base.copy(colors = edited)
+                    }
+                }
+                ReelThemeRuntime.colors = if (combo != null) {
+                    comboReelColors(combo, dark = true)
+                } else {
+                    ReelDarkColors
+                }
+            }
+        }
         
         if (BuildConfig.DEBUG) {
             val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()

@@ -340,7 +340,7 @@ fun SmartOkOverlay(
                     word.bounds?.let { bounds ->
                         val rect = boundsToPx(bounds, actualViewWidth, actualViewHeight)
                         drawRect(
-                            color = Color.Red.copy(alpha = 0.5f),
+                            color = colors.overlayError.copy(alpha = 0.5f),
                             topLeft = Offset(rect.left.toFloat(), rect.top.toFloat()),
                             size = UiSize(rect.width().toFloat(), rect.height().toFloat()),
                             style = Stroke(width = 1.dp.toPx())
@@ -407,7 +407,7 @@ fun SmartOkOverlay(
             // 4. Draw Green Dot at last touch position (only if SMARTCAP_DEBUG is true)
             if (SmartCapConfig.SMARTCAP_DEBUG) {
                 lastTouchPos?.let { pos ->
-                    drawCircle(color = Color.Green, radius = 6.dp.toPx(), center = pos)
+                    drawCircle(color = colors.overlaySuccess, radius = 6.dp.toPx(), center = pos)
                 }
             }
         }
@@ -435,7 +435,7 @@ fun SmartOkOverlay(
                 ) {
                     Text(
                         text = "Cancel",
-                        color = Color.White,
+                        color = colors.overlayLight,
                         fontSize = 13.sp
                     )
                 }

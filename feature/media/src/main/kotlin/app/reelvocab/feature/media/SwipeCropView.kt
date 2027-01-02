@@ -2,13 +2,14 @@ package app.reelvocab.feature.media
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
+import androidx.compose.ui.graphics.toArgb
+import app.reelvocab.core.designsystem.theme.ReelThemeRuntime
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -58,24 +59,24 @@ class SwipeCropView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs
     private var vStart = 0f
     
     private val bgPaint = Paint().apply {
-        color = Color.BLACK
+        color = ReelThemeRuntime.colors.overlayDark.toArgb()
         alpha = 120
     }
-    
+
     private val borderPaint = Paint().apply {
         style = Paint.Style.STROKE
         strokeWidth = 2 * d
-        color = Color.WHITE
+        color = ReelThemeRuntime.colors.overlayLight.toArgb()
     }
-    
+
     private val textPaint = Paint().apply {
-        color = Color.WHITE
+        color = ReelThemeRuntime.colors.overlayLight.toArgb()
         textSize = 14 * d
         isAntiAlias = true
     }
-    
+
     private val hintPaint = Paint().apply {
-        color = Color.YELLOW
+        color = ReelThemeRuntime.colors.overlayWarm.toArgb()
         textSize = 12 * d
         isAntiAlias = true
     }

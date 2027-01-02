@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -41,11 +42,6 @@ import app.reelvocab.core.domain.model.Note
 import app.reelvocab.feature.notes.editor.*
 import app.reelvocab.feature.notes.R
 import kotlinx.coroutines.delay
-
-private val noteColorPalette = listOf(
-    0xFFE53935, 0xFFFB8C00, 0xFFFDD835, 0xFF43A047, 0xFF00897B,
-    0xFF1E88E5, 0xFF3949AB, 0xFF8E24AA, 0xFFD81B60, 0xFF757575,
-)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -434,15 +430,15 @@ fun NoteEditorScreen(
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
-                                    noteColorPalette.forEach { argb ->
+                                    colors.noteSwatches.forEach { swatch ->
                                         Box(
                                             modifier = Modifier
                                                 .size(24.dp)
                                                 .clip(CircleShape)
-                                                .background(Color(argb))
+                                                .background(swatch)
                                                 .clickable {
                                                     colorMenuExpanded = false
-                                                    updateState(editorController.apply { EditCommands.applyColor(it, argb, colorBackground) })
+                                                    updateState(editorController.apply { EditCommands.applyColor(it, swatch.toArgb().toLong() and 0xFFFFFFFFL, colorBackground) })
                                                 },
                                         )
                                     }

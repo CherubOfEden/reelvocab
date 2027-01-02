@@ -31,6 +31,7 @@ android {
 }
 
 dependencies {
+    api(project(":core:domain"))
     api(libs.androidx.core.ktx)
     api(platform(libs.androidx.compose.bom))
     api(libs.androidx.compose.ui)
