@@ -3,6 +3,8 @@ package app.reelvocab.feature.notes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -11,12 +13,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInsets
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.BringIntoViewRequester
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.reelvocab.core.designsystem.component.reelPress
@@ -67,18 +69,21 @@ fun NoteEditorScreen(
     var menuExpanded by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
-    val imeInsets = LocalWindowInsets.current.ime
+    val imeInsets = WindowInsets.ime
     val density = LocalDensity.current
 
     var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
-    val bringIntoViewRequester = remember { RememberBringIntoViewRequester() }
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
 
-    val imeBottom = with(density) { imeInsets.getBottom() }
+    val imeBottom = imeInsets.getBottom(density)
 
     LaunchedEffect(textFieldValue.selection, imeBottom, layoutResult) {
         layoutResult?.let { layout ->
-            val cursorOffset = textFieldValue.selection.end
-            val rect = layout.getCursorRect(cursorOffset)
+            val transformedSelection = transformation
+                .filter(AnnotatedString(textFieldValue.text))
+                .offsetMapping
+                .originalToTransformed(textFieldValue.selection.end)
+            val rect = layout.getCursorRect(transformedSelection)
             bringIntoViewRequester.bringIntoView(rect)
         }
     }
@@ -239,20 +244,20 @@ fun NoteEditorScreen(
                         }
                     },
                 )
+            }
 
-                val undoPainter = painterResource(R.drawable.ic_editor_undo)
-                val redoPainter = painterResource(R.drawable.ic_editor_redo)
+            val undoPainter = painterResource(R.drawable.ic_editor_undo)
+            val redoPainter = painterResource(R.drawable.ic_editor_redo)
 
-                LazyRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(colors.elevated)
-                        .height(44.dp)
-                        .padding(bottom = imeBottom),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    contentPadding = PaddingValues(horizontal = spacing.s),
-                ) {
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.elevated)
+                    .height(44.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                contentPadding = PaddingValues(horizontal = spacing.s),
+            ) {
                     item {
                         IconButton(
                             onClick = { updateState(editorController.undo() ?: editorController.state) },
@@ -310,7 +315,6 @@ fun NoteEditorScreen(
                         }
                     }
                 }
-            }
 
             if (showDeleteConfirm) {
                 AlertDialog(
@@ -340,9 +344,4 @@ fun NoteEditorScreen(
             }
         }
     }
-}
-
-@Composable
-private fun RememberBringIntoViewRequester(): BringIntoViewRequester {
-    return remember { BringIntoViewRequester() }
 }

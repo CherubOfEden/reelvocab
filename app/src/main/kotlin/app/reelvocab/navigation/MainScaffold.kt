@@ -337,6 +337,7 @@ fun MainScaffold(
 
     val isPlayerRoute = currentRoute?.contains(PlayerRoute::class.qualifiedName ?: "") == true
     val isEditorRoute = currentRoute?.contains(EditorRoute::class.qualifiedName ?: "") == true
+    val isNoteEditorRoute = currentRoute?.contains(NoteEditorRoute::class.qualifiedName ?: "") == true
     val showMiniPlayer = currentRoute?.contains(PlayerRoute::class.qualifiedName ?: "") != true
     val pipActive by CaptureSessionService.runningFlow.collectAsStateWithLifecycle()
     LaunchedEffect(guideState.active, guideState.step, pipActive) {
@@ -378,8 +379,8 @@ fun MainScaffold(
             keepPlayerChromeHidden = false
         }
     }
-    val showBottomBar = !isPlayerRoute && !isEditorRoute && !keepPlayerChromeHidden
-    val immersivePlayer = isPlayerRoute || keepPlayerChromeHidden
+    val showBottomBar = !isPlayerRoute && !isEditorRoute && !isNoteEditorRoute && !keepPlayerChromeHidden
+    val immersivePlayer = isPlayerRoute || keepPlayerChromeHidden || isNoteEditorRoute
     fun isTabRoute(route: String?): Boolean =
         tabRoutes.any { name -> route?.contains(name) == true }
 
