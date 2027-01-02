@@ -2,6 +2,7 @@ package app.reelvocab.core.designsystem.theme
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import app.reelvocab.core.domain.model.CustomTheme
 
 val DeepDarkSurface = Color(0xFF222B32)
 val DeepLightSurface = Color(0xFFFFFFFF)
@@ -298,7 +299,6 @@ val Combos = listOf(
 val RoleLabels = listOf("Background", "Cards", "Drawer and sheets", "Main text", "Soft text", "Divider lines", "Main button", "Text on button", "Accent: links, icons, word bars", "Selected tab", "Notification badge", "Badge number", "Streak and reward", "Delete and error")
 val ReeliLabels = listOf("Reeli clapper, ears, outline", "Reeli face", "Reeli eyes and mouth", "Reeli stripes and pupils")
 data class Advanced(val name: String, val dark: List<Long>, val light: List<Long>)
-data class CustomTheme(val id: String, val name: String, val colors: List<Long>)
 fun hex(s: String) = s.split(" ").map { 0xFF000000 or it.toLong(16) }
 val AdvancedThemes = listOf(
     Advanced("Deep Slate Cyan",
