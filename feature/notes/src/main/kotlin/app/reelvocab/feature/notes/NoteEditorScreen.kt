@@ -70,7 +70,7 @@ fun NoteEditorScreen(
     val density = LocalDensity.current
 
     var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
-    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+    val bringIntoViewRequester = remember { RememberBringIntoViewRequester() }
 
     val imeBottom = with(density) { imeInsets.getBottom() }
 
@@ -100,14 +100,12 @@ fun NoteEditorScreen(
         viewModel.save(existingNote, currentTitle, currentText)
     }
 
-    // Autosave after 600ms of no typing
     LaunchedEffect(textFieldValue.text, title) {
         if (isNew && !hasContent) return@LaunchedEffect
         delay(600)
         performSave()
     }
 
-    // App pause save
     DisposableEffect(Unit) {
         onDispose {
             performSave()
@@ -126,7 +124,6 @@ fun NoteEditorScreen(
                 .navigationBarsPadding()
                 .imePadding(),
         ) {
-            // Top Bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -186,7 +183,6 @@ fun NoteEditorScreen(
                 }
             }
 
-            // Title & Editor
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -238,7 +234,7 @@ fun NoteEditorScreen(
                                     color = colors.textTertiary,
                                 )
                             }
-innerTextField()
+                            innerTextField()
                         }
                     },
                 )
@@ -256,90 +252,96 @@ innerTextField()
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     contentPadding = PaddingValues(horizontal = spacing.s),
                 ) {
-                item {
-                    IconButton(
-                        onClick = { updateState(editorController.undo() ?: editorController.state) },
-                        modifier = Modifier.size(40.dp, 44.dp),
-                    ) {
-                        Icon(painter = undoPainter, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                    item {
+                        IconButton(
+                            onClick = { updateState(editorController.undo() ?: editorController.state) },
+                            modifier = Modifier.size(40.dp, 44.dp),
+                        ) {
+                            Icon(painter = undoPainter, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                        }
                     }
-                }
-                item {
-                    IconButton(
-                        onClick = { updateState(editorController.redo() ?: editorController.state) },
-                        modifier = Modifier.size(40.dp, 44.dp),
-                    ) {
-                        Icon(painter = redoPainter, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                    item {
+                        IconButton(
+                            onClick = { updateState(editorController.redo() ?: editorController.state) },
+                            modifier = Modifier.size(40.dp, 44.dp),
+                        ) {
+                            Icon(painter = redoPainter, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                        }
                     }
-                }
-                item {
-                    IconButton(
-                        onClick = { updateState(editorController.apply { EditCommands.toggleInline(it, EditCommands.BOLD) }) },
-                        modifier = Modifier.size(40.dp, 44.dp),
-                    ) {
-                        Icon(imageVector = ReelIcons.Bold, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                    item {
+                        IconButton(
+                            onClick = { updateState(editorController.apply { EditCommands.toggleInline(it, EditCommands.BOLD) }) },
+                            modifier = Modifier.size(40.dp, 44.dp),
+                        ) {
+                            Icon(imageVector = ReelIcons.Bold, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                        }
                     }
-                }
-                item {
-                    IconButton(
-                        onClick = { updateState(editorController.apply { EditCommands.toggleInline(it, EditCommands.ITALIC) }) },
-                        modifier = Modifier.size(40.dp, 44.dp),
-                    ) {
-                        Icon(imageVector = ReelIcons.Italic, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                    item {
+                        IconButton(
+                            onClick = { updateState(editorController.apply { EditCommands.toggleInline(it, EditCommands.ITALIC) }) },
+                            modifier = Modifier.size(40.dp, 44.dp),
+                        ) {
+                            Icon(imageVector = ReelIcons.Italic, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                        }
                     }
-                }
-                item {
-                    IconButton(
-                        onClick = { updateState(editorController.apply { EditCommands.setHeading(it, 1) }) },
-                        modifier = Modifier.size(40.dp, 44.dp),
-                    ) {
-                        Icon(imageVector = ReelIcons.Heading1, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                    item {
+                        IconButton(
+                            onClick = { updateState(editorController.apply { EditCommands.setHeading(it, 1) }) },
+                            modifier = Modifier.size(40.dp, 44.dp),
+                        ) {
+                            Icon(imageVector = ReelIcons.Heading1, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                        }
                     }
-                }
-                item {
-                    IconButton(
-                        onClick = { updateState(editorController.apply { EditCommands.toggleBullet(it) }) },
-                        modifier = Modifier.size(40.dp, 44.dp),
-                    ) {
-                        Icon(imageVector = ReelIcons.List, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                    item {
+                        IconButton(
+                            onClick = { updateState(editorController.apply { EditCommands.toggleBullet(it) }) },
+                            modifier = Modifier.size(40.dp, 44.dp),
+                        ) {
+                            Icon(imageVector = ReelIcons.List, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                        }
                     }
-                }
-                item {
-                    IconButton(
-                        onClick = { updateState(editorController.apply { EditCommands.toggleChecklist(it) }) },
-                        modifier = Modifier.size(40.dp, 44.dp),
-                    ) {
-                        Icon(imageVector = ReelIcons.CheckSquare, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                    item {
+                        IconButton(
+                            onClick = { updateState(editorController.apply { EditCommands.toggleChecklist(it) }) },
+                            modifier = Modifier.size(40.dp, 44.dp),
+                        ) {
+                            Icon(imageVector = ReelIcons.CheckSquare, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                        }
                     }
                 }
             }
-        }
 
-        if (showDeleteConfirm) {
-            AlertDialog(
-                onDismissRequest = { showDeleteConfirm = false },
-                title = { Text(stringResource(R.string.notes_delete), color = colors.textPrimary) },
-                text = { Text(stringResource(R.string.notes_delete_confirm), color = colors.textSecondary) },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            showDeleteConfirm = false
-                            if (existingNote != null) {
-                                viewModel.delete(existingNote)
-                            }
-                            onBack()
-                        },
-                    ) {
-                        Text(stringResource(R.string.notes_delete), color = colors.error)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showDeleteConfirm = false }) {
-                        Text(stringResource(R.string.notes_cancel), color = colors.textSecondary)
-                    }
-                },
-                containerColor = colors.elevated,
-            )
+            if (showDeleteConfirm) {
+                AlertDialog(
+                    onDismissRequest = { showDeleteConfirm = false },
+                    title = { Text(stringResource(R.string.notes_delete), color = colors.textPrimary) },
+                    text = { Text(stringResource(R.string.notes_delete_confirm), color = colors.textSecondary) },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                showDeleteConfirm = false
+                                if (existingNote != null) {
+                                    viewModel.delete(existingNote)
+                                }
+                                onBack()
+                            },
+                        ) {
+                            Text(stringResource(R.string.notes_delete), color = colors.error)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showDeleteConfirm = false }) {
+                            Text(stringResource(R.string.notes_cancel), color = colors.textSecondary)
+                        }
+                    },
+                    containerColor = colors.elevated,
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun RememberBringIntoViewRequester(): BringIntoViewRequester {
+    return remember { BringIntoViewRequester() }
 }
