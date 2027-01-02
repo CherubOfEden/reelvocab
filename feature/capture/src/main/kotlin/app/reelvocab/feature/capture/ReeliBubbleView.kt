@@ -3,15 +3,13 @@ package app.reelvocab.feature.capture
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
-import android.view.Gravity
-import android.widget.FrameLayout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.platform.AbstractComposeView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -23,7 +21,7 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.reelvocab.core.designsystem.component.Reeli
 import app.reelvocab.core.designsystem.component.ReeliMood
 
-class ReeliBubbleView(context: Context) : FrameLayout(context), LifecycleOwner, SavedStateRegistryOwner {
+class ReeliBubbleView(context: Context) : AbstractComposeView(context), LifecycleOwner, SavedStateRegistryOwner {
     private val lifecycleRegistry = LifecycleRegistry(this)
     private val savedStateRegistryController = SavedStateRegistryController.create(this)
     private val handler = Handler(Looper.getMainLooper())
@@ -41,18 +39,15 @@ class ReeliBubbleView(context: Context) : FrameLayout(context), LifecycleOwner, 
         setViewTreeLifecycleOwner(this)
         setViewTreeSavedStateRegistryOwner(this)
         lifecycleRegistry.currentState = Lifecycle.State.RESUMED
-        
-        val composeView = ComposeView(context).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
-            setContent {
-                Reeli(
-                    mood = mood,
-                    animate = animate,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-        }
-        addView(composeView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    }
+
+    @Composable
+    override fun Content() {
+        Reeli(
+            mood = mood,
+            animate = animate,
+            modifier = Modifier.fillMaxSize(),
+        )
     }
 
     override val lifecycle: Lifecycle get() = lifecycleRegistry
