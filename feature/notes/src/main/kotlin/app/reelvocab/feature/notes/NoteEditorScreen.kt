@@ -2,16 +2,22 @@ package app.reelvocab.feature.notes
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -35,6 +41,11 @@ import app.reelvocab.core.domain.model.Note
 import app.reelvocab.feature.notes.editor.*
 import app.reelvocab.feature.notes.R
 import kotlinx.coroutines.delay
+
+private val noteColorPalette = listOf(
+    0xFFE53935, 0xFFFB8C00, 0xFFFDD835, 0xFF43A047, 0xFF00897B,
+    0xFF1E88E5, 0xFF3949AB, 0xFF8E24AA, 0xFFD81B60, 0xFF757575,
+)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -77,19 +88,23 @@ fun NoteEditorScreen(
     var menuExpanded by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var headingMenuExpanded by remember { mutableStateOf(false) }
+    var caseMenuExpanded by remember { mutableStateOf(false) }
+    var colorMenuExpanded by remember { mutableStateOf(false) }
+    var colorBackground by remember { mutableStateOf(false) }
     var showSizeDialog by remember { mutableStateOf(false) }
     var sizeInput by remember { mutableStateOf("24") }
 
     val imeInsets = WindowInsets.ime
     val density = LocalDensity.current
+    val scrollState = rememberScrollState()
 
     var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
-    var fieldSize by remember { mutableStateOf(IntSize.Zero) }
+    var viewportSize by remember { mutableStateOf(IntSize.Zero) }
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
 
     val imeBottom = imeInsets.getBottom(density)
 
-    LaunchedEffect(textFieldValue.selection, imeBottom, layoutResult, fieldSize) {
+    LaunchedEffect(textFieldValue.selection, imeBottom, layoutResult, viewportSize) {
         withFrameNanos { }
         layoutResult?.let { layout ->
             val transformedSelection = transformation
@@ -99,6 +114,10 @@ fun NoteEditorScreen(
             val rect = layout.getCursorRect(transformedSelection)
             bringIntoViewRequester.bringIntoView(rect)
         }
+    }
+
+    val minBodyHeight = with(density) {
+        (viewportSize.height - 64.dp.roundToPx()).coerceAtLeast(0).toDp()
     }
 
     val isNew = existingNote == null
@@ -191,7 +210,7 @@ fun NoteEditorScreen(
                                 val sendIntent = android.content.Intent().apply {
                                     action = android.content.Intent.ACTION_SEND
                                     putExtra(android.content.Intent.EXTRA_SUBJECT, title)
-                                    putExtra(android.content.Intent.EXTRA_TEXT, stripSizeTags(textFieldValue.text))
+                                    putExtra(android.content.Intent.EXTRA_TEXT, stripFormatTags(textFieldValue.text))
                                     type = "text/plain"
                                 }
                                 val shareIntent = android.content.Intent.createChooser(sendIntent, null)
@@ -206,6 +225,8 @@ fun NoteEditorScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
+                    .onSizeChanged { viewportSize = it }
+                    .verticalScroll(scrollState)
                     .padding(horizontal = spacing.screenH),
                 verticalArrangement = Arrangement.spacedBy(spacing.s),
             ) {
@@ -238,8 +259,7 @@ fun NoteEditorScreen(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f)
-                        .onSizeChanged { fieldSize = it }
+                        .heightIn(min = minBodyHeight)
                         .bringIntoViewRequester(bringIntoViewRequester),
                     textStyle = ReelTheme.type.bodyM.copy(
                         color = colors.textPrimary,
@@ -249,7 +269,7 @@ fun NoteEditorScreen(
                     visualTransformation = transformation,
                     onTextLayout = { layoutResult = it },
                     decorationBox = { innerTextField ->
-                        Box(modifier = Modifier.fillMaxSize()) {
+                        Box(modifier = Modifier.fillMaxWidth()) {
                             if (textFieldValue.text.isEmpty()) {
                                 Text(
                                     text = stringResource(R.string.notes_field_body),
@@ -350,6 +370,87 @@ fun NoteEditorScreen(
                         }
                     }
                     item {
+                        Box {
+                            IconButton(
+                                onClick = { caseMenuExpanded = true },
+                                modifier = Modifier.size(40.dp, 44.dp),
+                            ) {
+                                Text("Tt", color = colors.textPrimary, fontSize = 18.sp)
+                            }
+                            DropdownMenu(
+                                expanded = caseMenuExpanded,
+                                onDismissRequest = { caseMenuExpanded = false },
+                                containerColor = colors.elevated,
+                            ) {
+                                val cases = listOf(
+                                    R.string.notes_case_normal to CaseMode.NORMAL,
+                                    R.string.notes_case_upper to CaseMode.UPPER,
+                                    R.string.notes_case_title to CaseMode.TITLE,
+                                    R.string.notes_case_lower to CaseMode.LOWER,
+                                )
+                                cases.forEach { (labelRes, mode) ->
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(labelRes), color = colors.textPrimary) },
+                                        onClick = {
+                                            caseMenuExpanded = false
+                                            updateState(editorController.apply { EditCommands.transformCase(it, mode) })
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    item {
+                        Box {
+                            IconButton(
+                                onClick = { colorMenuExpanded = true },
+                                modifier = Modifier.size(40.dp, 44.dp),
+                            ) {
+                                Icon(imageVector = ReelIcons.Palette, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                            }
+                            DropdownMenu(
+                                expanded = colorMenuExpanded,
+                                onDismissRequest = { colorMenuExpanded = false },
+                                containerColor = colors.elevated,
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    TextButton(onClick = { colorBackground = false }) {
+                                        Text(
+                                            text = stringResource(R.string.notes_color_text),
+                                            color = if (colorBackground) colors.textSecondary else colors.accent,
+                                        )
+                                    }
+                                    TextButton(onClick = { colorBackground = true }) {
+                                        Text(
+                                            text = stringResource(R.string.notes_color_background),
+                                            color = if (colorBackground) colors.accent else colors.textSecondary,
+                                        )
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    noteColorPalette.forEach { argb ->
+                                        Box(
+                                            modifier = Modifier
+                                                .size(24.dp)
+                                                .clip(CircleShape)
+                                                .background(Color(argb))
+                                                .clickable {
+                                                    colorMenuExpanded = false
+                                                    updateState(editorController.apply { EditCommands.applyColor(it, argb, colorBackground) })
+                                                },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    item {
                         IconButton(
                             onClick = { updateState(editorController.apply { EditCommands.toggleBullet(it) }) },
                             modifier = Modifier.size(40.dp, 44.dp),
@@ -418,6 +519,7 @@ fun NoteEditorScreen(
                                 showSizeDialog = false
                                 if (parsedSize != null) {
                                     updateState(editorController.apply { EditCommands.applySize(it, parsedSize) })
+                                    editorController.setPendingSize(parsedSize)
                                 }
                             },
                         ) {

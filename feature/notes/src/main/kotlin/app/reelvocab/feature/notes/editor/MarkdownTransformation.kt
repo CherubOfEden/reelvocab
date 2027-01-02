@@ -38,7 +38,7 @@ class MarkdownTheme(
         MdKind.CHECK_DONE -> SpanStyle(color = secondary, textDecoration = TextDecoration.LineThrough)
         MdKind.LINK -> SpanStyle(color = accent, textDecoration = TextDecoration.Underline)
         MdKind.DIVIDER, MdKind.MARKER -> SpanStyle(color = marker)
-        MdKind.BULLET, MdKind.NUMBERED, MdKind.CHECK_OPEN, MdKind.SIZE -> null
+        MdKind.BULLET, MdKind.NUMBERED, MdKind.CHECK_OPEN, MdKind.SIZE, MdKind.COLOR_FG, MdKind.COLOR_BG -> null
     }
 }
 
@@ -98,10 +98,11 @@ class MarkdownTransformation(private val theme: MarkdownTheme) : VisualTransform
         val display = buildAnnotatedString {
             append(sb.toString())
             for (r in ranges) {
-                val style = if (r.kind == MdKind.SIZE) {
-                    r.sizeSp?.let { SpanStyle(fontSize = it.sp) }
-                } else {
-                    theme.styleFor(r.kind)
+                val style = when (r.kind) {
+                    MdKind.SIZE -> r.sizeSp?.let { SpanStyle(fontSize = it.sp) }
+                    MdKind.COLOR_FG -> r.colorArgb?.let { SpanStyle(color = Color(it)) }
+                    MdKind.COLOR_BG -> r.colorArgb?.let { SpanStyle(background = Color(it)) }
+                    else -> theme.styleFor(r.kind)
                 } ?: continue
                 val a = origToTrans[r.start.coerceIn(0, src.length)]
                 val b = origToTrans[r.end.coerceIn(0, src.length)]

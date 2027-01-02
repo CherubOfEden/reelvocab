@@ -66,6 +66,75 @@ class EditCommandsTest {
     }
 
     @Test
+    fun testStripFormatTags() {
+        assertEquals(
+            "Hello world",
+            stripFormatTags("{size:24}{color:#E53935}Hello{/color}{/size} {bg:#1E88E5}world{/bg}"),
+        )
+        assertEquals("plain", stripFormatTags("plain"))
+    }
+
+    @Test
+    fun testApplySizeUpdatesEnclosingTag() {
+        assertEquals(
+            TextState("{size:30}hi{/size}", 10, 10),
+            EditCommands.applySize(TextState("{size:20}hi{/size}", 10, 10), 30),
+        )
+    }
+
+    @Test
+    fun testApplyColorWrapsSelection() {
+        assertEquals(
+            TextState("hello {color:#E53935}world{/color}", 21, 26),
+            EditCommands.applyColor(TextState("hello world", 6, 11), 0xFFE53935L, background = false),
+        )
+        assertEquals(
+            TextState("{bg:#E53935}hi{/bg}", 12, 14),
+            EditCommands.applyColor(TextState("hi", 0, 2), 0xFFE53935L, background = true),
+        )
+        assertEquals(
+            TextState("hi", 1, 1),
+            EditCommands.applyColor(TextState("hi", 1, 1), 0xFFE53935L, background = false),
+        )
+        assertEquals(
+            TextState("{color:#1E88E5}hi{/color}", 0, 25),
+            EditCommands.applyColor(TextState("{color:#E53935}hi{/color}", 0, 25), 0xFF1E88E5L, background = false),
+        )
+    }
+
+    @Test
+    fun testTransformCase() {
+        assertEquals(
+            TextState("HELLO WORLD", 0, 11),
+            EditCommands.transformCase(TextState("hello world", 0, 11), CaseMode.UPPER),
+        )
+        assertEquals(
+            TextState("hello world", 0, 11),
+            EditCommands.transformCase(TextState("HeLLo WoRLd", 0, 11), CaseMode.LOWER),
+        )
+        assertEquals(
+            TextState("Hello World", 0, 11),
+            EditCommands.transformCase(TextState("hELLO wORLD", 0, 11), CaseMode.TITLE),
+        )
+        assertEquals(
+            TextState("abc DEF", 4, 7),
+            EditCommands.transformCase(TextState("abc def", 4, 7), CaseMode.UPPER),
+        )
+        assertEquals(
+            TextState("HeLLo", 0, 5),
+            EditCommands.transformCase(TextState("HeLLo", 0, 5), CaseMode.NORMAL),
+        )
+        assertEquals(
+            TextState("{size:24}Hello World{/size}", 0, 27),
+            EditCommands.transformCase(TextState("{size:24}hello world{/size}", 0, 27), CaseMode.TITLE),
+        )
+        assertEquals(
+            TextState("{color:#E53935}HI{/color}", 0, 25),
+            EditCommands.transformCase(TextState("{color:#E53935}hi{/color}", 0, 25), CaseMode.UPPER),
+        )
+    }
+
+    @Test
     fun testApplySizeUndo() {
         val controller = EditorController(TextState("hi", 0, 2))
         val changed = controller.apply { EditCommands.applySize(it, 24) }

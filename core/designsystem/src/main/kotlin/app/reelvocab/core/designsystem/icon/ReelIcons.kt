@@ -435,6 +435,15 @@ object ReelIcons {
             "M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11",
         )
     }
+    val Palette: ImageVector by lazy {
+        lucide("Palette", autoMirror = false,
+            "M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z",
+            "M13.5 6.5a.5.5 0 1 0 0-1 0.5 0.5 0 0 0 0 1z",
+            "M17.5 10.5a.5.5 0 1 0 0-1 0.5 0.5 0 0 0 0 1z",
+            "M8.5 7.5a.5.5 0 1 0 0-1 0.5 0.5 0 0 0 0 1z",
+            "M6.5 12.5a.5.5 0 1 0 0-1 0.5 0.5 0 0 0 0 1z",
+        )
+    }
     val XCircle: ImageVector by lazy {
         lucide("XCircle", autoMirror = false,
             "M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z",

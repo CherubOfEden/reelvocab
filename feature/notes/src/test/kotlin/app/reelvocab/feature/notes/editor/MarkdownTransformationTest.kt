@@ -98,6 +98,29 @@ class MarkdownTransformationTest {
     }
 
     @Test
+    fun testColorTagsHiddenAndStyled() {
+        val transformation = MarkdownTransformation(theme)
+        val foreground = transformation.filter(AnnotatedString("A {color:#E53935}hi{/color} B"))
+        assertEquals("A hi B", foreground.text.text)
+        val fgStyle = foreground.text.spanStyles.find { it.item.color == Color(0xFFE53935) }
+        assertEquals(2, fgStyle?.start)
+        assertEquals(4, fgStyle?.end)
+
+        val background = transformation.filter(AnnotatedString("A {bg:#1E88E5}hi{/bg} B"))
+        assertEquals("A hi B", background.text.text)
+        val bgStyle = background.text.spanStyles.find { it.item.background == Color(0xFF1E88E5) }
+        assertEquals(2, bgStyle?.start)
+        assertEquals(4, bgStyle?.end)
+
+        val mapping = transformation.filter(AnnotatedString("{color:#E53935}hi{/color}")).offsetMapping
+        assertEquals(0, mapping.originalToTransformed(0))
+        assertEquals(0, mapping.originalToTransformed(15))
+        assertEquals(1, mapping.originalToTransformed(16))
+        assertEquals(2, mapping.originalToTransformed(17))
+        assertEquals(2, mapping.originalToTransformed(25))
+    }
+
+    @Test
     fun testDeletingAroundHiddenSizeTags() {
         val transformation = MarkdownTransformation(theme)
         val before = "{size:24}hi{/size}"

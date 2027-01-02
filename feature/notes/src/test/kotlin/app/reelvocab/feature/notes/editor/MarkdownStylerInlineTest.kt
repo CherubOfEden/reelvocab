@@ -59,6 +59,27 @@ class MarkdownStylerInlineTest {
         assertTrue(MarkdownStyler.style("{size:24}open").none { it.kind == MdKind.SIZE })
     }
 
+    @Test
+    fun testColorTags() {
+        assertSetEquals(
+            setOf(
+                MdSpan(0, 25, MdKind.COLOR_FG, colorArgb = 0xFFE53935L),
+                MdSpan(0, 15, MdKind.MARKER),
+                MdSpan(17, 25, MdKind.MARKER),
+            ),
+            MarkdownStyler.style("{color:#E53935}hi{/color}"),
+        )
+        assertSetEquals(
+            setOf(
+                MdSpan(0, 19, MdKind.COLOR_BG, colorArgb = 0xFF1E88E5L),
+                MdSpan(0, 12, MdKind.MARKER),
+                MdSpan(14, 19, MdKind.MARKER),
+            ),
+            MarkdownStyler.style("{bg:#1E88E5}hi{/bg}"),
+        )
+        assertTrue(MarkdownStyler.style("{color:#E53935}open").none { it.kind == MdKind.COLOR_FG })
+    }
+
     private fun assertSetEquals(expected: Set<MdSpan>, actual: List<MdSpan>) {
         assertEquals(expected, actual.toSet())
     }

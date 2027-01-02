@@ -50,7 +50,7 @@ import app.reelvocab.core.designsystem.component.reelPress
 import app.reelvocab.core.designsystem.icon.ReelIcons
 import app.reelvocab.core.designsystem.theme.ReelTheme
 import app.reelvocab.core.domain.model.Note
-import app.reelvocab.feature.notes.editor.stripSizeTags
+import app.reelvocab.feature.notes.editor.stripFormatTags
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -278,7 +278,7 @@ private fun NoteRow(
 }
 
 private fun cleanMarkdown(markdown: String): String {
-    return stripSizeTags(markdown)
+    return stripFormatTags(markdown)
         .replace(Regex("^#+\\s*", RegexOption.MULTILINE), "")
         .replace(Regex("(\\*{1,2}|_{1,2}|~~|==|`)"), "")
         .replace(Regex("^- \\[([ x])\\]\\s*", RegexOption.MULTILINE), "")

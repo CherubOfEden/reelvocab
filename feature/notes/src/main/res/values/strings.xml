@@ -29,4 +29,10 @@
     <string name="notes_size_title">Text size</string>
     <string name="notes_size_hint">10 to 48</string>
     <string name="notes_apply">Apply</string>
+    <string name="notes_case_normal">Normal</string>
+    <string name="notes_case_upper">AA</string>
+    <string name="notes_case_title">Aa</string>
+    <string name="notes_case_lower">aa</string>
+    <string name="notes_color_text">Text</string>
+    <string name="notes_color_background">Background</string>
 </resources>

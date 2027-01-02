@@ -1,11 +1,17 @@
 package app.reelvocab.feature.notes.editor
 
 enum class MdKind {
-    H1, H2, H3, H4, H5, H6, BOLD, ITALIC, STRIKE, HIGHLIGHT, CODE, SIZE, QUOTE, BULLET, NUMBERED,
-    CHECK_OPEN, CHECK_DONE, DIVIDER, LINK, MARKER,
+    H1, H2, H3, H4, H5, H6, BOLD, ITALIC, STRIKE, HIGHLIGHT, CODE, SIZE, COLOR_FG, COLOR_BG, QUOTE,
+    BULLET, NUMBERED, CHECK_OPEN, CHECK_DONE, DIVIDER, LINK, MARKER,
 }
 
-data class MdSpan(val start: Int, val end: Int, val kind: MdKind, val sizeSp: Float? = null)
+data class MdSpan(
+    val start: Int,
+    val end: Int,
+    val kind: MdKind,
+    val sizeSp: Float? = null,
+    val colorArgb: Long? = null,
+)
 
 object MarkdownStyler {
     const val BLOCK_ONLY_LIMIT = 60_000
@@ -75,6 +81,11 @@ internal object Inline {
     private val codeRe = Regex("`([^`\\n]+)`")
     private val linkRe = Regex("\\[([^\\]\\n]+)]\\(([^)\\s]+)\\)")
     private val sizeRe = Regex("\\{size:(\\d{1,2})\\}(.+?)\\{/size\\}")
+    private class ColorRule(val re: Regex, val kind: MdKind)
+    private val colorRules = listOf(
+        ColorRule(Regex("\\{color:(#[0-9A-Fa-f]{6})\\}(.+?)\\{/color\\}"), MdKind.COLOR_FG),
+        ColorRule(Regex("\\{bg:(#[0-9A-Fa-f]{6})\\}(.+?)\\{/bg\\}"), MdKind.COLOR_BG),
+    )
     private val rules = listOf(
         Rule(Regex("\\*\\*(?!\\s)(.+?)(?<!\\s)\\*\\*"), MdKind.BOLD, 2),
         Rule(Regex("~~(?!\\s)(.+?)(?<!\\s)~~"), MdKind.STRIKE, 2),
@@ -113,6 +124,22 @@ internal object Inline {
             out += MdSpan(base + e - 7, base + e, MdKind.MARKER)
             for (i in s until contentStart) masked[i] = true
             for (i in e - 7 until e) masked[i] = true
+        }
+        for (colorRule in colorRules) {
+            for (m in colorRule.re.findAll(line, from)) {
+                val s = m.range.first
+                val e = m.range.last + 1
+                if (masked[s] || masked[e - 1]) continue
+                val rgb = m.groupValues[1].substring(1).toLongOrNull(16) ?: continue
+                val argb = 0xFF000000L or rgb
+                val contentStart = m.groups[2]!!.range.first
+                val contentEnd = m.groups[2]!!.range.last + 1
+                out += MdSpan(base + s, base + e, colorRule.kind, colorArgb = argb)
+                out += MdSpan(base + s, base + contentStart, MdKind.MARKER)
+                out += MdSpan(base + contentEnd, base + e, MdKind.MARKER)
+                for (i in s until contentStart) masked[i] = true
+                for (i in contentEnd until e) masked[i] = true
+            }
         }
         for (rule in rules) {
             for (m in rule.re.findAll(line, from)) {

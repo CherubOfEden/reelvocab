@@ -49,6 +49,43 @@ class EditorGlueTest {
     }
 
     @Test
+    fun testPendingSizeWrapsNextInsertion() {
+        val controller = EditorController(TextState("hi", 2, 2))
+        controller.setPendingSize(24)
+        val first = controller.onUserChange(TextState("hiX", 3, 3), 0)
+        assertEquals(TextState("hi{size:24}X{/size}", 12, 12), first)
+        val second = controller.onUserChange(TextState("hi{size:24}XY{/size}", 13, 13), 100)
+        assertEquals(TextState("hi{size:24}XY{/size}", 13, 13), second)
+    }
+
+    @Test
+    fun testPendingSizeAfterEmptyApplySize() {
+        val controller = EditorController(TextState("", 0, 0))
+        val afterApply = controller.apply { EditCommands.applySize(it, 24) }
+        assertEquals(TextState("", 0, 0), afterApply)
+        controller.setPendingSize(24)
+        val typed = controller.onUserChange(TextState("a", 1, 1), 0)
+        assertEquals(TextState("{size:24}a{/size}", 10, 10), typed)
+    }
+
+    @Test
+    fun testPendingSizeDoesNotNestInsideSizeTag() {
+        val controller = EditorController(TextState("{size:24}hi{/size}", 11, 11))
+        controller.setPendingSize(30)
+        val typed = controller.onUserChange(TextState("{size:24}hiX{/size}", 12, 12), 0)
+        assertEquals(TextState("{size:24}hiX{/size}", 12, 12), typed)
+    }
+
+    @Test
+    fun testPendingSizeClearedOnSelectionChange() {
+        val controller = EditorController(TextState("hi", 2, 2))
+        controller.setPendingSize(24)
+        controller.onUserChange(TextState("hi", 1, 1), 0)
+        val typed = controller.onUserChange(TextState("hXi", 2, 2), 100)
+        assertEquals(TextState("hXi", 2, 2), typed)
+    }
+
+    @Test
     fun testControllerBackspace() {
         val controller = EditorController(TextState("- a", 2, 2))
         assertEquals(TextState("a", 0, 0), controller.backspace())
