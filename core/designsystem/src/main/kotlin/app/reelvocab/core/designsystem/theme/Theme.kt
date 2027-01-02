@@ -12,6 +12,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import app.reelvocab.core.data.theme.CustomTheme
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 
@@ -101,7 +102,8 @@ fun ReelTheme(
 ) {
     val combo = remember(comboId, comboEdits, customThemes) {
         comboId?.let { id ->
-            val base = Combos.firstOrNull { it.id == id } ?: customThemes.firstOrNull { it.id == id }
+            val base = Combos.firstOrNull { it.id == id } 
+                ?: customThemes.firstOrNull { it.id == id }?.let { Combo(it.id, it.name, it.colors) }
             base?.let { b ->
                 val edited = comboEdits[id]
                 if (edited.isNullOrEmpty()) b.copy(colors = b.colors) else b.copy(colors = edited)
