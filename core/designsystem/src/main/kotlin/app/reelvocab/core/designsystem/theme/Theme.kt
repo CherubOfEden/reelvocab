@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import app.reelvocab.core.domain.model.CustomTheme
 
 private fun ReelColors.toMaterialScheme(dark: Boolean) = if (dark) {
     darkColorScheme(
